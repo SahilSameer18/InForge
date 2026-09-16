@@ -11,7 +11,7 @@
 
 - [Entry 0.1: Project Inception & Technical Specification Baseline](#entry-01-project-inception--technical-specification-baseline)
 - [Step 1.1: Database Schema Migration & Prisma Initialization](#step-11-database-schema-migration--prisma-initialization)
-- *[Upcoming] Step 1.2: Server Core, Environment Validation & Centralized Error Handler*
+- [Step 1.2: Server Core, Environment Validation & Centralized Error Handler](#step-12-server-core-environment-validation--centralized-error-handler)
 - *[Upcoming] Step 1.3: AES-256-GCM Cryptographic Token Vault*
 - *[Upcoming] Step 1.4: Google OAuth 2.0 Consent & Session Management*
 
@@ -88,5 +88,24 @@
   - *ADR 1.1.3: Confirmed Unsubscribe Assistant Specification Alignment.*
     - *Decision:* Formally retained `UnsubscribeRequest` and added `FR-3.5` to `PRD.md` with dedicated async workers.
     - *Rationale:* Newsletter unsubscription via `List-Unsubscribe` headers is a pillar feature of InForge; harmonizing PRD, SRS, and folder structure prevents post-V1 architectural drift.
+
+- **Status:** Completed & Verified ✅
+
+---
+
+### Step 1.2: Server Core, Environment Validation & Centralized Error Handler
+- **Date:** 2026-09-17
+- **Target Component:** `server/src/app.js`, `server/server.js`, `server/src/config/env.js`, `server/src/utils/response.js`, `server/src/middlewares/errorHandler.middleware.js`
+- **What Was Built:**
+  - Built Zod environment validation (`server/src/config/env.js`) with fail-fast parsing on application boot for core ports, URLs, database keys, and secrets.
+  - Implemented standard response utility (`server/src/utils/response.js`) strictly enforcing the unified `{ success: true, message, data }` and `{ success: false, message, errors }` format across all endpoints.
+  - Built centralized global error handler middleware (`server/src/middlewares/errorHandler.middleware.js`) intercepting Zod schema validation errors, Prisma known request codes (P2002 duplicate constraints, P2025 not found), and custom operational `AppError` exceptions without exposing internal database metadata or stack traces.
+  - Assembled Express 5 application (`server/src/app.js`) with CORS (credentials enabled for client), cookie-parser, and JSON parsers.
+  - Created production healthcheck endpoint (`GET /api/health`) that runs an active `SELECT 1` ping against Neon PostgreSQL to benchmark database latency and reporting uptime.
+  - Configured graceful server bootstrapper (`server/server.js`) with `SIGINT` and `SIGTERM` cleanup handlers that close the HTTP server and gracefully disconnect the Prisma client.
+
+- **Verification & Test Results:**
+  - In-memory HTTP endpoint tests verified `GET /api/health` returns HTTP 200 with `{ success: true, message: "InForge API server is healthy and operational", data: { database: "connected", ... } }`.
+  - Intentional route mismatch verified `404 Not Found` returns the unified envelope `{ success: false, message: "Route not found: ...", errors: [...] }`.
 
 - **Status:** Completed & Verified ✅

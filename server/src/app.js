@@ -1,0 +1,61 @@
+import express from "express";
+import cors from "cors";
+import cookieParser from "cookie-parser";
+import env from "./config/env.js";
+import prisma from "./lib/prisma.js";
+import { sendSuccess, sendError } from "./utils/response.js";
+import { errorHandler } from "./middlewares/errorHandler.middleware.js";
+
+const app = express();
+
+// 1. Security & Parsing Middlewares
+app.use(
+  cors({
+    origin: env.CLIENT_URL,
+    credentials: true,
+  })
+);
+app.use(cookieParser());
+app.use(express.json({ limit: "10mb" }));
+app.use(express.urlencoded({ extended: true, limit: "10mb" }));
+
+// 2. Healthcheck Endpoint
+app.get("/api/health", async (req, res, next) => {
+  try {
+    const dbStartTime = Date.now();
+    await prisma.$queryRaw`SELECT 1`;
+    const dbLatencyMs = Date.now() - dbStartTime;
+
+    return sendSuccess(res, {
+      message: "InForge API server is healthy and operational",
+      data: {
+        status: "healthy",
+        uptimeSeconds: Math.floor(process.uptime()),
+        database: "connected",
+        databaseLatencyMs: `${dbLatencyMs}ms`,
+        environment: env.NODE_ENV,
+        timestamp: new Date().toISOString(),
+      },
+    });
+  } catch (error) {
+    return sendError(res, {
+      statusCode: 503,
+      message: "Service degraded — database unreachable",
+      errors: [{ message: error.message }],
+    });
+  }
+});
+
+// 3. 404 Route Handler
+app.use((req, res) => {
+  return sendError(res, {
+    statusCode: 404,
+    message: `Route not found: ${req.method} ${req.originalUrl}`,
+    errors: [{ message: "The requested API endpoint does not exist." }],
+  });
+});
+
+// 4. Centralized Error Handler
+app.use(errorHandler);
+
+export default app;

@@ -324,8 +324,8 @@ flowchart TD
 ---
 
 ## 5. Phase 1 Verification & Acceptance Checklist
-- [ ] **1.1**: Database schema deployed to Neon PostgreSQL with 0 migration errors.
-- [ ] **1.2**: Express 5 server running on port 3000 with Zod env validation and unified error handling.
+- [x] **1.1**: Database schema deployed to Neon PostgreSQL with 0 migration errors.
+- [x] **1.2**: Express 5 server running on port 3000 with Zod env validation and unified error handling.
 - [ ] **1.3**: AES-256-GCM crypto service passes round-trip encryption/decryption unit test.
 - [ ] **1.4**: Google OAuth 2.0 flow successfully issues HTTP-only JWT session and stores encrypted tokens.
 - [ ] **1.5**: Gmail API service transparently refreshes access tokens without user interruption.
