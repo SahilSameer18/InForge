@@ -22,6 +22,7 @@
     "googleapis": "^181.0.0",
     "jsonwebtoken": "^9.0.3",
     "node-cron": "^4.6.0",
+    "ws": "^8.21.3",
     "zod": "^4.6.5"
   },
   "devDependencies": {

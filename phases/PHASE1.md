@@ -133,7 +133,7 @@ flowchart TD
 - **Objective**: Build the Express 5 server bootstrapper, robust Zod environment validation, and centralized error handler enforcing unified API contracts.
 - **Files Involved**:
   - `server/src/config/env.js`
-  - `server/src/config/prisma.js`
+  - `server/src/lib/prisma.js`
   - `server/src/middlewares/errorHandler.middleware.js`
   - `server/src/utils/response.js`
   - `server/src/app.js`

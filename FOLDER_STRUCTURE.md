@@ -124,8 +124,10 @@ server/
 │   │
 │   ├── config/                        # Core Configuration & Clients
 │   │   ├── env.js                     # Zod-validated environment variables
-│   │   ├── prisma.js                  # Shared Prisma client instance (Neon adapter)
 │   │   └── redis.js                   # Redis connection client with auto-reconnect (Part 3)
+│   │
+│   ├── lib/                           # Shared Libraries & Database Clients
+│   │   └── prisma.js                  # Shared Prisma client instance (Neon adapter)
 │   │
 │   ├── controllers/                   # Request & Response Handlers
 │   │   ├── auth.controller.js         # OAuth redirect, callback, /api/me, session logout
