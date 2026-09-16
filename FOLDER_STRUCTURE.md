@@ -138,6 +138,7 @@ server/
 │   │   ├── actions.controller.js      # Mutation history & 1-click Undo rollback (Part 2)
 │   │   ├── safety.controller.js       # Safety policies & confidence threshold config (Part 2)
 │   │   ├── webhook.controller.js      # Google Cloud Pub/Sub push notification receiver (Part 3)
+│   │   ├── unsubscribe.controller.js  # Confirmed newsletter unsubscribe flow (Part 3)
 │   │   ├── replies.controller.js      # Reply Radar threads & draft creation (Part 4)
 │   │   └── analytics.controller.js    # Weekly health metrics aggregation (Part 4)
 │   │
@@ -151,6 +152,7 @@ server/
 │   │   ├── actions.routes.js          # /api/actions/*
 │   │   ├── safety.routes.js           # /api/rules/*
 │   │   ├── webhook.routes.js          # /api/webhooks/*
+│   │   ├── unsubscribe.routes.js      # /api/unsubscribe/* (Part 3)
 │   │   ├── replies.routes.js          # /api/replies/*
 │   │   └── analytics.routes.js        # /api/analytics/*
 │   │
@@ -170,12 +172,14 @@ server/
 │   ├── queues/                        # BullMQ Queue Definitions (Part 3)
 │   │   ├── sync.queue.js              # Background email sync job queue
 │   │   ├── classify.queue.js          # AI classification queue
-│   │   └── action.queue.js            # Gmail mutation execution queue
+│   │   ├── action.queue.js            # Gmail mutation execution queue
+│   │   └── unsubscribe.queue.js       # Dedicated unsubscribe job queue
 │   │
 │   ├── workers/                       # BullMQ Background Processors (Part 3)
 │   │   ├── sync.worker.js             # Delta fetch & upsert processor
 │   │   ├── classify.worker.js         # Async AI classifier worker
 │   │   ├── action.worker.js           # Approved Gmail mutation worker
+│   │   ├── unsubscribe.worker.js      # Unsubscribe execution worker
 │   │   └── maintenance.worker.js      # 7-day Gmail watch renewal cron
 │   │
 │   ├── middlewares/                   # Request Interceptors

@@ -90,6 +90,7 @@ flowchart LR
   - `maintenance`: Auto-renewal of 7-day Gmail watch leases every 5 days.
 - **FR-3.3 Idempotency & Deduplication:** Cryptographic event fingerprinting prevents duplicate job execution caused by at-least-once Pub/Sub delivery.
 - **FR-3.4 Graceful Degradation:** If Redis becomes unreachable, read endpoints continue serving from PostgreSQL; mutation endpoints fail fast with clean HTTP 503s.
+- **FR-3.5 Confirmed Unsubscribe Assistant:** Detects valid `List-Unsubscribe` headers (mailto/http), requires explicit user confirmation, and dispatches execution via dedicated BullMQ `unsubscribe` queue with immutable `UnsubscribeRequest` state tracking.
 
 ### Phase 4: Advanced Intelligence, Hardening & Launch
 - **FR-4.1 Reply Radar:** Detects inbound threads awaiting response, drafts contextual replies via **Gemini 3.5 Flash** (5 RPM, 20 RPD cap dedicated for high-reasoning drafting), and inserts them as **Gmail Drafts** (never auto-sends).

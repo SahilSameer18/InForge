@@ -366,16 +366,26 @@ connection.on('error', (err) => {
   logger.error('Redis connection warning:', { message: err.message });
 });
 
-// API Route Fallback (Fail-Fast for Queues)
+// API Route Fallback (Fail-Fast with Idempotent Job Deduplication)
 async function enqueueWithTimeout(queue, jobName, payload, timeoutMs = 2000) {
+  // ARCHITECTURAL SAFEGUARD: Promise.race does not cancel the in-flight Redis write.
+  // If queue.add() experiences network latency (> timeoutMs), the API returns HTTP 503.
+  // When queue.add() completes shortly thereafter in the background ("phantom enqueue"),
+  // BullMQ's deterministic jobId (keyed to payload.idempotencyKey) guarantees that any
+  // subsequent client retry with the same key is a safe, deduplicated no-op.
   try {
-    const enqueuePromise = queue.add(jobName, payload);
+    const enqueuePromise = queue.add(jobName, payload, {
+      jobId: payload.idempotencyKey, // Enforces queue-level idempotency in Redis
+    });
     const timeoutPromise = new Promise((_, reject) =>
       setTimeout(() => reject(new Error('QUEUE_TIMEOUT')), timeoutMs)
     );
     return await Promise.race([enqueuePromise, timeoutPromise]);
   } catch (error) {
-    logger.warn('Queue unreachable, falling back to 503 response');
+    logger.warn('Queue unreachable or timed out, falling back to 503 response', {
+      jobName,
+      idempotencyKey: payload.idempotencyKey,
+    });
     throw new ServiceUnavailableError('Task queue temporarily unavailable. Please retry shortly.');
   }
 }

@@ -10,10 +10,10 @@
 ## 📑 Milestone Index
 
 - [Entry 0.1: Project Inception & Technical Specification Baseline](#entry-01-project-inception--technical-specification-baseline)
-- *[Upcoming] Step 1.1: Database Schema Migration & Prisma Initialization*
-- *[Upcoming] Step 1.2: Google OAuth 2.0 Consent & AES-256 Token Vault*
-- *[Upcoming] Step 1.3: Incremental Sync Engine & History Cursor Management*
-- *[Upcoming] Step 1.4: Deterministic Tier-1 Rule Classifier*
+- [Step 1.1: Database Schema Migration & Prisma Initialization](#step-11-database-schema-migration--prisma-initialization)
+- *[Upcoming] Step 1.2: Server Core, Environment Validation & Centralized Error Handler*
+- *[Upcoming] Step 1.3: AES-256-GCM Cryptographic Token Vault*
+- *[Upcoming] Step 1.4: Google OAuth 2.0 Consent & Session Management*
 
 ---
 
@@ -44,10 +44,10 @@
 - **Date:** 2026-09-16
 - **Target Component:** Project Architecture & Documentation Root
 - **What Was Built:**
-  - Authored comprehensive **Product Requirements Document ([PRD.md](file:///c:/Users/HP/Desktop/New%20folder/PRD.md))** defining personas, functional breakdown (Parts 1–4), fail-closed philosophy, and success metrics.
-  - Authored **Software Requirements Specification ([REQUIREMENTS.md](file:///c:/Users/HP/Desktop/New%20folder/REQUIREMENTS.md))** detailing system topology, unified API response contract, complete 10-model Prisma database schema, and AES-256-GCM cipher specs.
-  - Configured git safety guards ([.gitignore](file:///c:/Users/HP/Desktop/New%20folder/.gitignore)) preventing secret and `node_modules` leakage.
-  - Created standardized environment variable templates ([.env.example](file:///c:/Users/HP/Desktop/New%20folder/.env.example) and [server/.env.example](file:///c:/Users/HP/Desktop/New%20folder/server/.env.example)).
+  - Authored comprehensive **Product Requirements Document ([PRD.md](file:///c:/Users/HP/Desktop/InForge/PRD.md))** defining personas, functional breakdown (Parts 1–4), fail-closed philosophy, and success metrics.
+  - Authored **Software Requirements Specification ([REQUIREMENTS.md](file:///c:/Users/HP/Desktop/InForge/REQUIREMENTS.md))** detailing system topology, unified API response contract, complete 10-model Prisma database schema, and AES-256-GCM cipher specs.
+  - Configured git safety guards ([.gitignore](file:///c:/Users/HP/Desktop/InForge/.gitignore)) preventing secret and `node_modules` leakage.
+  - Created standardized environment variable templates ([.env.example](file:///c:/Users/HP/Desktop/InForge/.env.example) and [server/.env.example](file:///c:/Users/HP/Desktop/InForge/server/.env.example)).
   - Initialized backend Node.js module environment in `server/` with Express 5, CORS, and Nodemon.
 
 - **Architectural Decisions & Trade-offs:**
@@ -64,5 +64,29 @@
   - Gmail API `historyId` expiration (>30 days since last sync) $\rightarrow$ Handled by fallback to full delta fetch rather than failing.
   - Google Cloud Pub/Sub at-least-once delivery duplicates $\rightarrow$ Handled by SHA-256 notification fingerprints and idempotent DB upserts.
   - Concurrent approval clicks in multi-tab UI $\rightarrow$ Handled via atomic database conditional updates (`UPDATE ... WHERE status = 'PROPOSED'`).
+
+- **Status:** Completed & Verified ✅
+
+---
+
+### Step 1.1: Database Schema Migration & Prisma Initialization
+- **Date:** 2026-09-17
+- **Target Component:** `server/prisma/`, `server/src/lib/prisma.js`
+- **What Was Built:**
+  - Applied initial migration `20260916185713_init` on Neon PostgreSQL (`neondb`), provisioning 10 consolidated tables (`User`, `EmailAccount`, `EmailRecord`, `SyncState`, `EmailClassification`, `SafetyPolicy`, `ActionProposal`, `AuditLog`, `UnsubscribeRequest`, `SenderProfile`, `InboxHealthReport`).
+  - Added compound database indexes on `EmailRecord` for performant inbox queries (`[accountId, receivedAt(sort: Desc)]`, `[accountId, category]`, `[accountId, senderDomain]`).
+  - Wired `ws` package into Neon serverless adapter (`neonConfig.webSocketConstructor = ws`) inside `server/src/lib/prisma.js` to ensure reliable WebSocket transport in Node.js.
+  - Generated Prisma Client v7.9.1 with full JavaScript/TypeScript typings.
+
+- **Architectural Decisions & Trade-offs (ADRs):**
+  - *ADR 1.1.1: Decoupled Prisma 7 Datasource Configuration.*
+    - *Decision:* Omit `url = env("DATABASE_URL")` from `prisma/schema.prisma` and configure connection resolution strictly via `prisma.config.ts` (`url: process.env["DIRECT_URL"] || process.env["DATABASE_URL"]`).
+    - *Rationale:* Prisma 7 deprecates `url` in schema files when running with driver adapters and migration configs. Fallback ensures migration scripts execute cleanly when `DIRECT_URL` is omitted.
+  - *ADR 1.1.2: Phantom Queue Addition Safety via Deterministic BullMQ Job IDs.*
+    - *Decision:* Enforce `jobId: payload.idempotencyKey` on all `queue.add()` calls within `enqueueWithTimeout()`.
+    - *Rationale:* JavaScript's `Promise.race` cannot abort in-flight TCP writes to Redis. If `queue.add()` is delayed beyond the 2000ms SLA, the client receives HTTP 503 while the job completes in the background. BullMQ's deterministic `jobId` deduplication guarantees that subsequent client retries are safe, idempotent no-ops.
+  - *ADR 1.1.3: Confirmed Unsubscribe Assistant Specification Alignment.*
+    - *Decision:* Formally retained `UnsubscribeRequest` and added `FR-3.5` to `PRD.md` with dedicated async workers.
+    - *Rationale:* Newsletter unsubscription via `List-Unsubscribe` headers is a pillar feature of InForge; harmonizing PRD, SRS, and folder structure prevents post-V1 architectural drift.
 
 - **Status:** Completed & Verified ✅
