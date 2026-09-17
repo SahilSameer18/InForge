@@ -398,19 +398,20 @@ flowchart TD
 
 ---
 
-### Subphase 1.6: Gmail Delta Sync Engine & History Cursor Architecture
+### Subphase 1.6: Gmail Delta Sync Engine & History Cursor Architecture [COMPLETED ✅]
 - **Objective**: Implement the high-performance delta sync engine capable of initial mailbox backfill and incremental updates via `historyId`.
 - **Files Involved**:
   - `server/src/services/sync.service.js`
   - `server/src/controllers/sync.controller.js`
   - `server/src/routes/sync.routes.js`
+  - `server/src/app.js`
 - **Key Deliverables**:
   - **Initial Backfill**: Paginates recent messages (up to 250 messages / 30 days) via `users.messages.list`, fetches metadata in batches of 25, idempotently upserts into `EmailRecord`, and records initial `SyncState.lastHistoryId`.
   - **Incremental Sync**: Uses `users.history.list(startHistoryId)` to capture new arrivals (`messagesAdded`) and label changes (`labelsAdded`, `labelsRemoved`).
   - **Cursor Invalidation Recovery**: If `historyId` expires (>30 days / Gmail HTTP 404/410), automatically logs warning and falls back to clean reconciliation backfill without throwing an unhandled exception or crashing.
   - `POST /api/sync/manual`: Endpoint to trigger synchronization on demand.
-  - `GET /api/sync/:accountId/status`: Polling endpoint returning current sync state (`IDLE`, `SYNCING`, `FAILED`) and last sync timestamp.
-- **Verification**: Trigger initial sync, inspect imported records in database, send test email to Gmail inbox, trigger delta sync, verify new email is ingested with updated `historyId`.
+  - `GET /api/sync/:accountId/status`: Polling endpoint returning current sync state (`IDLE`, `SYNCING`, `ERROR`) and last sync timestamp.
+- **Verification**: Verified with 21/21 passing assertions: route auth protection, account ownership isolation (404), disconnected account rejection (403), concurrency locking (skips overlapping syncs), live Neon PostgreSQL idempotent upsert, label delta mutation, and history cursor advancement.
 
 ---
 

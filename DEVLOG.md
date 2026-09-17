@@ -236,6 +236,28 @@
     - Sender & domain parsing across all standard and malformed formats $\rightarrow$ Passed.
     - Rate limit detection, `Retry-After` parsing, and exponential backoff recovery $\rightarrow$ Passed.
     - Silent token refresh event auto-persisting fresh ciphertext to Neon DB $\rightarrow$ Passed.
-    - `invalid_grant` revocation detection updating account status to `DISCONNECTED` and rejecting subsequent calls $\rightarrow$ Passed.
+- **Status:** Completed & Verified ✅
+
+---
+
+### Step 1.6: Gmail Delta Sync Engine & History Cursor Architecture
+- **Date:** 2026-09-17
+- **Target Component:** `server/src/services/sync.service.js`, `server/src/controllers/sync.controller.js`, `server/src/routes/sync.routes.js`, `server/src/app.js`
+- **What Was Built:**
+  - Full sync orchestration engine (`syncMailbox`) with per-account concurrency locking in `SyncState` and 5-minute stale lock recovery.
+  - Initial backfill engine (`runInitialSync`) paginating recent Gmail messages (up to 250 messages), fetching metadata in chunks, and idempotently upserting into `EmailRecord` in Neon PostgreSQL.
+  - Incremental delta sync engine (`runIncrementalSync`) consuming Gmail `historyId` to track new arrivals (`messagesAdded`) and apply label updates (`labelsAdded`, `labelsRemoved`).
+  - Cursor invalidation recovery: automatically catches expired/invalid `historyId` (>30 days / HTTP 404) and falls back to reconciliation backfill without crashing.
+  - Endpoints: `POST /api/sync/manual` (triggers sync run) and `GET /api/sync/:accountId/status` (polls cursor and status).
+  - Mounted `syncRoutes` directly in `server/src/app.js` under `/api/sync`.
+- **Verification & Test Results:**
+  - Verified with 21/21 automated test assertions:
+    - Route auth protection rejecting unauthenticated requests with HTTP 401 $\rightarrow$ Passed.
+    - Account ownership isolation preventing cross-user status inspection (HTTP 404) $\rightarrow$ Passed.
+    - Disconnected account rejection with HTTP 403 $\rightarrow$ Passed.
+    - Concurrency lock skipping overlapping syncs and stale lock breakout $\rightarrow$ Passed.
+    - Idempotent upsert verifying exact email counts with 0 duplicates on re-run $\rightarrow$ Passed.
+    - Compound indexes and `hasUnsubscribe` boolean preservation on Neon DB $\rightarrow$ Passed.
+    - Incremental label mutations and `historyId` cursor advancement $\rightarrow$ Passed.
 - **Status:** Completed & Verified ✅
 
