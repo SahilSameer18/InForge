@@ -12,7 +12,7 @@
 - [Entry 0.1: Project Inception & Technical Specification Baseline](#entry-01-project-inception--technical-specification-baseline)
 - [Step 1.1: Database Schema Migration & Prisma Initialization](#step-11-database-schema-migration--prisma-initialization)
 - [Step 1.2: Server Core, Environment Validation & Centralized Error Handler](#step-12-server-core-environment-validation--centralized-error-handler)
-- *[Upcoming] Step 1.3: AES-256-GCM Cryptographic Token Vault*
+- [Step 1.3: AES-256-GCM Cryptographic Token Vault](#step-13-aes-256-gcm-cryptographic-token-vault)
 - *[Upcoming] Step 1.4: Google OAuth 2.0 Consent & Session Management*
 
 ---
@@ -109,3 +109,89 @@
   - Intentional route mismatch verified `404 Not Found` returns the unified envelope `{ success: false, message: "Route not found: ...", errors: [...] }`.
 
 - **Status:** Completed & Verified ✅
+
+---
+
+### Step 1.3: AES-256-GCM Cryptographic Token Vault
+- **Date:** 2026-09-17
+- **Target Component:** `server/src/services/crypto.service.js`
+- **What Was Built:**
+  - Built authenticated AES-256-GCM token encryption vault (`server/src/services/crypto.service.js`).
+  - `encrypt(text)`: Generates a cryptographically strong 16-byte random IV (`crypto.randomBytes(16)`), executes authenticated encryption, extracts 16-byte GCM authentication tag, and returns colon-delimited composite string: `iv:authTag:encryptedHex`.
+  - `decrypt(ciphertext)`: Validates composite format, checks IV and authTag integrity, and performs authenticated decryption. Tampered ciphertext or mismatched auth tags are rejected immediately.
+  - Implemented 256-bit (32-byte) key generator helper (`generateEncryptionKey()`).
+  - Enforced strict 64-hex-character validation on `TOKEN_ENCRYPTION_KEY` to prevent weak or truncated cipher keys.
+
+- **Verification & Test Results:**
+  - Validated via automated unit test suite:
+    - `Test 1`: 256-bit key generation valid (64 hex characters) $\rightarrow$ Passed.
+    - `Test 2`: Composite string structure (`iv:authTag:encryptedHex`) $\rightarrow$ Passed.
+    - `Test 3`: Round-trip decryption exact match $\rightarrow$ Passed.
+    - `Test 4`: GCM authentication tag tampering rejection $\rightarrow$ Passed.
+    - `Test 5`: Truncated/invalid key rejection with descriptive error $\rightarrow$ Passed.
+
+- **Status:** Completed & Verified ✅
+
+---
+
+### Step 1.1 Hardening: Native PostgreSQL Enums & Foreign Key Normalization (ADR-004)
+- **Date:** 2026-09-17
+- **Target Component:** `server/prisma/schema.prisma`, Neon PostgreSQL database (`neondb`)
+- **Migration Hash:** `20260917055451_add_status_enums`
+- **What Was Built:**
+  - Replaced free-text `String` status columns with 11 native PostgreSQL `enum` types:
+    - `AccountStatus` (`CONNECTED`, `DISCONNECTED`, `ERROR`)
+    - `EmailCategory` (`NEWSLETTER`, `RECEIPT`, `PROTECTED`, `PERSONAL`, `UNCATEGORIZED`)
+    - `SyncStatus` (`IDLE`, `SYNCING`, `ERROR`)
+    - `PriorityLevel` (`HIGH`, `MEDIUM`, `LOW`)
+    - `RiskLevel` (`SAFE`, `LOW`, `MEDIUM`, `CRITICAL`)
+    - `ProposedActionType` (`ARCHIVE`, `LABEL`, `MARK_READ`, `TRASH`)
+    - `ProposalDecision` (`ALLOW_AUTO`, `REQUIRE_APPROVAL`, `DENY`)
+    - `ProposalStatus` (`PROPOSED`, `APPROVED`, `REJECTED`, `EXECUTED`)
+    - `UnsubscribeMechanism` (`HEADER_LINK`, `MAILTO`, `FORM`)
+    - `UnsubscribeStatus` (`PENDING`, `CONFIRMED`, `EXECUTED`, `FAILED`)
+    - `SenderOverride` (`ALWAYS_TRUST`, `ALWAYS_PROTECT`)
+  - Normalized `UnsubscribeRequest` by wiring a foreign key relation `@relation(fields: [emailId], references: [id], onDelete: Cascade)` to `EmailRecord` and adding index on `emailId`.
+- **Architectural Decision Record (ADR-004):**
+  - *Context:* Free-text strings with comment-only constraints allowed silent drifts (e.g. `RUNNING` vs `SYNCING`) to slip through without runtime or compiler warnings.
+  - *Decision:* Enforce all status and category lifecycles directly in PostgreSQL using native enums and Prisma type generation.
+  - *Consequences:* Typo'd or mismatched status mutations are caught at write-time and compiler-time. Unsubscribe records cascade-delete cleanly when emails are removed.
+- **Verification & Test Results:**
+  - Migration `20260917055451_add_status_enums` applied cleanly to live Neon database.
+  - Prisma client generated successfully (v7.9.1).
+  - Verified live queries for `user.count()` and `syncState.findMany()` execute without error.
+
+- **Status:** Completed & Verified ✅
+
+---
+
+### Step 1.1 Hardening Part 2: Split ProtectedCategory & Classification Write Contract (ADR-005)
+- **Date:** 2026-09-17
+- **Target Component:** `server/prisma/schema.prisma`, Neon PostgreSQL database (`neondb`)
+- **Migration Hash:** `20260917060747_split_protected_category_and_typed_actions`
+- **What Was Built:**
+  - Added `ProtectedCategory` enum (`FINANCIAL`, `SECURITY_ALERT`, `LEGAL`, `EMPLOYMENT`, `GOVERNMENT`) dedicated to safety invariant reasons.
+  - Added `EmailClassification.protectedCategory ProtectedCategory?` to persist the specific safety reason for protected emails.
+  - Strongly typed `SafetyPolicy.category` with `ProtectedCategory` and `SafetyPolicy.allowedActions` with `ProposedActionType[]`.
+  - Added `AuditActionType` enum (`ARCHIVE`, `LABEL`, `MARK_READ`, `TRASH`, `RESTORE`, `UNSUBSCRIBE`) and strongly typed `AuditLog.actionType`.
+  - Re-established the Safety Engine classification write contract: when Tier-2 AI classifies an email, it must synchronously update `EmailRecord.category` so inbox filter queries (`/api/emails?category=...`) reflect the new category immediately.
+- **Verification & Test Results:**
+  - Applied migration `20260917060747_split_protected_category_and_typed_actions` to Neon PostgreSQL.
+  - Regenerated Prisma Client v7.9.1.
+  - Live query verified: `prisma.user.count()` executed with 0 errors.
+
+- **Status:** Completed & Verified ✅
+
+---
+
+### Step 1.1 Hardening Part 3: Full Repository Documentation Harmonization (ADR-006)
+- **Date:** 2026-09-17
+- **Target Component:** `Plan.md`, `PRD.md`, `REQUIREMENTS.md`, `phases/PHASE1.md`, `FOLDER_STRUCTURE.md`
+- **What Was Harmonized:**
+  - Audited and updated all 6 primary repository markdown documents to guarantee 100% architectural and schema parity.
+  - Purged all legacy naming drifts across the repository to enforce the unified project identity: **InForge**.
+  - Replaced the draft schema in `Plan.md` Appendix A with the canonical 13-enum and 10-model PostgreSQL schema matching `server/prisma/schema.prisma`.
+  - Harmonized API references in `Plan.md` Appendix B and `REQUIREMENTS.md` Section 2.2 (`GET /api/emails/:id/body`, `POST /api/sync/manual`, `POST /api/auth/logout`).
+  - Standardized UI/UX specifications across `REQUIREMENTS.md` (Section 5), `phases/PHASE1.md` (Section 3), `PRD.md` (Section 5 NFRs), and `Plan.md` (Step 6), locking in "The Forge" semantic palette, Fraunces + Hanken Grotesk typography, WAI-ARIA 1.2 table semantics, zero-CLS skeletons, and mobile-first CSS Grid reflow.
+- **Status:** Completed & Verified ✅
+

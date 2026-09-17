@@ -110,6 +110,10 @@ flowchart LR
 | **Security** | Token At-Rest Encryption | AES-256-GCM with rotatable master key |
 | **Fault Tolerance** | Transient Gmail / AI Failures | Exponential backoff with jitter up to 5 attempts $\rightarrow$ DLQ |
 | **Scalability** | Concurrency Control | Max 1 active sync worker per connected account (prevents race conditions) |
+| **Responsiveness**| Universal Device Adaptability | 100% fluid reflow from 375px to 1440px+; zero horizontal overflow |
+| **Accessibility** | Screen Reader & Keyboard Navigation | WAI-ARIA 1.2 table compliance; 100% accessible focus targets ($\ge$44px) |
+| **Visual Stability**| Cumulative Layout Shift (CLS) | $\text{CLS} < 0.05$ via dual-layout matched skeleton loaders |
+| **Micro-Interactions**| Animation Performance | 60 FPS GPU transitions strictly $\le 200\text{ ms}$; prefers-reduced-motion support |
 
 ---
 

@@ -1,4 +1,4 @@
-## InboxGuard
+## InForge
 
 A production-grade Gmail safety & automation platform, built in four independently deployable, resume-ready parts — complete with external API setup steps, engine internals, edge-case handling, and technology alternatives.
 
@@ -39,7 +39,7 @@ v2.0 · September 2026
 
 ## Contents & How To Use This Plan
 
-This document breaks InboxGuard into one setup part and four build parts. Each build part is a complete, working milestone with its own architecture, database changes, MVC breakdown, engine internals, edge cases, and build phases — substantial enough to describe as a standalone project on your resume while you build toward the next.
+This document breaks InForge into one setup part and four build parts. Each build part is a complete, working milestone with its own architecture, database changes, MVC breakdown, engine internals, edge cases, and build phases — substantial enough to describe as a standalone project on your resume while you build toward the next.
 
 |   | PART 0 External APIs & Service Setup Step-by-step account & credential setup for every third-party service used across all four parts PART 1 Foundation, Auth & Sync Engine OAuth, Prisma/PostgreSQL data layer, sync engine internals, deterministic classifier, edge cases PART 2 AI Intelligence & Safety Engine Gemini classification, Safety Engine internals & decision algorithm, approvals, edge cases PART 3 Async at Scale — Queues & Real-Time Sync | Page 3 Page 6 Page 10 Page 13 |
 | --- | --- | --- |
@@ -60,7 +60,7 @@ Full step-by-step instructions for obtaining every external API credential (Part
 
 ## GOAL
 
-Every external service InboxGuard depends on, mapped to exactly which Part first needs it, with full click-by-click steps to get it working. You don't need Part 3's or Part 4's services yet if you're only building Part 1 — this section is ordered so you can stop after any part's setup and come back later.
+Every external service InForge depends on, mapped to exactly which Part first needs it, with full click-by-click steps to get it working. You don't need Part 3's or Part 4's services yet if you're only building Part 1 — this section is ordered so you can stop after any part's setup and come back later.
 
 ## 0.1 — Service Overview
 
@@ -73,7 +73,7 @@ Every external service InboxGuard depends on, mapped to exactly which Part first
 
 ## 1 Create a Google Cloud Project
 
-Go to console.cloud.google.com/projectcreate , name it something like inboxguard-dev , and note the Project ID — you'll reference it again in
+Go to console.cloud.google.com/projectcreate , name it something like inforge-dev , and note the Project ID — you'll reference it again in
 
 Part 3.
 
@@ -218,7 +218,7 @@ Never commit .env to git. Commit a .env.example with empty placeholder values in
 
 ## GOAL
 
-Stand up a real, working full-stack application: a user can securely connect their Gmail account, InboxGuard pulls their mailbox into a normalized Postgres database, keeps it updated on a schedule, and displays it in a clean, filterable inbox UI — with a lightweight deterministic classifier doing the first pass of tagging. No AI yet, no queues yet. Just a solid, reliable, well-architected core.
+Stand up a real, working full-stack application: a user can securely connect their Gmail account, InForge pulls their mailbox into a normalized Postgres database, keeps it updated on a schedule, and displays it in a clean, filterable inbox UI — with a lightweight deterministic classifier doing the first pass of tagging. No AI yet, no queues yet. Just a solid, reliable, well-architected core.
 
 ## 1.1 — Architecture (Part 1 Scope)
 
@@ -229,7 +229,7 @@ Stand up a real, working full-stack application: a user can securely connect the
 
 ## 1.4 — Deterministic Tier-1 Classifier
 
-A simple, zero-cost rule layer that runs on every synced email before any AI is involved — this is what makes InboxGuard cheap and fast later, and it's fully functional on its own in Part 1.
+A simple, zero-cost rule layer that runs on every synced email before any AI is involved — this is what makes InForge cheap and fast later, and it's fully functional on its own in Part 1.
 
 | Signal | Rule | Result |
 | --- | --- | --- |
@@ -278,17 +278,17 @@ A node-cron job every few minutes runs the sync engine algorithm above. This is 
 
 Implement the regex/header rule engine above, run it on every newly synced email, and persist category / isProtected immediately at zero AI cost.
 
-- 6 Inbox UI
+- 6 Inbox UI & Frontend Design System
 
-A clean, paginated inbox table (sender, subject, date, category badge, protected badge), basic filters by category, a "Connect Gmail" flow, and a sync-status indicator. Tailwind only — no component library needed.
+A responsive, high-density inbox interface built with Tailwind v4, mobile-first CSS Grid row reflow (desktop 4-column row to mobile stacked card), WAI-ARIA 1.2 table semantics (`role="table"`, `role="row"`, `role="cell"`), "The Forge" semantic color palette (`--ember`, `--steel`, `--brass`, `--rust`), fluid Fraunces + Hanken Grotesk typography, zero-CLS pulsing skeletons, container queries (`@container`), 44×44px mobile touch targets, and slide-over / bottom-sheet inspection drawer.
 
 ## 1.8 — Edge Cases This Part Must Handle
 
-|   | Severity Scenario How InboxGuard Handles It HIGH Access token expires mid-sync Silently refresh via the stored refresh token before retrying the failed call; if the refresh token itself is revoked, mark the account DISCONNECTED and prompt reconnect. HIGH Gmail history ID has expired (>~30 Catch the specific error, reset SyncState , and fall back to a full resync instead of crashing days since last sync) the job. |
+|   | Severity Scenario How InForge Handles It HIGH Access token expires mid-sync Silently refresh via the stored refresh token before retrying the failed call; if the refresh token itself is revoked, mark the account DISCONNECTED and prompt reconnect. HIGH Gmail history ID has expired (>~30 Catch the specific error, reset SyncState , and fall back to a full resync instead of crashing days since last sync) the job. |
 | --- | --- |
 |   | MEDIUM Same messageId appears across two Upsert keyed on Gmail's own message ID — reprocessing the same email is a safe no-op. overlapping pages MEDIUM Network drops mid-pagination during Persist the last successful pageToken so the job resumes from there, not from page one. initial sync MEDIUM Gmail returns HTTP 429 (rate limited) Exponential backoff and retry, respecting any Retry-After header. |
 |   | LOW Email missing a Subject or From Store safe defaults (e.g. "(no subject)") instead of failing the whole batch on one malformed header message. |
-|   | LOW Non-UTF-8 or MIME-encoded subject Decode via standard MIME-word decoding before storing, so the UI never shows raw lines encoded garbage. HIGH User revokes InboxGuard's access Next API call returns invalid_grant ; detect this specific error, mark the account |
+|   | LOW Non-UTF-8 or MIME-encoded subject Decode via standard MIME-word decoding before storing, so the UI never shows raw lines encoded garbage. HIGH User revokes InForge's access Next API call returns invalid_grant ; detect this specific error, mark the account |
 |   | from their Google Account settings DISCONNECTED , and prompt the user to reconnect rather than retrying forever. MEDIUM Extremely large mailbox (200,000+ Paginate in bounded batches and persist progress after each page, so a crash mid-sync |
 |   | messages) resumes instead of restarting from zero. |
 
@@ -391,7 +391,7 @@ One-click rollback for reversible actions using the stored previousState snapsho
 
 ## 2.8 — Edge Cases This Part Must Handle
 
-|   | Severity Scenario How InboxGuard Handles It HIGH Gemini API times out or is down Email stays UNCATEGORIZED , retried later by the classify worker; the UI shows "pending classification" rather than silently guessing. HIGH Gemini returns malformed or The validator rejects it outright; the email is logged and requeued rather than trusting partial or non-JSON output guessed data. MEDIUM Confidence score sits exactly at Treated as below threshold — the boundary is inclusive on the cautious side, always resolving to |
+|   | Severity Scenario How InForge Handles It HIGH Gemini API times out or is down Email stays UNCATEGORIZED , retried later by the classify worker; the UI shows "pending classification" rather than silently guessing. HIGH Gemini returns malformed or The validator rejects it outright; the email is logged and requeued rather than trusting partial or non-JSON output guessed data. MEDIUM Confidence score sits exactly at Treated as below threshold — the boundary is inclusive on the cautious side, always resolving to |
 | --- | --- |
 |   | the approval threshold REQUIRE_APPROVAL . MEDIUM Tier-1 and Tier-2 disagree (e.g. Gemini's semantic category wins for display purposes, but Tier-1's isProtected flag always Tier-1 says NEWSLETTER, overrides regardless of what Gemini concludes. Gemini says PERSONAL) HIGH Two browser tabs approve the A DB-level conditional update ( UPDATE ... WHERE status='PROPOSED' ) means only one approval same proposal simultaneously can succeed; the second request receives an "already handled" response. |
 |   | MEDIUM A Safety Policy is deleted or The engine defaults to the strictest built-in policy rather than treating a missing policy as "no |
@@ -549,7 +549,7 @@ Redis/BullMQ is a performance and reliability layer for async work, not the sour
 
 ## 3.9 — Edge Cases This Part Must Handle
 
-| Severity Scenario How InboxGuard Handles It HIGH Same Pub/Sub notification Deduplicated via a notification fingerprint before it's even enqueued. delivered twice (Google's delivery is at-least-once, not exactly-once) MEDIUM Two workers pick up jobs for the Per-account concurrency limit (e.g. 1) prevents racing writes to the same SyncState . same account concurrently |
+| Severity Scenario How InForge Handles It HIGH Same Pub/Sub notification Deduplicated via a notification fingerprint before it's even enqueued. delivered twice (Google's delivery is at-least-once, not exactly-once) MEDIUM Two workers pick up jobs for the Per-account concurrency limit (e.g. 1) prevents racing writes to the same SyncState . same account concurrently |
 | --- |
 | MEDIUM A worker process crashes mid-job BullMQ's job lock expires and the job automatically becomes available for another worker to pick up and retry. LOW Webhook receives a notification Account status is validated before enqueueing; the notification is silently dropped if the for an account disconnected account is disconnected. seconds earlier MEDIUM Gmail's history.list returns a Compared against the stored cursor and skipped if it isn't newer. historyId older than what's already processed (out-of-order delivery) LOW Watch-renewal cron fails for one That single user is logged and retried next cycle rather than failing the entire renewal batch. specific user (Gmail API error) |
 | HIGH Queue backlog grows faster than Per-account concurrency limits plus a max-queue-depth alert, rather than letting memory or workers can drain it (burst of Redis usage grow unbounded. activity) HIGH Redis connection drops mid- ioredis 's built-in retryStrategy reconnects automatically with capped exponential backoff; operation (Upstash restart, BullMQ resumes processing once the connection is restored — no manual intervention or network blip) restart needed. HIGH An API route tries to enqueue The enqueue call uses a bounded timeout and fails fast, returning 503 to the client instead of a job while Redis is fully hanging the request. Everything that only reads from Postgres (browsing already-synced unreachable emails, past classifications) keeps working normally, since it never touches Redis. MEDIUM Redis loses in-flight job data Postgres's SyncState.lastHistoryId remains the source of truth, so the next sync cycle re- (rare — e.g. memory eviction on a derives any lost work instead of depending on Redis to remember what still needed doing. constrained free tier) MEDIUM Upstash free-tier daily command Queue operations start failing — treated identically to "Redis down" (graceful 503 limit is exceeded degradation), and the remaining quota is surfaced on the Part 4 health/settings panel before it becomes a surprise. |
@@ -577,7 +577,7 @@ Interview topics unlocked: event-driven architecture, exactly-once-effect design
 
 ## GOAL
 
-Add the features that make InboxGuard genuinely useful day-to-day — Reply Radar, sender memory, and an analytics dashboard — then harden it for real usage: security review, failure testing, containerized deployment on free-tier infrastructure, and complete documentation. This is the part that turns "a project I built" into "a product I can show people using."
+Add the features that make InForge genuinely useful day-to-day — Reply Radar, sender memory, and an analytics dashboard — then harden it for real usage: security review, failure testing, containerized deployment on free-tier infrastructure, and complete documentation. This is the part that turns "a project I built" into "a product I can show people using."
 
 ## 4.1 — Architecture (Additions)
 
@@ -636,7 +636,7 @@ A README that documents the architecture, the safety model, and the tradeoffs ma
 
 ## 4.5 — Edge Cases This Part Must Handle
 
-|   | Severity Scenario How InboxGuard Handles It MEDIUM Reply Radar drafts a reply for a thread the Re-check the thread's current state immediately before drafting; skip if a reply user already answered from their phone already exists. |
+|   | Severity Scenario How InForge Handles It MEDIUM Reply Radar drafts a reply for a thread the Re-check the thread's current state immediately before drafting; skip if a reply user already answered from their phone already exists. |
 | --- | --- |
 |   | HIGH A sender tries to "farm" trust with many Trust score alone never grants ALLOW_AUTO on a protected category — the Safety innocuous emails before a malicious one Engine's category rules always override trust score. LOW The weekly analytics job runs twice due to a Idempotent per (accountId, weekOf) via a unique constraint — a duplicate run scheduler misfire updates the existing row instead of creating a second one. LOW Free-tier backend host "cold starts" after Documented as a known limitation in the README rather than treated as a bug; a inactivity lightweight keep-alive ping can be added if it matters for a live demo. |
 |   | HIGH A secret (token, API key) needs to be rotated Tokens are encrypted with a rotatable master key; the rotation procedure is after exposure documented in the README so it's a known, rehearsed process, not a scramble. |
@@ -655,7 +655,7 @@ A README that documents the architecture, the safety model, and the tradeoffs ma
 
 ## FINAL RESUME-READY PACKAGE
 
-Project title: InboxGuard — AI-Governed Email Safety & Automation Platform
+Project title: InForge — AI-Governed Email Safety & Automation Platform
 
 One-liner: "Event-driven Gmail automation platform that classifies and prioritizes email with structured AI, executes policy-controlled actions through Redis/BullMQ workers, and maintains auditable, reversible mailbox changes — architected so AI can recommend but never unilaterally mutate user data."
 
@@ -664,91 +664,260 @@ Interview topics ready to discuss: OAuth security · incremental sync design · 
 
 ## Appendix A — Consolidated Database Schema
 
-All Prisma models across all four parts, combined into the final schema.
+All Prisma models and native PostgreSQL enums across all four parts, representing the single source of truth implemented in `server/prisma/schema.prisma`.
 
-```
+```prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// =============================================================
+// ENUMS (Single Source of Truth across DB & TypeScript/Prisma)
+// =============================================================
+
+enum AccountStatus {
+  CONNECTED
+  DISCONNECTED
+  ERROR
+}
+
+enum EmailCategory {
+  NEWSLETTER
+  RECEIPT
+  PROTECTED
+  PERSONAL
+  UNCATEGORIZED
+}
+
+enum SyncStatus {
+  IDLE
+  SYNCING
+  ERROR
+}
+
+enum PriorityLevel {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum RiskLevel {
+  SAFE
+  LOW
+  MEDIUM
+  CRITICAL
+}
+
+enum ProposedActionType {
+  ARCHIVE
+  LABEL
+  MARK_READ
+  TRASH
+}
+
+enum ProposalDecision {
+  ALLOW_AUTO
+  REQUIRE_APPROVAL
+  DENY
+}
+
+enum ProposalStatus {
+  PROPOSED
+  APPROVED
+  REJECTED
+  EXECUTED
+}
+
+enum UnsubscribeMechanism {
+  HEADER_LINK
+  MAILTO
+  FORM
+}
+
+enum UnsubscribeStatus {
+  PENDING
+  CONFIRMED
+  EXECUTED
+  FAILED
+}
+
+enum SenderOverride {
+  ALWAYS_TRUST
+  ALWAYS_PROTECT
+}
+
+enum ProtectedCategory {
+  FINANCIAL
+  SECURITY_ALERT
+  LEGAL
+  EMPLOYMENT
+  GOVERNMENT
+}
+
+enum AuditActionType {
+  ARCHIVE
+  LABEL
+  MARK_READ
+  TRASH
+  RESTORE
+  UNSUBSCRIBE
+}
+
+// =============================================================
+// MODELS
+// =============================================================
+
 model User {
-id String @id @default(uuid())
-email String @unique
-googleId String @unique
-createdAt DateTime @default(now())
-accounts EmailAccount[]
+  id        String         @id @default(uuid())
+  email     String         @unique
+  googleId  String         @unique
+  createdAt DateTime       @default(now())
+  accounts  EmailAccount[]
+  policies  SafetyPolicy[]
 }
+
 model EmailAccount {
-id String @id @default(uuid())
-userId String
-user User @relation(fields: [userId], references: [id])
-accessToken String
-refreshToken String
-historyId String?
-watchExpiration DateTime?
-lastSyncedAt DateTime?
-status String @default("CONNECTED")
-emails EmailRecord[]
+  id              String              @id @default(uuid())
+  userId          String
+  user            User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken     String              // AES-256-GCM Encrypted
+  refreshToken    String              // AES-256-GCM Encrypted
+  historyId       String?             // Gmail delta cursor pointer
+  watchExpiration DateTime?           // Pub/Sub lease expiration
+  lastSyncedAt    DateTime?
+  status          AccountStatus       @default(CONNECTED)
+  emails          EmailRecord[]
+  syncState       SyncState?
+  senderProfiles  SenderProfile[]
+  healthReports   InboxHealthReport[]
 }
+
 model EmailRecord {
-id String @id
-accountId String
-account EmailAccount @relation(fields: [accountId], references: [id])
-threadId String
-sender String
-senderDomain String
-subject String
-snippet String
-receivedAt DateTime
-labels String[]
-hasUnsubscribe Boolean @default(false)
-category String @default("UNCATEGORIZED")
-isProtected Boolean @default(false)
-classification EmailClassification?
-@@index([accountId, receivedAt(sort: Desc)])
-@@index([accountId, category])
+  id                  String               @id // Gmail messageId
+  accountId           String
+  account             EmailAccount         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  threadId            String
+  sender              String
+  senderDomain        String
+  subject             String
+  snippet             String
+  receivedAt          DateTime
+  labels              String[]
+  hasUnsubscribe      Boolean              @default(false)
+  category            EmailCategory        @default(UNCATEGORIZED)
+  isProtected         Boolean              @default(false)
+  classification      EmailClassification?
+  proposals           ActionProposal[]
+  unsubscribeRequests UnsubscribeRequest[]
+
+  @@index([accountId, receivedAt(sort: Desc)])
+  @@index([accountId, category])
+  @@index([accountId, senderDomain])
 }
+
 model SyncState {
-id String @id @default(uuid())
-accountId String @unique
-lastHistoryId String?
-lastRunAt DateTime?
-lastStatus String @default("IDLE")
+  id            String       @id @default(uuid())
+  accountId     String       @unique
+  account       EmailAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  lastHistoryId String?
+  lastRunAt     DateTime?
+  lastStatus    SyncStatus   @default(IDLE)
 }
+
 model EmailClassification {
-id String @id @default(uuid())
-emailId String @unique
-email EmailRecord @relation(fields: [emailId], references: [id])
-category String
-priority String
-riskLevel String
-confidence Float
-requiresReply Boolean @default(false)
-reason String
-modelVersion String
-createdAt DateTime @default(now())
+  id                String             @id @default(uuid())
+  emailId           String             @unique
+  email             EmailRecord        @relation(fields: [emailId], references: [id], onDelete: Cascade)
+  category          EmailCategory
+  protectedCategory ProtectedCategory? // Specific safety reason if protected (null otherwise)
+  priority          PriorityLevel
+  riskLevel         RiskLevel
+  confidence        Float
+  requiresReply     Boolean            @default(false)
+  reason            String
+  modelVersion      String
+  createdAt         DateTime           @default(now())
 }
+
 model SafetyPolicy {
-id String @id @default(uuid())
-userId String
-category String
-isProtected Boolean @default(true)
-minConfidence Float @default(0.9)
-allowedActions String[]
+  id             String               @id @default(uuid())
+  userId         String
+  user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category       ProtectedCategory    // Specific safety reason policy applies to
+  isProtected    Boolean              @default(true)
+  minConfidence  Float                @default(0.9)
+  allowedActions ProposedActionType[] // ["LABEL", "ARCHIVE"], structurally impossible to typo
+
+  @@unique([userId, category])
 }
+
 model ActionProposal {
-id String @id @default(uuid())
-emailId String
-proposedAction String
-reason String
-confidence Float
-riskLevel String
-decision String @default("REQUIRE_APPROVAL")
-status String @default("PROPOSED")
-createdAt DateTime @default(now())
+  id             String             @id @default(uuid())
+  emailId        String
+  email          EmailRecord        @relation(fields: [emailId], references: [id], onDelete: Cascade)
+  proposedAction ProposedActionType
+  reason         String
+  confidence     Float
+  riskLevel      RiskLevel
+  decision       ProposalDecision   @default(REQUIRE_APPROVAL)
+  status         ProposalStatus     @default(PROPOSED)
+  createdAt      DateTime           @default(now())
+
+  @@index([status, createdAt])
 }
+
 model AuditLog {
-id String @id @default(uuid())
-userId String
-actionType String
-targetEmailIds String[]
-previousState Json
+  id             String          @id @default(uuid())
+  userId         String
+  actionType     AuditActionType
+  targetEmailIds String[]
+  previousState  Json            // Snapshot: { labels: string[], isRead: boolean }
+  executedAt     DateTime        @default(now())
+  reverted       Boolean         @default(false)
+
+  @@index([userId, executedAt(sort: Desc)])
+}
+
+model UnsubscribeRequest {
+  id         String               @id @default(uuid())
+  emailId    String
+  email      EmailRecord          @relation(fields: [emailId], references: [id], onDelete: Cascade)
+  mechanism  UnsubscribeMechanism
+  status     UnsubscribeStatus    @default(PENDING)
+  executedAt DateTime?
+
+  @@index([emailId])
+}
+
+model SenderProfile {
+  id            String          @id @default(uuid())
+  accountId     String
+  account       EmailAccount    @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  senderDomain  String
+  trustScore    Float           @default(0.5)
+  totalReceived Int             @default(0)
+  userOverride  SenderOverride?
+
+  @@unique([accountId, senderDomain])
+}
+
+model InboxHealthReport {
+  id               String       @id @default(uuid())
+  accountId        String
+  account          EmailAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  weekOf           DateTime
+  totalReceived    Int
+  newsletterCount  Int
+  replyBacklog     Int
+  cleanupSuggested Int
+  generatedAt      DateTime     @default(now())
+
+  @@unique([accountId, weekOf])
+}
 ```
 
 
@@ -756,27 +925,30 @@ previousState Json
 
 | Method | Endpoint | Part | Purpose |
 | --- | --- | --- | --- |
-| GET | /api/auth/google | P1 | Start Google OAuth flow |
-| GET | /api/auth/google/callback | P1 | OAuth redirect handler |
-| GET | /api/me | P1 | Current user |
-| GET | /api/accounts | P1 | List connected accounts |
-| DELETE | /api/accounts/:id | P1 | Disconnect account |
-| POST | /api/accounts/:id/sync | P1 | Trigger manual sync |
-| GET | /api/sync/:accountId/status | P1 | Sync progress |
-| GET | /api/emails | P1 | Paginated email list |
-| GET | /api/recommendations | P2 | List action proposals |
-| POST | /api/recommendations/:id/approve | P2 | Approve a proposal |
-| POST | /api/recommendations/:id/reject | P2 | Reject a proposal |
-| GET | /api/actions | P2 | Action history |
-| POST | /api/actions/:id/undo | P2 | Roll back an action |
-| GET | /api/audit | P2 | Audit history |
-| GET | /api/rules | P2 | Safety policy rules |
-| PUT | /api/rules/:id | P2 | Update a safety rule |
-| POST | /api/webhooks/google/pubsub | P3 | Pub/Sub push receiver |
-| POST | /api/unsubscribe/:emailId | P3 | Start unsubscribe flow |
-| GET | /api/replies | P4 | Reply Radar threads |
-| POST | /api/replies/:id/draft | P4 | Generate a Gmail draft |
-| GET | /api/analytics/weekly | P4 | Inbox health report |
+| GET | /api/auth/google | P1 | Start Google OAuth consent flow (`access_type=offline`, `prompt=consent`) |
+| GET | /api/auth/google/callback | P1 | OAuth redirect handler (token exchange, AES-256 encryption, user/policy seed, JWT cookie) |
+| POST | /api/auth/logout | P1 | Terminate session & clear HTTP-only auth cookie |
+| GET | /api/me | P1 | Current authenticated user profile & connected account status |
+| GET | /api/accounts | P1 | List connected Google accounts |
+| DELETE | /api/accounts/:id | P1 | Disconnect account & revoke tokens |
+| POST | /api/sync/manual | P1 | Trigger immediate mailbox delta sync |
+| GET | /api/sync/:accountId/status | P1 | Poll background sync progress (`IDLE`, `SYNCING`, `ERROR`) |
+| GET | /api/emails | P1 | Paginated, filterable email list (`category`, `search`, `cursor`, `limit`) |
+| GET | /api/emails/:id/body | P1 | Fetch cached snippet & header detail inspection payload |
+| GET | /api/recommendations | P2 | List AI action proposals |
+| POST | /api/recommendations/:id/approve | P2 | Approve an action proposal |
+| POST | /api/recommendations/:id/reject | P2 | Reject an action proposal |
+| POST | /api/recommendations/batch | P2 | Bulk batch approve or reject multiple proposals |
+| GET | /api/actions | P2 | Action history and execution log |
+| POST | /api/actions/:id/undo | P2 | 1-click rollback of executed action via snapshot |
+| GET | /api/audit | P2 | Complete auditable mutation timeline |
+| GET | /api/rules | P2 | Safety policy rules and protected categories |
+| PUT | /api/rules/:id | P2 | Update safety policy rule or confidence threshold |
+| POST | /api/webhooks/google/pubsub | P3 | Google Cloud Pub/Sub real-time push receiver |
+| POST | /api/unsubscribe/:emailId | P3 | Confirmed newsletter unsubscribe execution |
+| GET | /api/replies | P4 | Reply Radar prioritized response threads |
+| POST | /api/replies/:id/draft | P4 | Generate Gemini AI draft and push to Gmail drafts |
+| GET | /api/analytics/weekly | P4 | Weekly inbox health and cleanup analytics |
 
 
 ## Appendix C — Final Target Architecture & Suggested Timeline
@@ -876,6 +1048,4 @@ Server-Sent Events
 When to Prefer the Alternative
 
 You want true push updates to the browser (e.g. live sync progress) instead of the client re-asking every few seconds — more setup complexity for a nicer real-time feel.
-
-
 

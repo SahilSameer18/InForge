@@ -92,14 +92,17 @@ Every endpoint MUST return a consistent JSON contract without exposing raw datab
 
 | Method | Endpoint | Auth Required | Purpose |
 | :--- | :--- | :---: | :--- |
-| `GET` | `/api/auth/google` | No | Initiates Google OAuth consent screen |
-| `GET` | `/api/auth/google/callback` | No | Exchanges auth code, encrypts tokens, creates session |
+| `GET` | `/api/auth/google` | No | Initiates Google OAuth consent screen (`gmail.readonly`) |
+| `GET` | `/api/auth/google/callback` | No | Exchanges auth code, encrypts tokens, creates session & seeds default policies |
 | `GET` | `/api/me` | Yes | Retrieves authenticated user profile & connected accounts |
+| `POST` | `/api/auth/logout` | Yes | Clears session cookie and invalidates session |
 | `GET` | `/api/accounts` | Yes | Lists connected Gmail accounts with sync status |
 | `DELETE`| `/api/accounts/:id` | Yes | Disconnects account and halts background syncs |
-| `POST` | `/api/accounts/:id/sync` | Yes | Enqueues manual sync job |
-| `GET` | `/api/sync/:accountId/status` | Yes | Polls current sync state, throughput, and error state |
-| `GET` | `/api/emails` | Yes | Filterable, paginated email listing (`category`, `page`, `limit`) |
+| `POST` | `/api/sync/manual` | Yes | Triggers on-demand manual delta sync for active account |
+| `GET` | `/api/sync/:accountId/status` | Yes | Polls current sync state (`IDLE`, `SYNCING`, `ERROR`) and last run timestamp |
+| `GET` | `/api/emails` | Yes | Filterable, paginated email listing (`category`, `page`, `limit`, `search`) |
+| `GET` | `/api/emails/:id` | Yes | Retrieves email metadata, classification, and header inspection |
+| `GET` | `/api/emails/:id/body` | Yes | On-demand body proxy: fetches live sanitized HTML/text from Gmail without DB persistence |
 | `GET` | `/api/recommendations` | Yes | Lists pending `ActionProposal` items requiring review |
 | `POST` | `/api/recommendations/:id/approve`| Yes | Approves an action proposal for worker execution |
 | `POST` | `/api/recommendations/:id/reject` | Yes | Rejects proposal; marks status as `REJECTED` |
@@ -117,17 +120,112 @@ Every endpoint MUST return a consistent JSON contract without exposing raw datab
 
 ## 3. Database Schema & Indexing Specifications
 
-Implemented with **Prisma ORM** targeting **PostgreSQL**:
+Implemented with **Prisma ORM (v7)** targeting **PostgreSQL (Neon)** with native enum constraints:
 
 ```prisma
-datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
-}
-
 generator client {
   provider = "prisma-client-js"
 }
+
+datasource db {
+  provider = "postgresql"
+}
+
+// =============================================================
+// ENUMS (Single Source of Truth across DB & TypeScript/Prisma)
+// =============================================================
+
+enum AccountStatus {
+  CONNECTED
+  DISCONNECTED
+  ERROR
+}
+
+enum EmailCategory {
+  NEWSLETTER
+  RECEIPT
+  PROTECTED
+  PERSONAL
+  UNCATEGORIZED
+}
+
+enum SyncStatus {
+  IDLE
+  SYNCING
+  ERROR
+}
+
+enum PriorityLevel {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum RiskLevel {
+  SAFE
+  LOW
+  MEDIUM
+  CRITICAL
+}
+
+enum ProposedActionType {
+  ARCHIVE
+  LABEL
+  MARK_READ
+  TRASH
+}
+
+enum ProposalDecision {
+  ALLOW_AUTO
+  REQUIRE_APPROVAL
+  DENY
+}
+
+enum ProposalStatus {
+  PROPOSED
+  APPROVED
+  REJECTED
+  EXECUTED
+}
+
+enum UnsubscribeMechanism {
+  HEADER_LINK
+  MAILTO
+  FORM
+}
+
+enum UnsubscribeStatus {
+  PENDING
+  CONFIRMED
+  EXECUTED
+  FAILED
+}
+
+enum SenderOverride {
+  ALWAYS_TRUST
+  ALWAYS_PROTECT
+}
+
+enum ProtectedCategory {
+  FINANCIAL
+  SECURITY_ALERT
+  LEGAL
+  EMPLOYMENT
+  GOVERNMENT
+}
+
+enum AuditActionType {
+  ARCHIVE
+  LABEL
+  MARK_READ
+  TRASH
+  RESTORE
+  UNSUBSCRIBE
+}
+
+// =============================================================
+// MODELS
+// =============================================================
 
 model User {
   id        String         @id @default(uuid())
@@ -139,15 +237,15 @@ model User {
 }
 
 model EmailAccount {
-  id              String         @id @default(uuid())
+  id              String              @id @default(uuid())
   userId          String
-  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  accessToken     String         // AES-256-GCM Encrypted
-  refreshToken    String         // AES-256-GCM Encrypted
-  historyId       String?        // Gmail delta cursor pointer
-  watchExpiration DateTime?      // Pub/Sub lease expiration
+  user            User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken     String              // AES-256-GCM Encrypted
+  refreshToken    String              // AES-256-GCM Encrypted
+  historyId       String?             // Gmail delta cursor pointer
+  watchExpiration DateTime?           // Pub/Sub lease expiration
   lastSyncedAt    DateTime?
-  status          String         @default("CONNECTED") // CONNECTED | DISCONNECTED | ERROR
+  status          AccountStatus       @default(CONNECTED)
   emails          EmailRecord[]
   syncState       SyncState?
   senderProfiles  SenderProfile[]
@@ -155,21 +253,22 @@ model EmailAccount {
 }
 
 model EmailRecord {
-  id             String               @id // Gmail messageId
-  accountId      String
-  account        EmailAccount         @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  threadId       String
-  sender         String
-  senderDomain   String
-  subject        String
-  snippet        String
-  receivedAt     DateTime
-  labels         String[]
-  hasUnsubscribe Boolean              @default(false)
-  category       String               @default("UNCATEGORIZED")
-  isProtected    Boolean              @default(false)
-  classification EmailClassification?
-  proposals      ActionProposal[]
+  id                  String               @id // Gmail messageId
+  accountId           String
+  account             EmailAccount         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  threadId            String
+  sender              String
+  senderDomain        String
+  subject             String
+  snippet             String
+  receivedAt          DateTime
+  labels              String[]
+  hasUnsubscribe      Boolean              @default(false)
+  category            EmailCategory        @default(UNCATEGORIZED)
+  isProtected         Boolean              @default(false)
+  classification      EmailClassification?
+  proposals           ActionProposal[]
+  unsubscribeRequests UnsubscribeRequest[]
 
   @@index([accountId, receivedAt(sort: Desc)])
   @@index([accountId, category])
@@ -182,78 +281,82 @@ model SyncState {
   account       EmailAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
   lastHistoryId String?
   lastRunAt     DateTime?
-  lastStatus    String       @default("IDLE") // IDLE | RUNNING | ERROR
+  lastStatus    SyncStatus   @default(IDLE)
 }
 
 model EmailClassification {
-  id            String      @id @default(uuid())
-  emailId       String      @unique
-  email         EmailRecord @relation(fields: [emailId], references: [id], onDelete: Cascade)
-  category      String
-  priority      String      // HIGH | MEDIUM | LOW
-  riskLevel     String      // SAFE | LOW | MEDIUM | CRITICAL
-  confidence    Float
-  requiresReply Boolean     @default(false)
-  reason        String
-  modelVersion  String
-  createdAt     DateTime    @default(now())
+  id                String             @id @default(uuid())
+  emailId           String             @unique
+  email             EmailRecord        @relation(fields: [emailId], references: [id], onDelete: Cascade)
+  category          EmailCategory
+  protectedCategory ProtectedCategory? // Specific safety reason if protected (null otherwise)
+  priority          PriorityLevel
+  riskLevel         RiskLevel
+  confidence        Float
+  requiresReply     Boolean            @default(false)
+  reason            String
+  modelVersion      String
+  createdAt         DateTime           @default(now())
 }
 
 model SafetyPolicy {
-  id             String   @id @default(uuid())
+  id             String               @id @default(uuid())
   userId         String
-  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  category       String   // e.g. FINANCIAL, SECURITY_ALERT
-  isProtected    Boolean  @default(true)
-  minConfidence  Float    @default(0.9)
-  allowedActions String[] // ["label", "archive"], never "delete"
+  user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category       ProtectedCategory    // Specific safety reason policy applies to
+  isProtected    Boolean              @default(true)
+  minConfidence  Float                @default(0.9)
+  allowedActions ProposedActionType[] // ["LABEL", "ARCHIVE"], structurally impossible to typo
 
   @@unique([userId, category])
 }
 
 model ActionProposal {
-  id             String      @id @default(uuid())
+  id             String             @id @default(uuid())
   emailId        String
-  email          EmailRecord @relation(fields: [emailId], references: [id], onDelete: Cascade)
-  proposedAction String      // ARCHIVE | LABEL | MARK_READ
+  email          EmailRecord        @relation(fields: [emailId], references: [id], onDelete: Cascade)
+  proposedAction ProposedActionType
   reason         String
   confidence     Float
-  riskLevel      String
-  decision       String      @default("REQUIRE_APPROVAL") // ALLOW_AUTO | REQUIRE_APPROVAL | DENY
-  status         String      @default("PROPOSED")         // PROPOSED | APPROVED | REJECTED | EXECUTED
-  createdAt      DateTime    @default(now())
+  riskLevel      RiskLevel
+  decision       ProposalDecision   @default(REQUIRE_APPROVAL)
+  status         ProposalStatus     @default(PROPOSED)
+  createdAt      DateTime           @default(now())
 
   @@index([status, createdAt])
 }
 
 model AuditLog {
-  id             String   @id @default(uuid())
+  id             String          @id @default(uuid())
   userId         String
-  actionType     String
+  actionType     AuditActionType
   targetEmailIds String[]
-  previousState  Json     // Snapshot: { labels: string[], isRead: boolean }
-  executedAt     DateTime @default(now())
-  reverted       Boolean  @default(false)
+  previousState  Json            // Snapshot: { labels: string[], isRead: boolean }
+  executedAt     DateTime        @default(now())
+  reverted       Boolean         @default(false)
 
   @@index([userId, executedAt(sort: Desc)])
 }
 
 model UnsubscribeRequest {
-  id         String    @id @default(uuid())
+  id         String               @id @default(uuid())
   emailId    String
-  mechanism  String    // header_link | mailto | form
-  status     String    @default("PENDING") // PENDING | EXECUTED | FAILED
+  email      EmailRecord          @relation(fields: [emailId], references: [id], onDelete: Cascade)
+  mechanism  UnsubscribeMechanism
+  status     UnsubscribeStatus    @default(PENDING)
   executedAt DateTime?
+
+  @@index([emailId])
 }
 
 model SenderProfile {
-  id           String       @id @default(uuid())
-  accountId    String
-  account      EmailAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  senderDomain String
-  trustScore   Float        @default(0.5)
-  totalReceived Int         @default(0)
-  userOverride String?      // ALWAYS_TRUST | ALWAYS_PROTECT
+  id            String          @id @default(uuid())
+  accountId     String
+  account       EmailAccount    @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  senderDomain  String
+  trustScore    Float           @default(0.5)
+  totalReceived Int             @default(0)
+  userOverride  SenderOverride?
 
   @@unique([accountId, senderDomain])
 }
@@ -410,11 +513,64 @@ export const AI_MODELS = {
 
 ---
 
-## 5. Security & Verification Requirements
+## 5. Frontend Architecture, Design System & UI/UX Standards
+
+The frontend client is engineered to executive-grade visual and interactive standards. All interfaces, dialogs, drawers, and layouts must strictly comply with these non-negotiable frontend requirements:
+
+### 5.1 Universal Cross-Device Responsiveness (Strict Mandate)
+1. **Viewport Coverage:** 100% fluid responsiveness across **375px** (compact mobile), **768px** (tablet), **1024px** (laptop), and **1440px+** (desktop/ultrawide).
+2. **Zero Horizontal Overflow:** Absolutely zero viewport-level horizontal scrollbars at any screen width (`overflow-x: hidden` constraints).
+3. **Touch Targets:** Minimum **44×44px** hit areas on all buttons, chips, filter tabs, and drawer close targets.
+4. **Safe-Area Insets:** Dynamic bottom padding for iOS notch and gesture home bars (`env(safe-area-inset-bottom)` via `.safe-bottom`).
+5. **Container-Query Driven Reflow:** `<main>` application shell wrapped in CSS `@container` enabling components to adapt based on their container width rather than viewport width.
+6. **CSS Grid Row Reflow:** Inbox `EmailRow` reflows from a high-density 4-column row ($\ge$900px) into a stacked mobile card (<900px).
+
+### 5.2 WAI-ARIA 1.2 Table Accessibility Semantics
+Dropping native HTML `<table>` elements in favor of CSS Grid `div`s must never break screen reader accessibility:
+- Root container: `<div role="table" aria-label="Inbox Messages">`
+- Header row: `<div role="row" className="grid-row-header">` with `<span role="columnheader">`
+- Item row: `<div role="row" className="row-hairline">` with `<span role="cell">`
+- Preserves complete screen reader row/column announcements and keyboard navigation.
+
+### 5.3 "The Forge" Semantic Dual-Theme Palette
+Colors convey functional product state rather than generic success/warning clichés:
+| Token | Product State | System Meaning |
+| :--- | :--- | :--- |
+| `--ember` | **Needs Approval** | `ActionProposal.status = PROPOSED` (Active review needed) |
+| `--steel` | **Protected / Auto-Handled** | `isProtected = true` or `ALLOW_AUTO` |
+| `--rust` | **Denied** | Safety Engine hard policy `DENY` |
+| `--brass` | **Trust Signal** | High `SenderProfile.trustScore` indicator |
+
+- **Light Mode ("Tempered"):** Warm paper neutral canvas (`--bg-primary: #F7F5F0;`, `--text-primary: #1C1917;`).
+- **Dark Mode ("Forge at Night"):** Deep graphite neutral canvas (`--bg-primary: #0F0E0C;`, `--text-primary: #F0EDE6;`).
+- **Zero-FOUC Guarantee:** Theme read from `localStorage` and set on `document.documentElement[data-theme]` synchronously before DOM mount.
+
+### 5.4 Committed Typography System
+Permanent, authoritative brand typography (no runtime font switchers):
+1. **`Fraunces`** (`--font-display`): Expressive variable slab-serif for high-impact headlines and metrics.
+2. **`Hanken Grotesk`** (`--font-body`): Contemporary, highly legible sans-serif for UI labels, rows, and body copy.
+3. **`IBM Plex Mono`** (`--font-mono`): Crisp monospace reserved exclusively for live data: timestamps, message IDs, and trust scores.
+
+### 5.5 Subtle, Zero-Lag 60 FPS Micro-Interactions
+1. **Hardware Acceleration:** All transitions strictly isolated to GPU-composited properties (`transform`, `opacity`).
+2. **Sub-200ms Durations:** 
+   - Hover and selection fades: `var(--ease-fade: 150ms ease-out)`.
+   - Slide-over drawer and bottom sheets: `var(--ease-drawer: 200ms cubic-bezier(0.16, 1, 0.3, 1))`.
+3. **Zero Cumulative Layout Shift (CLS):** Dual-shape pulsing skeleton loaders matching the exact dimensions of desktop rows and mobile stacked cards (CLS < 0.05).
+4. **Motion Sensitivity:** Full compliance with `@media (prefers-reduced-motion: reduce)` collapsing animations to 0.01ms.
+
+---
+
+## 6. Security & Verification Requirements
 
 1. **Google OAuth Least-Privilege Scopes:**
-   - Development Scopes: `https://www.googleapis.com/auth/gmail.readonly`, `userinfo.email`, `userinfo.profile`.
-   - Production Scopes (Part 2+): `https://www.googleapis.com/auth/gmail.modify`, `https://www.googleapis.com/auth/gmail.labels`.
+   - Phase 1 Scopes (Read-Only):
+     - `https://www.googleapis.com/auth/gmail.readonly`
+     - `https://www.googleapis.com/auth/userinfo.email`
+     - `https://www.googleapis.com/auth/userinfo.profile`
+   - Phase 2+ Scopes (Escalated post-Safety Engine):
+     - `https://www.googleapis.com/auth/gmail.modify`
+     - `https://www.googleapis.com/auth/gmail.labels`
 2. **Untrusted Data Isolation:**
    - Email subjects and bodies are treated as untrusted string inputs. When passed to Gemini, prompts encapsulate email text inside structured delimiters to prevent prompt injection attacks from overriding system instructions.
 3. **Database Concurrency Protection:**
@@ -428,7 +584,7 @@ export const AI_MODELS = {
 
 ---
 
-## 6. Adversarial Testing & Quality Assurance Suite
+## 7. Adversarial Testing & Quality Assurance Suite
 
 Every deployment must pass the following test suites prior to release:
 
@@ -441,5 +597,6 @@ Every deployment must pass the following test suites prior to release:
    - Transmit identical Google Cloud Pub/Sub message payloads 5 times concurrently: Verifies only 1 job is processed and 0 duplicate database records are created.
 4. **1-Click Rollback Integrity:**
    - Execute archive on 10 messages, trigger `POST /api/actions/:id/undo`: Verifies all 10 messages have their original Gmail labels restored.
-
-
+5. **Cross-Device Responsiveness & Accessibility:**
+   - Visual regression testing at 375px, 768px, 1024px, and 1440px with 0 horizontal overflow.
+   - Screen reader validation of ARIA table announcements.

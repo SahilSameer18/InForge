@@ -1,6 +1,6 @@
 # InForge — Phase 1: Foundation, Engine & Mailbox Architecture Plan
 
-This document outlines the detailed technical specifications, design philosophies, subtle animation standards, and the granular **12-Subphase Execution Plan** for **Phase 1** of **InForge**.
+This document outlines the detailed technical specifications, design philosophies, subtle animation standards, responsive engineering rules, and the granular **12-Subphase Execution Plan** for **Phase 1** of **InForge**.
 
 ---
 
@@ -10,23 +10,29 @@ This document outlines the detailed technical specifications, design philosophie
 2. **Subtle, Zero-Lag 60 FPS Micro-Interactions**:
    - Built specifically to never drop frames or stutter on low-end budget smartphones or older laptops.
    - Strictly GPU-composite properties only (`opacity` and `transform`).
-3. **No Cliché Theme Impositions**:
-   - Clean, professional, dual-mode (Light & Dark) color tokens using neutral, high-legibility slate/zinc foundations.
-   - In-app interactive font preview for typography evaluation (Geist, Plus Jakarta Sans, Outfit).
-4. **Mobile-First & Responsive**:
-   - Desktop collapsible sidebar + Mobile bottom navigation bar.
-   - Zero horizontal overflow on small screens.
+3. **The Forge Visual Identity (Anti-Cliché)**:
+   - Replaces ubiquitous generic slate/sky starter kits with a bespoke "Tempered Steel & Ember" aesthetic.
+   - Heat signals active items requiring user decision; cool tones signal automated or protected items.
+   - Committed, distinctive typography (Fraunces + Hanken Grotesk + IBM Plex Mono)—no toy runtime font switchers.
+4. **Universal Responsiveness Across Every Device**:
+   - **MANDATORY**: The entire web app, every layout, page, component, drawer, modal, and filter must be 100% responsive across phone (375px), tablet (768px), desktop (1024px/1440px), and ultra-wide viewports.
+   - **Zero Horizontal Overflow**: No horizontal scrollbars on the page level on small screens.
+   - **Mobile Touch Ergonomics**: Minimum 44×44px touch targets on all mobile interactive elements.
+   - **Notch & Safe Area Aware**: Full iOS safe area support (`env(safe-area-inset-bottom)`).
+   - **Container-Query Driven**: Main content area reflows based on available container width (`@container`), not raw viewport width, gracefully handling sidebar collapses.
 5. **Strict Unified API & Error Contracts**:
    - Success: `{ "success": true, "message": "...", "data": { ... } }`
    - Failure: `{ "success": false, "message": "...", "errors": [ ... ] }`
    - Never expose internal database IDs, raw stack traces, or credentials in public responses.
+6. **Zero-Persistence Email Body Architecture**:
+   - Email bodies are never saved to the database; they are proxied live on demand via `GET /api/emails/:id/body` strictly when a user opens a message in the drawer.
 
 ---
 
 ## 2. Low-End Device Performance & Subtle Animation Standard
 
 ### 2.1 The 60 FPS Rule (Why Typical Web Animations Cause Lag)
-On budget devices (e.g., entry-level Android devices or older dual-core laptops), JavaScript-driven animation runtimes (such as heavy physics engines or Lottie JSON players) monopolize the main browser thread. Furthermore, animating CSS properties that trigger **Layout Reflow** or **Paint** (such as `height`, `width`, `top`, `margin`, `box-shadow`, or `filter: blur`) forces the CPU to recalculate geometry on every single frame, causing severe frame drops and jank.
+On budget devices (e.g., entry-level Android devices or older dual-core laptops), JavaScript-driven animation runtimes (such as heavy physics engines or Lottie JSON players) monopolize the main browser thread. Animating CSS properties that trigger **Layout Reflow** or **Paint** (such as `height`, `width`, `top`, `margin`, `box-shadow`, or `filter: blur`) forces the CPU to recalculate geometry on every single frame, causing severe frame drops and jank.
 
 ### 2.2 InForge Animation Rules (Strictly Enforced)
 | Rule | Implementation | Rationale |
@@ -36,65 +42,281 @@ On budget devices (e.g., entry-level Android devices or older dual-core laptops)
 | **Zero Layout Shifts** | Fixed-dimension skeleton loaders with a gentle CSS opacity pulse (`@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }`) | Eliminates Cumulative Layout Shift (CLS) and avoids heavy shimmering gradients. |
 | **No Heavy Libraries** | Pure CSS transitions / Tailwind utility classes (`transition-all` is prohibited; use specific `transition-opacity` or `transition-transform`) | Saves 40–80 KB in bundle size and eliminates JS runtime execution overhead. |
 | **Smooth Scrolling** | Native CSS `scroll-behavior: smooth` with passive wheel/touch event listeners | Zero CPU jank during inbox scrolling. |
-| **Accessibility & Low Power** | `@media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important; } }` | Automatically disables transitions on battery-saver mode or user preference. |
+| **Accessibility & Low Power** | `@media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }` | Automatically disables transitions on battery-saver mode or user preference. |
 
 ---
 
 ## 3. UI/UX & Design System Architecture
 
-### 3.1 Dual Theme Palette (Semantic Tokens)
-Instead of hardcoded hex values or generic purple/indigo templates, InForge uses functional, CSS variable-driven semantic tokens:
+### 3.1 Dual Theme Palette — "The Forge" (Semantic Tokens)
+
+InForge's visual identity is tempered metal and instrument precision: heat signals what needs user decision, while cool tones signal what has already been protected or automated.
+
+> [!NOTE]
+> **Single Source of Truth**: To prevent token drift across documentation, all canonical `:root` and `[data-theme="dark"]` CSS variable definitions are maintained strictly in **Section 3.3** (`client/src/index.css`).
+
+#### State Mapping (Functional Tokens over Cliché Success/Warning/Danger)
+| Token | Product State | System Meaning |
+| :--- | :--- | :--- |
+| `--ember` | **Needs Approval** | `ActionProposal.status = PROPOSED` (Active review needed) |
+| `--steel` | **Protected / Auto-Handled** | `isProtected = true` or `ALLOW_AUTO` |
+| `--rust` | **Denied** | Safety Engine hard policy `DENY` |
+| `--brass` | **Trust Signal** | High `SenderProfile.trustScore` indicator |
+
+---
+
+### 3.2 Committed Typography System (No Runtime Switcher)
+
+A serious email safety and automation tool requires a confident, permanent brand identity rather than a gimmicky font switcher:
+
+1. **`Fraunces`** (`--font-display`): Expressive, variable-weight slab-serif with high optical size for headlines. Signals "forged, solid, authoritative."
+2. **`Hanken Grotesk`** (`--font-body`): Clean, contemporary, highly legible grotesque sans-serif for UI labels, table rows, and body text.
+3. **`IBM Plex Mono`** (`--font-mono`): Crisp monospace typeface reserved exclusively for real data: timestamps, message IDs, and trust scores.
+
+---
+
+### 3.3 Tailwind v4 4-Layer `index.css` Design Architecture
+
+> [!NOTE]
+> **Single-File Compilation Order**: In `client/src/index.css`, the raw tokens from **Section 3.1** (`:root` and `[data-theme="dark"]`) MUST precede the `@theme` block. Tailwind v4 parses CSS sequentially; tokens must be defined before `@theme` maps them via `var(...)`.
 
 ```css
-/* Light Mode (Clean, High-Contrast, Crisp Professional) */
+@import "tailwindcss";
+
+/* -------------------------------------------------------------
+ * SECTION 1: RAW CSS VARIABLES (:root & [data-theme="dark"])
+ * (Direct drop-in from Section 3.1 above)
+ * ------------------------------------------------------------- */
 :root {
-  --bg-primary: #ffffff;
-  --bg-secondary: #f8fafc;
-  --bg-tertiary: #f1f5f9;
-  --border-subtle: #e2e8f0;
-  --border-strong: #cbd5e1;
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #94a3b8;
-  --accent: #0284c7;           /* Balanced Sky-Blue */
-  --accent-hover: #0369a1;
-  --accent-subtle: #e0f2fe;
-  --danger: #dc2626;
-  --warning: #d97706;
-  --success: #16a34a;
+  --bg-primary: #F7F5F0;
+  --bg-secondary: #EFECE4;
+  --bg-tertiary: #E5E1D6;
+  --border-subtle: #DDD8CB;
+  --border-strong: #BDB6A4;
+  --text-primary: #1C1917;
+  --text-secondary: #57534E;
+  --text-muted: #8C857B;
+
+  --ember: #D9481E;
+  --ember-hover: #C03E18;
+  --ember-subtle: rgba(217, 72, 30, 0.10);
+
+  --steel: #3D6B8C;
+  --steel-subtle: rgba(61, 107, 140, 0.10);
+
+  --brass: #8A6E2D;
+  --rust: #9E3024;
 }
 
-/* Dark Mode (Deep OLED/Charcoal, Zero Eye-Strain) */
 [data-theme="dark"] {
-  --bg-primary: #0b0f19;      /* Deep obsidian, not pitch black */
-  --bg-secondary: #111827;    /* Subtle elevated surface */
-  --bg-tertiary: #1f2937;     /* High surface */
-  --border-subtle: #1e293b;
-  --border-strong: #334155;
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
-  --accent: #38bdf8;
-  --accent-hover: #7dd3fc;
-  --accent-subtle: rgba(56, 189, 248, 0.12);
-  --danger: #ef4444;
-  --warning: #f59e0b;
-  --success: #22c55e;
+  --bg-primary: #0F0E0C;
+  --bg-secondary: #171512;
+  --bg-tertiary: #211E1A;
+  --border-subtle: #2A2620;
+  --border-strong: #3D3830;
+  --text-primary: #F0EDE6;
+  --text-secondary: #9C9488;
+  --text-muted: #615B52;
+
+  --ember: #FF6B3D;
+  --ember-hover: #FF8659;
+  --ember-subtle: rgba(255, 107, 61, 0.14);
+
+  --steel: #6E93B0;
+  --steel-subtle: rgba(110, 147, 176, 0.14);
+
+  --brass: #C9AD74;
+  --rust: #C0574A;
+}
+
+/* -------------------------------------------------------------
+ * LAYER 1: THEME TOKENS
+ * ------------------------------------------------------------- */
+@theme {
+  --color-bg-primary: var(--bg-primary);
+  --color-bg-secondary: var(--bg-secondary);
+  --color-bg-tertiary: var(--bg-tertiary);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+
+  --color-ember: var(--ember);
+  --color-ember-hover: var(--ember-hover);
+  --color-ember-subtle: var(--ember-subtle);
+  --color-steel: var(--steel);
+  --color-steel-subtle: var(--steel-subtle);
+  --color-brass: var(--brass);
+  --color-rust: var(--rust);
+
+  --font-display: 'Fraunces', serif;
+  --font-body: 'Hanken Grotesk', sans-serif;
+  --font-mono: 'IBM Plex Mono', monospace;
+
+  --radius-sm: 3px;
+  --radius-md: 6px;
+  --radius-full: 999px;
+
+  --text-display: clamp(1.5rem, 1.2rem + 1.5vw, 2.25rem);
+  --text-heading: clamp(1.125rem, 1rem + 0.6vw, 1.375rem);
+  --text-body: 0.9375rem;
+  --text-caption: 0.8125rem;
+
+  --breakpoint-nav: 768px;
+  --breakpoint-table: 900px;
+  --breakpoint-wide: 1280px;
+
+  --ease-fade: 150ms ease-out;
+  --ease-drawer: 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* -------------------------------------------------------------
+ * LAYER 2: BASE RESETS & FLUID TYPE APPLICATION
+ * ------------------------------------------------------------- */
+@layer base {
+  *:focus-visible {
+    outline: 2px solid var(--ember);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--ember-subtle);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+  body {
+    font-family: var(--font-body);
+    font-size: var(--text-body);
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    -webkit-tap-highlight-color: transparent;
+  }
+  h1 {
+    font-family: var(--font-display);
+    font-size: var(--text-display);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+  h2 {
+    font-family: var(--font-display);
+    font-size: var(--text-heading);
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+  }
+  h3, h4, h5, h6 {
+    font-family: var(--font-body);
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--text-primary);
+  }
+  h3 { font-size: 1.0625rem; }
+  h4 { font-size: var(--text-body); }
+  h5, h6 { font-size: var(--text-caption); }
+  small, .caption {
+    font-size: var(--text-caption);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* -------------------------------------------------------------
+ * LAYER 3: COMPONENT DESIGN SYSTEM & MOTION TOKENS
+ * ------------------------------------------------------------- */
+@layer components {
+  .btn-primary {
+    @apply rounded-[var(--radius-sm)] px-4 py-2 font-medium
+           active:scale-[0.98];
+    transition: background-color var(--ease-fade), transform var(--ease-fade);
+    background: var(--ember);
+    color: white;
+  }
+  .btn-primary:hover {
+    background: var(--ember-hover);
+  }
+
+  .status-dot {
+    @apply inline-block h-2 w-2 rounded-full;
+  }
+  .status-dot--pending { background: var(--ember); }
+  .status-dot--safe { background: var(--steel); }
+  .status-dot--denied { background: var(--rust); }
+
+  .row-hairline {
+    @apply border-b cursor-pointer;
+    border-color: var(--border-subtle);
+    transition: background-color var(--ease-fade), border-color var(--ease-fade);
+  }
+  .row-hairline:hover {
+    background: var(--bg-secondary);
+  }
+
+  .panel {
+    @apply rounded-[var(--radius-md)] border;
+    background: var(--bg-primary);
+    border-color: var(--border-subtle);
+  }
+
+  .drawer-panel {
+    transition: transform var(--ease-drawer);
+  }
+
+  .skeleton-pulse {
+    @apply animate-pulse rounded-[var(--radius-sm)];
+    background: var(--bg-tertiary);
+  }
+
+  .stamp-press {
+    animation: stamp 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes stamp {
+    0% { transform: scale(1); }
+    40% { transform: scale(0.94); }
+    100% { transform: scale(1); }
+  }
+}
+
+/* LAYER 4: UTILITIES */
+@layer utilities {
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
 }
 ```
 
-### 3.2 Typography Strategy
-- Fonts are imported via Google Fonts with `font-display: swap` for instant text rendering without FOIT (Flash of Invisible Text).
-- **Interactive Font Switcher**: A live in-app preview component allows toggling between:
-  1. **Geist**: Modern, precise, crafted by Vercel for high-density dashboards.
-  2. **Plus Jakarta Sans**: Warm, geometric, elegant modern grotesque.
-  3. **Outfit**: Clean, contemporary, highly readable at all scales.
+---
+
+### 3.4 Responsive Engineering Standard: Mobile-First Architecture
+
+1. **CSS Grid Row Reflow (No Fragile HTML `<table>`)**:
+   An HTML `<table>` overflows horizontally or forces awkward scroll containers. Instead, `EmailRow` is implemented using CSS Grid:
+   - **Desktop ($\ge$900px)**: 4-column single row: `[Sender (220px)] [Subject + Snippet (1fr)] [Category (130px)] [Date (110px)]`.
+   - **Mobile (<900px)**: Reflows into a compact, single-column stacked card:
+     ```
+     [Sender Name ──────────────────────── Date]
+     [Subject Line (bold, high legibility)]
+     [Snippet (truncated)]
+     [Category Badge ── Shield]
+     ```
+2. **Container Queries (`@container`) for Sidebar Independence**:
+   - The desktop sidebar collapses from 240px to 64px independently of browser window width.
+   - The main content area is wrapped in `@container`. The email list responds to the **container width** rather than the viewport width, ensuring seamless layout shifts regardless of sidebar state.
+3. **Adaptive Email Detail Drawer**:
+   - **Desktop ($\ge$1280px)**: Side-panel sliding in from the right (480px width) with dimmed backdrop.
+   - **Mobile (<1280px)**: Full-screen bottom sheet sliding up (`transform: translate3d(0, 0, 0)`), honoring top and bottom notch safe areas.
+4. **Mobile Touch & Navigation Ergonomics**:
+   - Every interactive element (buttons, tabs, row targets, icons) has a minimum touch target of **44×44px**.
+   - Category filter pills on mobile use horizontal scroll with `scroll-snap-type: x mandatory` rather than wrapping onto awkward second lines.
+   - A single, shared `NAV_ITEMS` array in `client/src/utils/constants.js` supplies both `Sidebar.jsx` and `MobileNav.jsx`, preventing navigation drift.
 
 ---
 
 ## 4. Phase 1: The 12 Subphases Execution Plan
-
-Below is the complete, granular roadmap dividing Phase 1 into 12 detailed, sequential subphases:
 
 ```mermaid
 flowchart TD
@@ -104,63 +326,48 @@ flowchart TD
     SP4 --> SP5[Subphase 1.5: Gmail API Client & Auto-Refresh]
     SP5 --> SP6[Subphase 1.6: Gmail Delta Sync Engine]
     SP6 --> SP7[Subphase 1.7: Tier-1 Deterministic Classifier]
-    SP7 --> SP8[Subphase 1.8: Emails API Endpoints & Query Layer]
-    SP8 --> SP9[Subphase 1.9: Client Theme & 60fps Animation Tokens]
-    SP9 --> SP10[Subphase 1.10: Client Auth Context & Layout Shell]
-    SP10 --> SP11[Subphase 1.11: Responsive Inbox Table & Skeletons]
-    SP11 --> SP12[Subphase 1.12: Detail Drawer, Sync Trigger & E2E Test]
+    SP7 --> SP8[Subphase 1.8: Emails API Endpoints & Body Proxy]
+    SP8 --> SP9[Subphase 1.9: Client The Forge & 4-Layer index.css]
+    SP9 --> SP10[Subphase 1.10: Client Auth Context & Responsive Shell]
+    SP10 --> SP11[Subphase 1.11: Responsive Grid Rows & Dual Skeletons]
+    SP11 --> SP12[Subphase 1.12: Adaptive Drawer, Live Sync & E2E Test]
 ```
 
 ---
 
-### Subphase 1.1: Database Foundation & Prisma Schema Architecture
+### Subphase 1.1: Database Foundation & Prisma Schema Architecture [COMPLETED ✅]
 - **Objective**: Establish the persistent data layer on Neon PostgreSQL with 10 production-ready models, compound indexes, and foreign key relations.
-- **Files Involved**:
-  - `server/prisma/schema.prisma`
-  - `server/prisma.config.ts`
-- **Key Deliverables**:
-  - Implement full consolidated schema:
-    1. `User`: Primary identity, auth metadata, timestamps.
-    2. `Account`: Connected Google accounts, encrypted tokens, `historyId` cursor, sync status enum (`IDLE`, `SYNCING`, `FAILED`).
-    3. `Email`: Stored message metadata (`googleMessageId`, `threadId`, `sender`, `subject`, `internalDate`, `category`, `trustScore`, `riskScore`, `rawHeaders`).
-    4. `ActionProposal`, `ActionHistory`, `SafetyPolicy`, `SenderTrust`, `DraftResponse`, `SyncLog`, `WeeklyMetric`.
-  - Add compound indexes: `@@index([accountId, internalDate(sort: Desc)])`, `@@index([accountId, category])`, `@@unique([googleMessageId])`.
-- **Verification**: Run `npx prisma db push` to synchronize schema with Neon PostgreSQL; verify table structures and relations.
+- **Canonical Schema Models**: `User`, `EmailAccount`, `EmailRecord`, `SyncState`, `EmailClassification`, `SafetyPolicy`, `ActionProposal`, `AuditLog`, `UnsubscribeRequest`, `SenderProfile`, `InboxHealthReport`.
+- **Compound Indexes**: `@@index([accountId, receivedAt(sort: Desc)])`, `@@index([accountId, category])`, `@@index([accountId, senderDomain])`.
+- **Status**: Live migration `20260916185713_init` applied to Neon PostgreSQL.
 
 ---
 
-### Subphase 1.2: Server Core, Environment Validation & Centralized Error Handler
+### Subphase 1.2: Server Core, Environment Validation & Centralized Error Handler [COMPLETED ✅]
 - **Objective**: Build the Express 5 server bootstrapper, robust Zod environment validation, and centralized error handler enforcing unified API contracts.
-- **Files Involved**:
-  - `server/src/config/env.js`
-  - `server/src/lib/prisma.js`
-  - `server/src/middlewares/errorHandler.middleware.js`
-  - `server/src/utils/response.js`
-  - `server/src/app.js`
-  - `server/server.js`
-- **Key Deliverables**:
-  - `env.js`: Zod schema validating `PORT`, `DATABASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `ENCRYPTION_KEY`, `JWT_SECRET`, `FRONTEND_URL`.
-  - `errorHandler.middleware.js`: Intercepts all operational, Prisma, Zod, and unexpected errors; formats them into `{ success: false, message: '...', errors: [...] }`. Never exposes internal DB metadata or stack traces in production.
-  - `response.js`: Standard `{ success: true, message: '...', data: {...} }` helper.
-  - `app.js` & `server.js`: CORS configured for `http://localhost:5173` with credentials, JSON parsing, healthcheck endpoint (`GET /api/health`), port 3000 listener with graceful shutdown.
-- **Verification**: Run `node server.js`, verify clean startup, ping `GET /api/health`, test intentional 404 and invalid routes to verify unified error format.
+- **Deliverables**: `env.js`, `response.js`, `errorHandler.middleware.js`, `app.js`, `server.js` with port listener, healthcheck (`GET /api/health`), and graceful shutdown.
+- **Status**: Verified with live in-memory HTTP integration tests.
 
 ---
 
-### Subphase 1.3: AES-256-GCM Cryptographic Token Vault
+### Subphase 1.3: AES-256-GCM Cryptographic Token Vault [COMPLETED ✅]
 - **Objective**: Securely encrypt and decrypt OAuth refresh tokens and sensitive credentials using authenticated AES-256-GCM encryption.
-- **Files Involved**:
-  - `server/src/services/crypto.service.js`
-- **Key Deliverables**:
-  - `encrypt(plainText)`: Generates a cryptographically secure 16-byte random IV, encrypts with `aes-256-gcm`, extracts 16-byte authentication tag, returns composite string: `iv:authTag:encryptedHex`.
-  - `decrypt(encryptedString)`: Parses `iv`, `authTag`, and `ciphertext`; verifies authenticity via GCM tag; returns decrypted plain text or throws on tampering.
-  - Zero plain-text token exposure across database, logs, and public responses.
-- **Verification**: Execute an isolated unit test validating encryption, decryption, invalid key rejection, and tampering detection.
+- **Deliverables**: `server/src/services/crypto.service.js` with `encrypt()`, `decrypt()`, and `generateEncryptionKey()`.
+- **Status**: Verified with 5/5 passing unit tests (round-trip, format, tampering detection, key validation).
 
 ---
 
 ### Subphase 1.4: Google OAuth 2.0 Flow & Session Management
 - **Objective**: Build end-to-end Google OAuth 2.0 authentication flow with offline refresh token acquisition and secure HTTP-only JWT sessions.
+- **Security Scope Restriction (Least Privilege)**:
+  - Phase 1 requests strictly full canonical URIs:
+    - `https://www.googleapis.com/auth/gmail.readonly`
+    - `https://www.googleapis.com/auth/userinfo.email`
+    - `https://www.googleapis.com/auth/userinfo.profile`
+  - Mutation scopes (`gmail.modify`, `gmail.labels`) are strictly deferred to Phase 2 once the Safety Engine exists.
+- **V1 Session & Account Scoping Decision**:
+  - The schema natively supports multi-account mailboxes (`User` $\rightarrow$ `EmailAccount[]`).
+  - For V1 simplicity, `inforge_session` stores `{ userId, email, activeAccountId }`, where `activeAccountId` points to the primary active mailbox. Multi-account mailbox toggling and concurrent sync will be added in Phase 2/3.
 - **Files Involved**:
   - `server/src/services/googleOAuth.service.js`
   - `server/src/middlewares/auth.middleware.js`
@@ -168,12 +375,12 @@ flowchart TD
   - `server/src/routes/auth.routes.js`
   - `server/src/routes/index.js`
 - **Key Deliverables**:
-  - `GET /api/auth/google`: Generates Google OAuth consent URL with `access_type=offline`, `prompt=consent`, and required scopes (`gmail.modify`, `gmail.compose`, `userinfo.email`, `userinfo.profile`).
-  - `GET /api/auth/google/callback`: Exchanges authorization code for tokens, retrieves Google profile, encrypts refresh token with AES-256-GCM, upserts `User` and `Account` in Prisma, generates JWT, and sets secure HTTP-only cookie.
-  - `auth.middleware.js`: Reads and verifies JWT cookie, attaches authenticated `req.user` and primary `accountId`.
+  - `GET /api/auth/google`: Generates consent URL with `access_type=offline` and `prompt=consent`.
+  - `GET /api/auth/google/callback`: Exchanges authorization code, retrieves profile, encrypts tokens with AES-256-GCM, upserts `User` and `EmailAccount` in Neon, seeds 5 default `SafetyPolicy` rows (`FINANCIAL`, `SECURITY_ALERT`, `LEGAL`, `EMPLOYMENT`, `GOVERNMENT`) on new user creation, generates signed JWT session, sets secure HTTP-only cookie, and redirects to client.
+  - `auth.middleware.js`: Reads and verifies JWT cookie, attaches authenticated `req.user` and `req.account`.
   - `GET /api/me`: Returns sanitized authenticated user profile and connected account statuses.
-  - `POST /api/auth/logout`: Clears session cookie and invalidates session.
-- **Verification**: Perform browser OAuth authorization; verify database upsert, encrypted token storage, and valid `/api/me` response.
+  - `POST /api/auth/logout`: Clears session cookie.
+- **Verification**: Perform browser OAuth authorization; verify database upsert, default safety policy seeding, encrypted token storage, and valid `/api/me` response.
 
 ---
 
@@ -182,10 +389,14 @@ flowchart TD
 - **Files Involved**:
   - `server/src/services/gmail.service.js`
 - **Key Deliverables**:
-  - `getAuthenticatedClient(accountId)`: Retrieves encrypted refresh token from database, decrypts it via Crypto Vault, initializes Google OAuth2 client, attaches refresh event listener to automatically persist fresh access tokens.
+  - `getAuthenticatedClient(accountId)`: Retrieves encrypted tokens from database, decrypts refresh token via Crypto Vault, initializes Google OAuth2 client, and attaches `'tokens'` refresh event listener to automatically re-encrypt and persist fresh access tokens to PostgreSQL.
   - `fetchMessageBatch(client, messageIds)`: Batches Gmail message requests using `format: 'METADATA'` and header filtering (`Subject`, `From`, `To`, `Date`, `List-Unsubscribe`, `Precedence`) to conserve 90%+ network payload and API quota.
+  - MIME-word decoder: Decodes RFC 2047 encoded-word headers (`=?UTF-8?B?...?=`).
   - Rate limiting & backoff: Handles Gmail HTTP 429 and 503 errors using exponential jitter backoff.
-- **Verification**: Fetch message headers for an authenticated user and verify token refresh executes silently without requiring re-login.
+  - Revocation detection: Specifically detects `invalid_grant` errors $\rightarrow$ marks account `status: 'DISCONNECTED'`.
+- **Verification**: 
+  - Fetch message headers for an authenticated user and verify token refresh executes silently without requiring re-login.
+  - Simulate revoked refresh token (`invalid_grant` response); verify `handleGmailApiError` catches it, sets `EmailAccount.status = 'DISCONNECTED'`, and prevents unhandled server exceptions.
 
 ---
 
@@ -196,11 +407,11 @@ flowchart TD
   - `server/src/controllers/sync.controller.js`
   - `server/src/routes/sync.routes.js`
 - **Key Deliverables**:
-  - **Initial Backfill**: Fetches recent 250 messages / last 30 days via `users.messages.list`, fetches metadata in batches of 50, idempotently upserts into PostgreSQL, and records initial `historyId`.
-  - **Incremental Sync**: Uses `users.history.list(startHistoryId)` to capture new arrivals, label changes, and deletions since last sync.
-  - **Cursor Invalidation Recovery**: If `historyId` expires (Gmail HTTP 404/410), automatically logs warning in `SyncLog` and falls back to a clean reconciliation sync.
+  - **Initial Backfill**: Paginates recent messages (up to 250 messages / 30 days) via `users.messages.list`, fetches metadata in batches of 25, idempotently upserts into `EmailRecord`, and records initial `SyncState.lastHistoryId`.
+  - **Incremental Sync**: Uses `users.history.list(startHistoryId)` to capture new arrivals (`messagesAdded`) and label changes (`labelsAdded`, `labelsRemoved`).
+  - **Cursor Invalidation Recovery**: If `historyId` expires (>30 days / Gmail HTTP 404/410), automatically logs warning and falls back to clean reconciliation backfill without throwing an unhandled exception or crashing.
   - `POST /api/sync/manual`: Endpoint to trigger synchronization on demand.
-  - `GET /api/sync/status`: Polling endpoint returning current sync state (`IDLE`, `SYNCING`, `FAILED`) and last sync timestamp.
+  - `GET /api/sync/:accountId/status`: Polling endpoint returning current sync state (`IDLE`, `SYNCING`, `FAILED`) and last sync timestamp.
 - **Verification**: Trigger initial sync, inspect imported records in database, send test email to Gmail inbox, trigger delta sync, verify new email is ingested with updated `historyId`.
 
 ---
@@ -211,52 +422,53 @@ flowchart TD
   - `server/src/services/classifier.service.js`
 - **Key Deliverables**:
   - **Newsletters / Bulk**: Detects `List-Unsubscribe` header, `Precedence: bulk` header, or ESP sender domains (`substack.com`, `mailchimp.com`, `medium.com`, `convertkit.com`).
-  - **Receipts / Transactions**: Evaluates subject regex (`invoice`, `receipt`, `order confirmation`, `payment received`, `billing statement`, `your subscription`) + transactional sender patterns (`stripe.com`, `paypal.com`, `amazon.com`, `apple.com`).
-  - **Protected / Sensitive**: Matches strict keywords (`tax`, `legal`, `court`, `bank statement`, `password reset`, `security alert`, `2fa`, `verification code`). Emails tagged as Protected are locked against destructive actions.
-  - **Important / Personal**: High-priority one-to-one conversational emails without bulk headers.
-  - Auto-evaluates each email during sync ingestion and assigns `category` field (`NEWSLETTER`, `RECEIPT`, `PROTECTED`, `PERSONAL`, `UNKNOWN`).
+  - **Receipts / Transactions**: Evaluates subject regex (`invoice`, `receipt`, `order confirmation`, `payment received`, `billing statement`) + transactional sender patterns (`stripe.com`, `paypal.com`, `amazon.com`).
+  - **Protected / Sensitive**: Matches strict keywords (`tax`, `legal`, `court`, `bank statement`, `password reset`, `security alert`, `2fa`). Emails tagged as Protected are locked against destructive actions.
+  - Auto-evaluates each email during sync ingestion and assigns `category` field (`NEWSLETTER`, `RECEIPT`, `PROTECTED`, `PERSONAL`, `UNCATEGORIZED`).
 - **Verification**: Run classification test suite across sample header sets to verify 100% accuracy on deterministic cases.
 
 ---
 
-### Subphase 1.8: Emails API Endpoints & Query Layer
-- **Objective**: Build high-performance, filterable, and paginated email query endpoints with Zod validation.
+### Subphase 1.8: Emails API Endpoints, Query Layer & Live Body Proxy
+- **Objective**: Build high-performance, filterable, and paginated email query endpoints with Zod validation, plus on-demand email body proxy.
 - **Files Involved**:
   - `server/src/validators/emails.schema.js`
   - `server/src/controllers/emails.controller.js`
   - `server/src/routes/emails.routes.js`
 - **Key Deliverables**:
-  - `emails.schema.js`: Zod schema validating query parameters (`page`, `limit`, `category`, `search`, `sortBy`, `unreadOnly`).
-  - `GET /api/emails`: Cursor/offset paginated email listing filtered by account. Supports full-text search across sender and subject, and category filtering (`ALL`, `NEWSLETTER`, `RECEIPT`, `PROTECTED`).
+  - `GET /api/emails`: Cursor/offset paginated email listing filtered by account. Supports full-text search across sender and subject, and category filtering (`ALL`, `NEWSLETTER`, `RECEIPT`, `PROTECTED`, `UNCATEGORIZED`).
   - `GET /api/emails/:id`: Retrieves full metadata, headers, snippet, and classification tags for a specific message.
-  - Compound database query optimizations ensuring `< 30ms` query latency on Neon PostgreSQL.
-- **Verification**: Query `/api/emails` with pagination, category filters, and search queries; verify response structure adheres to `{ success: true, message, data: { emails, total, page, totalPages } }`.
+  - **`GET /api/emails/:id/body` (On-Demand Body Proxy)**:
+    - Fetches `format: 'FULL'` live from Gmail API in memory.
+    - Extracts sanitized HTML / plain text body.
+    - Streams directly to client without persisting body content to PostgreSQL.
+  - Optimized database queries ensuring `< 30ms` latency on Neon PostgreSQL.
+- **Verification**: Query `/api/emails` with pagination and filters; fetch body via `/api/emails/:id/body` and verify body is rendered without being stored in the database.
 
 ---
 
-### Subphase 1.9: Client Foundation, Dual-Theme Tokens & 60 FPS Animation System
-- **Objective**: Establish the client design system in Tailwind CSS v4 with semantic CSS variables, zero-FOUC theme switching, and hardware-accelerated animations.
+### Subphase 1.9: Client Foundation, "The Forge" Palette & 4-Layer `index.css`
+- **Objective**: Establish the client design system in Tailwind CSS v4 with semantic CSS variables, Fraunces + Hanken Grotesk typography, and the full 4-layer design architecture.
 - **Files Involved**:
   - `client/src/index.css`
   - `client/src/context/ThemeContext.jsx`
   - `client/src/hooks/useTheme.js`
   - `client/index.html`
 - **Key Deliverables**:
-  - `index.css`: Define CSS custom properties for Light and Dark themes, font stacks, and GPU-only animation tokens:
-    - Fades: `transition: opacity 150ms ease-out;`
-    - Slides: `transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);`
-    - Reduced motion override: `@media (prefers-reduced-motion: reduce)`.
-  - `ThemeContext.jsx`: Provides theme toggle (`light` / `dark`), synchronizes with `localStorage`, and updates `document.documentElement[data-theme]` synchronously before mount to prevent Flash of Unstyled Content (FOUC).
-  - Typography Preview Loader: Dynamic font family toggling for Geist, Plus Jakarta Sans, and Outfit.
-- **Verification**: Verify zero-FOUC theme toggling in browser; inspect computed styles to ensure transitions only target `opacity` and `transform`.
+  - `index.css`: Implement complete 4-layer design architecture in a single file where `:root` / `[data-theme="dark"]` tokens are declared *first*, followed by `@theme`, `@layer base` (wiring `h1`/`h2` fluid type and body font), `@layer components` (wiring `--ease-fade` and `.drawer-panel`), and `@layer utilities`.
+  - `index.html`: Preload Google Fonts for `Fraunces`, `Hanken Grotesk`, and `IBM Plex Mono` with `font-display: swap`.
+  - `ThemeContext.jsx`: Manages Dark/Light mode, synchronizes with `localStorage`, and updates `document.documentElement[data-theme]` synchronously before mount to eliminate FOUC.
+  - No runtime font switcher—committed, permanent brand typography.
+- **Verification**: Inspect computed styles to verify all 4 CSS layers compile cleanly; test zero-FOUC theme switching in browser.
 
 ---
 
-### Subphase 1.10: Client Authentication, API Client & Layout Shell
-- **Objective**: Build the authenticated application shell, Axios interceptors, responsive layout navigation, and global auth state.
+### Subphase 1.10: Client Authentication, Shared Navigation & Layout Shell
+- **Objective**: Build the authenticated application shell with container query support, shared navigation constants, and global auth state.
 - **Files Involved**:
   - `client/src/api/client.js`
   - `client/src/api/auth.api.js`
+  - `client/src/utils/constants.js`
   - `client/src/context/AuthContext.jsx`
   - `client/src/hooks/useAuth.js`
   - `client/src/components/layout/Sidebar.jsx`
@@ -267,19 +479,17 @@ flowchart TD
   - `client/src/AppRoutes.jsx`
   - `client/src/pages/LandingPage.jsx`
 - **Key Deliverables**:
-  - `client.js`: Axios instance configured with `baseURL: 'http://localhost:3000'`, `withCredentials: true`, and global 401 interceptor redirecting to login.
-  - `AuthContext.jsx`: Loads user profile on boot via `/api/me`, manages loading states, and exposes `user`, `account`, and `logout()`.
-  - `Sidebar.jsx`: Desktop collapsible navigation (Inbox, Triage, History, Safety, Replies, Analytics) with active route highlighting.
-  - `Header.jsx`: Top navigation bar with user avatar, account email, live sync status badge, theme toggle button, and font selector.
-  - `MobileNav.jsx`: Fixed bottom bar for small screens (375px–768px) with icon-only active indicators.
-  - `AppLayout.jsx`: Responsive layout container with `<Outlet />`.
-  - `LandingPage.jsx`: Public landing page with "Connect Gmail" OAuth CTA.
-- **Verification**: Test unauthenticated redirect to LandingPage, successful login to AppLayout, desktop sidebar collapse, and mobile bottom bar visibility on small viewports.
+  - `constants.js`: Define single source of truth `NAV_ITEMS` array mapped by both `Sidebar.jsx` and `MobileNav.jsx`.
+  - `AppLayout.jsx`: Wraps `<main>` in `@container` for container-query-driven child reflow.
+  - `Header.jsx`: Collapses account switcher into avatar menu below `--breakpoint-nav`.
+  - `MobileNav.jsx`: Fixed bottom bar with `safe-bottom` padding for notch areas and $\ge$44px touch targets.
+  - `AuthContext.jsx`: Loads user profile via `/api/me`, manages loading states, and exposes `user`, `account`, and `logout()`.
+- **Verification**: Test unauthenticated redirect, desktop sidebar collapse, mobile bottom nav visibility on small screens (375px), and container query reflow.
 
 ---
 
-### Subphase 1.11: Responsive Inbox Table & Zero-CLS Skeletons
-- **Objective**: Implement the high-density, responsive email list with category filter tabs and zero-layout-shift skeleton loaders.
+### Subphase 1.11: Responsive Grid Rows & Dual-Layout Skeleton Loaders (with ARIA Semantics)
+- **Objective**: Implement the responsive email list using CSS Grid row reflow, full ARIA table accessibility semantics, and zero-layout-shift skeleton loaders.
 - **Files Involved**:
   - `client/src/api/emails.api.js`
   - `client/src/hooks/useEmails.js`
@@ -287,52 +497,62 @@ flowchart TD
   - `client/src/components/ui/Skeleton.jsx`
   - `client/src/components/ui/Badge.jsx`
   - `client/src/components/inbox/CategoryFilters.jsx`
-  - `client/src/components/inbox/EmailTable.jsx`
+  - `client/src/components/inbox/EmailList.jsx`
   - `client/src/components/inbox/EmailRow.jsx`
   - `client/src/pages/InboxPage.jsx`
 - **Key Deliverables**:
-  - `useEmails.js`: Custom hook managing pagination, category filter state, search term, loading state, and error handling.
-  - `Skeleton.jsx`: Fixed-height, gently pulsing placeholder rows that maintain exact layout dimensions during fetches (0 Cumulative Layout Shift).
-  - `CategoryFilters.jsx`: Filter pills (`All`, `Newsletters`, `Receipts`, `Protected`) with instant active state indicators.
-  - `EmailRow.jsx`: Displays sender name, email address, subject line snippet, internal date, and category badge with subtle hover transition (`transform: scale(1.002)`).
-  - `EmailTable.jsx`: Clean, accessible table container with empty states and pagination controls.
-- **Verification**: Verify category tab switching, search debouncing, skeleton loading smoothness, and table layout integrity on both mobile (375px) and desktop (1440px).
+  - `EmailList.jsx`:
+    - Container rendered with semantic ARIA table role: `<div role="table" aria-label="Inbox Messages">`.
+    - Includes responsive header row `<div role="row" className="grid-row-header">` with `<span role="columnheader">...</span>`.
+  - `EmailRow.jsx`:
+    - Rendered with `<div role="row" className="row-hairline">` and cells wrapped in `<span role="cell">...</span>` (strictly conforming to WAI-ARIA `table` $\rightarrow$ `row` $\rightarrow$ `cell` / `columnheader` spec without invalid `gridcell` mismatches).
+    - Built with CSS Grid reflowing from 4-column row ($\ge$900px) to stacked card (<900px).
+    - Consumes `.row-hairline` with `--ease-fade` transition.
+  - `Skeleton.jsx`: Dual-shape pulsing skeleton matching exact dimensions of desktop rows and mobile stacked cards (0 CLS).
+  - `CategoryFilters.jsx`: Horizontal scroll-snap on mobile viewports; maps semantic badges (`--steel` for protected, `--ember` for pending).
+  - `useEmails.js`: Custom hook managing pagination, category filters, debounced search, and loading states.
+- **Verification**: Inspect table reflow at 375px, 768px, 1024px, and 1440px viewports; verify screen reader navigation announcements, zero horizontal scroll, and zero layout shifts.
 
 ---
 
-### Subphase 1.12: Email Detail Drawer, Live Sync Trigger & End-to-End Integration
-- **Objective**: Complete Phase 1 with an accessible slide-over detail drawer, manual sync trigger button, and full end-to-end operational verification.
+### Subphase 1.12: Adaptive Detail Drawer, Live Sync Trigger & End-to-End Verification
+- **Objective**: Complete Phase 1 with an adaptive slide-over drawer, live body viewer, manual sync button, and full end-to-end operational verification.
 - **Files Involved**:
   - `client/src/components/inbox/EmailDetailDrawer.jsx`
   - `client/src/context/SyncContext.jsx`
   - `client/src/hooks/useSync.js`
   - `client/src/components/ui/Button.jsx`
-  - Integration across client & server
 - **Key Deliverables**:
-  - `EmailDetailDrawer.jsx`: Slide-over drawer rendered via React Portal with GPU hardware-accelerated slide (`transform: translate3d(0, 0, 0)`) and backdrop opacity fade (`transition: opacity 150ms`). Shows complete header inspection, sender trust, category metadata, and snippet.
-  - `SyncContext.jsx` & `useSync.js`: Manages manual sync button trigger (`POST /api/sync/manual`), polls `/api/sync/status` during synchronization, and automatically refreshes email list upon completion with toast notification.
-  - Full End-to-End Walkthrough:
-    1. User connects Google Account via OAuth.
-    2. Server initiates initial backfill and Tier-1 deterministic classification.
-    3. User lands on Inbox page with active emails populated.
-    4. User filters by Newsletters, Receipts, and Protected.
-    5. User clicks an email to inspect details in the slide-over drawer.
-    6. User toggles Dark/Light theme and tests font preview.
-    7. User triggers manual sync and sees real-time sync progress indicator.
-- **Verification**: Complete the full user journey; verify 60 FPS performance, zero console errors, zero layout shifts, and all test criteria passed.
+  - `EmailDetailDrawer.jsx`:
+    - Desktop ($\ge$1280px): Right slide-over panel (480px width) with dimmed backdrop and transition using `var(--ease-drawer)`.
+    - Mobile (<1280px): Full-screen bottom sheet with notch safe area padding and smooth slide-up animation.
+    - Fetches full body on demand via `GET /api/emails/:id/body`.
+  - `Button.jsx`: Consumes `.btn-primary` and `.stamp-press` micro-interactions from `index.css`.
+  - `SyncContext.jsx`: Triggers `POST /api/sync/manual` and polls `/api/sync/status`.
+  - Full End-to-End User Flow:
+    1. User connects Google Account with `gmail.readonly`.
+    2. Server executes initial backfill and Tier-1 deterministic classification.
+    3. User browses responsive email grid on mobile or desktop.
+    4. User filters by Newsletters, Receipts, or Protected.
+    5. User clicks an email row $\rightarrow$ adaptive drawer opens with `var(--ease-drawer)` easing and fetches live body.
+    6. User toggles Dark/Light theme cleanly with zero FOUC.
+    7. User triggers manual sync and sees live sync status badge.
+- **Verification**: Full walkthrough across 375px mobile and 1440px desktop screens; verify 60 FPS GPU animations, 0 CLS, and zero console errors.
 
 ---
 
 ## 5. Phase 1 Verification & Acceptance Checklist
-- [x] **1.1**: Database schema deployed to Neon PostgreSQL with 0 migration errors.
+
+- [x] **1.1**: Database schema deployed to Neon PostgreSQL with 0 migration errors (`EmailAccount`, `EmailRecord`, etc.).
 - [x] **1.2**: Express 5 server running on port 3000 with Zod env validation and unified error handling.
-- [ ] **1.3**: AES-256-GCM crypto service passes round-trip encryption/decryption unit test.
-- [ ] **1.4**: Google OAuth 2.0 flow successfully issues HTTP-only JWT session and stores encrypted tokens.
+- [x] **1.3**: AES-256-GCM crypto service passes round-trip encryption/decryption unit test.
+- [ ] **1.4**: Google OAuth 2.0 flow successfully requests least-privilege `gmail.readonly` and stores encrypted tokens.
 - [ ] **1.5**: Gmail API service transparently refreshes access tokens without user interruption.
-- [ ] **1.6**: Delta sync engine successfully ingests emails and updates `historyId` cursor.
+- [ ] **1.6**: Delta sync engine successfully ingests emails, tracks `historyId`, and recovers from expired cursors.
 - [ ] **1.7**: Tier-1 classifier correctly tags Newsletters, Receipts, and Protected items deterministically.
-- [ ] **1.8**: `/api/emails` endpoint returns paginated, category-filtered results with unified response format.
-- [ ] **1.9**: Client boots with zero-FOUC dual theme and GPU-only animation tokens.
-- [ ] **1.10**: Layout shell renders collapsible desktop sidebar and mobile bottom nav cleanly.
-- [ ] **1.11**: Inbox table renders emails with zero-CLS skeleton loaders and instant category filtering.
-- [ ] **1.12**: Email detail drawer slides smoothly at 60 FPS on low-end device profiles; manual sync updates mailbox.
+- [ ] **1.8**: `/api/emails` returns paginated results; `GET /api/emails/:id/body` proxies full email body live without DB persistence.
+- [ ] **1.9**: Client boots with "The Forge" dual-theme tokens, Fraunces + Hanken Grotesk typography, and 4-layer `index.css`.
+- [ ] **1.10**: Layout shell renders container-query-aware main area, collapsible desktop sidebar, and iOS safe-area mobile nav.
+- [ ] **1.11**: Email grid rows reflow cleanly between desktop 4-col and mobile stacked cards with dual-layout zero-CLS skeletons.
+- [ ] **1.12**: Email detail drawer adapts between desktop side-panel and mobile bottom-sheet; manual sync updates mailbox.
+- [ ] **Cross-Device Responsiveness**: Zero horizontal overflow, $\ge$44px touch targets, and full layout integrity verified across 375px, 768px, 1024px, and 1440px viewports.

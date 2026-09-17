@@ -43,7 +43,7 @@ client/
 │   │   │   └── SyncIndicator.jsx      # Live background sync indicator with pulse status
 │   │   │
 │   │   ├── inbox/                     # Mailbox Views (Part 1)
-│   │   │   ├── EmailTable.jsx         # Responsive, virtualized/paginated email list
+│   │   │   ├── EmailList.jsx          # Responsive CSS Grid list container (ARIA table semantics)
 │   │   │   ├── EmailRow.jsx           # Individual email row with category badge & sender
 │   │   │   ├── CategoryFilters.jsx    # Quick-filter chips (All, Newsletters, Receipts, Protected)
 │   │   │   └── EmailDetailDrawer.jsx  # Slide-over snippet & header inspection drawer

@@ -6,6 +6,102 @@ datasource db {
   provider = "postgresql"
 }
 
+// =============================================================
+// ENUMS (Single Source of Truth across DB & TypeScript/Prisma)
+// =============================================================
+
+enum AccountStatus {
+  CONNECTED
+  DISCONNECTED
+  ERROR
+}
+
+enum EmailCategory {
+  NEWSLETTER
+  RECEIPT
+  PROTECTED
+  PERSONAL
+  UNCATEGORIZED
+}
+
+enum SyncStatus {
+  IDLE
+  SYNCING
+  ERROR
+}
+
+enum PriorityLevel {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum RiskLevel {
+  SAFE
+  LOW
+  MEDIUM
+  CRITICAL
+}
+
+enum ProposedActionType {
+  ARCHIVE
+  LABEL
+  MARK_READ
+  TRASH
+}
+
+enum ProposalDecision {
+  ALLOW_AUTO
+  REQUIRE_APPROVAL
+  DENY
+}
+
+enum ProposalStatus {
+  PROPOSED
+  APPROVED
+  REJECTED
+  EXECUTED
+}
+
+enum UnsubscribeMechanism {
+  HEADER_LINK
+  MAILTO
+  FORM
+}
+
+enum UnsubscribeStatus {
+  PENDING
+  CONFIRMED
+  EXECUTED
+  FAILED
+}
+
+enum SenderOverride {
+  ALWAYS_TRUST
+  ALWAYS_PROTECT
+}
+
+enum ProtectedCategory {
+  FINANCIAL
+  SECURITY_ALERT
+  LEGAL
+  EMPLOYMENT
+  GOVERNMENT
+}
+
+enum AuditActionType {
+  ARCHIVE
+  LABEL
+  MARK_READ
+  TRASH
+  RESTORE
+  UNSUBSCRIBE
+}
+
+// =============================================================
+// MODELS
+// =============================================================
+
 model User {
   id        String         @id @default(uuid())
   email     String         @unique
@@ -24,7 +120,7 @@ model EmailAccount {
   historyId       String?             // Gmail delta cursor pointer
   watchExpiration DateTime?           // Pub/Sub lease expiration
   lastSyncedAt    DateTime?
-  status          String              @default("CONNECTED") // CONNECTED | DISCONNECTED | ERROR
+  status          AccountStatus       @default(CONNECTED)
   emails          EmailRecord[]
   syncState       SyncState?
   senderProfiles  SenderProfile[]
@@ -32,21 +128,22 @@ model EmailAccount {
 }
 
 model EmailRecord {
-  id             String               @id // Gmail messageId
-  accountId      String
-  account        EmailAccount         @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  threadId       String
-  sender         String
-  senderDomain   String
-  subject        String
-  snippet        String
-  receivedAt     DateTime
-  labels         String[]
-  hasUnsubscribe Boolean              @default(false)
-  category       String               @default("UNCATEGORIZED")
-  isProtected    Boolean              @default(false)
-  classification EmailClassification?
-  proposals      ActionProposal[]
+  id                  String               @id // Gmail messageId
+  accountId           String
+  account             EmailAccount         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  threadId            String
+  sender              String
+  senderDomain        String
+  subject             String
+  snippet             String
+  receivedAt          DateTime
+  labels              String[]
+  hasUnsubscribe      Boolean              @default(false)
+  category            EmailCategory        @default(UNCATEGORIZED)
+  isProtected         Boolean              @default(false)
+  classification      EmailClassification?
+  proposals           ActionProposal[]
+  unsubscribeRequests UnsubscribeRequest[]
 
   @@index([accountId, receivedAt(sort: Desc)])
   @@index([accountId, category])
@@ -59,78 +156,82 @@ model SyncState {
   account       EmailAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
   lastHistoryId String?
   lastRunAt     DateTime?
-  lastStatus    String       @default("IDLE") // IDLE | RUNNING | ERROR
+  lastStatus    SyncStatus   @default(IDLE)
 }
 
 model EmailClassification {
-  id            String      @id @default(uuid())
-  emailId       String      @unique
-  email         EmailRecord @relation(fields: [emailId], references: [id], onDelete: Cascade)
-  category      String
-  priority      String      // HIGH | MEDIUM | LOW
-  riskLevel     String      // SAFE | LOW | MEDIUM | CRITICAL
-  confidence    Float
-  requiresReply Boolean     @default(false)
-  reason        String
-  modelVersion  String
-  createdAt     DateTime    @default(now())
+  id                String             @id @default(uuid())
+  emailId           String             @unique
+  email             EmailRecord        @relation(fields: [emailId], references: [id], onDelete: Cascade)
+  category          EmailCategory
+  protectedCategory ProtectedCategory? // Specific safety reason if protected (null otherwise)
+  priority          PriorityLevel
+  riskLevel         RiskLevel
+  confidence        Float
+  requiresReply     Boolean            @default(false)
+  reason            String
+  modelVersion      String
+  createdAt         DateTime           @default(now())
 }
 
 model SafetyPolicy {
-  id             String   @id @default(uuid())
+  id             String               @id @default(uuid())
   userId         String
-  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  category       String   // e.g. FINANCIAL, SECURITY_ALERT
-  isProtected    Boolean  @default(true)
-  minConfidence  Float    @default(0.9)
-  allowedActions String[] // ["label", "archive"], never "delete"
+  user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category       ProtectedCategory    // Specific safety reason policy applies to
+  isProtected    Boolean              @default(true)
+  minConfidence  Float                @default(0.9)
+  allowedActions ProposedActionType[] // ["LABEL", "ARCHIVE"], structurally impossible to typo
 
   @@unique([userId, category])
 }
 
 model ActionProposal {
-  id             String      @id @default(uuid())
+  id             String             @id @default(uuid())
   emailId        String
-  email          EmailRecord @relation(fields: [emailId], references: [id], onDelete: Cascade)
-  proposedAction String      // ARCHIVE | LABEL | MARK_READ
+  email          EmailRecord        @relation(fields: [emailId], references: [id], onDelete: Cascade)
+  proposedAction ProposedActionType
   reason         String
   confidence     Float
-  riskLevel      String
-  decision       String      @default("REQUIRE_APPROVAL") // ALLOW_AUTO | REQUIRE_APPROVAL | DENY
-  status         String      @default("PROPOSED")         // PROPOSED | APPROVED | REJECTED | EXECUTED
-  createdAt      DateTime    @default(now())
+  riskLevel      RiskLevel
+  decision       ProposalDecision   @default(REQUIRE_APPROVAL)
+  status         ProposalStatus     @default(PROPOSED)
+  createdAt      DateTime           @default(now())
 
   @@index([status, createdAt])
 }
 
 model AuditLog {
-  id             String   @id @default(uuid())
+  id             String          @id @default(uuid())
   userId         String
-  actionType     String
+  actionType     AuditActionType
   targetEmailIds String[]
-  previousState  Json     // Snapshot: { labels: string[], isRead: boolean }
-  executedAt     DateTime @default(now())
-  reverted       Boolean  @default(false)
+  previousState  Json            // Snapshot: { labels: string[], isRead: boolean }
+  executedAt     DateTime        @default(now())
+  reverted       Boolean         @default(false)
 
   @@index([userId, executedAt(sort: Desc)])
 }
 
 model UnsubscribeRequest {
-  id         String    @id @default(uuid())
+  id         String               @id @default(uuid())
   emailId    String
-  mechanism  String    // header_link | mailto | form
-  status     String    @default("PENDING") // PENDING | EXECUTED | FAILED
+  email      EmailRecord          @relation(fields: [emailId], references: [id], onDelete: Cascade)
+  mechanism  UnsubscribeMechanism
+  status     UnsubscribeStatus    @default(PENDING)
   executedAt DateTime?
+
+  @@index([emailId])
 }
 
 model SenderProfile {
-  id            String       @id @default(uuid())
+  id            String          @id @default(uuid())
   accountId     String
-  account       EmailAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  account       EmailAccount    @relation(fields: [accountId], references: [id], onDelete: Cascade)
   senderDomain  String
-  trustScore    Float        @default(0.5)
-  totalReceived Int          @default(0)
-  userOverride  String?      // ALWAYS_TRUST | ALWAYS_PROTECT
+  trustScore    Float           @default(0.5)
+  totalReceived Int             @default(0)
+  userOverride  SenderOverride?
 
   @@unique([accountId, senderDomain])
 }
@@ -148,4 +249,3 @@ model InboxHealthReport {
 
   @@unique([accountId, weekOf])
 }
-
