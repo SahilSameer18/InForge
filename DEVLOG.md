@@ -261,3 +261,21 @@
     - Incremental label mutations and `historyId` cursor advancement $\rightarrow$ Passed.
 - **Status:** Completed & Verified ✅
 
+---
+
+### Step 1.6.5: Automated Test Harness & Scripts Architecture
+- **Date:** 2026-09-17
+- **Target Component:** `scripts/run-tests.js`, `scripts/package.json`, `scripts/tests/helpers/*`, `scripts/tests/phase1/*`
+- **What Was Built:**
+  - Built future-proof, phase-wise automated test harness under root `scripts/tests/`.
+  - Reusable test helpers: `db-fixtures.js` (isolated test users/accounts with guaranteed teardown), `http-client.js` (ephemeral Express server on 127.0.0.1 with session cookie generator), `mock-gmail.js` (realistic fixtures across all categories).
+  - Populated complete baseline test suites for completed subphases:
+    - `test-1.3-crypto.js` (5 assertions): Roundtrip encryption/decryption, random IV, bit-flip tamper detection on ciphertext and authTag, format validation.
+    - `test-1.4-auth.js` (6 assertions): Google consent scopes, unauth 401, session /api/me resolution, 5 default safety policies seeded, tampered cookie rejection, logout endpoint.
+    - `test-1.5-gmail.js` (5 assertions): RFC 2047 MIME decoding, domain parsing, exponential backoff on 429, invalid_grant auto-marking DISCONNECTED, silent token refresh persistence.
+    - `test-1.6-sync.js` (7 assertions): Route auth 401, ownership isolation 404, disconnected 403, active concurrency lock, stale lock breakout, idempotent upsert with 0 duplicates, atomic cursor advancement.
+  - Master test runner `scripts/run-tests.js` executing Phase 1 suites with `--phase=1` or individual tests with `--test=1.x`.
+- **Verification & Test Results:**
+  - All 4 test suites (23/23 assertions) executed and passed with zero errors in 11.09s against live Neon PostgreSQL.
+- **Status:** Completed & Verified ✅
+

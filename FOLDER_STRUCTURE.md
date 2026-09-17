@@ -203,4 +203,36 @@ server/
 └── server.js                          # Root bootstrapper (port 3000 listener & graceful shutdown)
 ```
 
+---
+
+## 3. Test Harness & Scripts Architecture (`scripts/`)
+
+A centralized, phase-by-phase test and verification suite ensuring future-proof regression testing and automated validation against the live Neon PostgreSQL database without polluting production code.
+
+```
+scripts/
+├── run-tests.js                       # Master automated test runner (supports --phase=1, --test=1.x)
+├── package.json                       # ESM declaration for scripts execution
+└── tests/
+    ├── helpers/                       # Shared Test Fixtures & Utilities
+    │   ├── db-fixtures.js             # Ephemeral Neon DB users, accounts, automatic cleanup
+    │   ├── mock-gmail.js              # Mock Gmail client, MIME fixtures, rate-limit handlers
+    │   └── http-client.js             # Ephemeral Express server runner & cookie injector
+    │
+    ├── phase1/                        # Phase 1: Foundation, Auth & Sync Engine
+    │   ├── test-1.3-crypto.js         # AES-256-GCM authenticated encryption & tamper checks
+    │   ├── test-1.4-auth.js           # OAuth 2.0 scopes, JWT session cookies, policy seeding
+    │   ├── test-1.5-gmail.js          # Gmail API service, silent token refresh, backoff retries
+    │   ├── test-1.6-sync.js           # Concurrency locks, delta sync, cursor recovery
+    │   ├── test-1.7-classifier.js     # Tier-1 regex/header rules, safety precedence, DB tags
+    │   ├── test-1.8-emails.js         # Filterable queries, pagination, on-demand body proxy
+    │   ├── test-1.9-theme.js          # 4-layer Tailwind v4 styles, theme context, zero-FOUC
+    │   └── test-1.10-layout.js        # App shell, responsive breakpoints, auth guard routing
+    │
+    ├── phase2/                        # Phase 2: Gemini AI Triage, Safety Engine, Audit Logs
+    ├── phase3/                        # Phase 3: BullMQ Workers, Real-Time Pub/Sub, Unsubscribe
+    └── phase4/                        # Phase 4: Reply Radar, Trust Score & Health Analytics
+```
+
+
 
