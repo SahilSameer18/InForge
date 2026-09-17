@@ -142,8 +142,7 @@ server/
 │   │   ├── replies.controller.js      # Reply Radar threads & draft creation (Part 4)
 │   │   └── analytics.controller.js    # Weekly health metrics aggregation (Part 4)
 │   │
-│   ├── routes/                        # Express API Routers
-│   │   ├── index.js                   # Master router mounting all sub-routes under /api
+│   ├── routes/                        # Express API Sub-Routers (Directly mounted in app.js)
 │   │   ├── auth.routes.js             # /api/auth/*
 │   │   ├── accounts.routes.js         # /api/accounts/*
 │   │   ├── sync.routes.js             # /api/sync/*

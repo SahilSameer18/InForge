@@ -357,7 +357,7 @@ flowchart TD
 
 ---
 
-### Subphase 1.4: Google OAuth 2.0 Flow & Session Management
+### Subphase 1.4: Google OAuth 2.0 Flow & Session Management [COMPLETED ✅]
 - **Objective**: Build end-to-end Google OAuth 2.0 authentication flow with offline refresh token acquisition and secure HTTP-only JWT sessions.
 - **Security Scope Restriction (Least Privilege)**:
   - Phase 1 requests strictly full canonical URIs:
@@ -373,14 +373,14 @@ flowchart TD
   - `server/src/middlewares/auth.middleware.js`
   - `server/src/controllers/auth.controller.js`
   - `server/src/routes/auth.routes.js`
-  - `server/src/routes/index.js`
+  - `server/src/app.js` (direct sub-router mounting)
 - **Key Deliverables**:
   - `GET /api/auth/google`: Generates consent URL with `access_type=offline` and `prompt=consent`.
   - `GET /api/auth/google/callback`: Exchanges authorization code, retrieves profile, encrypts tokens with AES-256-GCM, upserts `User` and `EmailAccount` in Neon, seeds 5 default `SafetyPolicy` rows (`FINANCIAL`, `SECURITY_ALERT`, `LEGAL`, `EMPLOYMENT`, `GOVERNMENT`) on new user creation, generates signed JWT session, sets secure HTTP-only cookie, and redirects to client.
   - `auth.middleware.js`: Reads and verifies JWT cookie, attaches authenticated `req.user` and `req.account`.
   - `GET /api/me`: Returns sanitized authenticated user profile and connected account statuses.
   - `POST /api/auth/logout`: Clears session cookie.
-- **Verification**: Perform browser OAuth authorization; verify database upsert, default safety policy seeding, encrypted token storage, and valid `/api/me` response.
+- **Verification**: Verified with 26/26 passing assertions covering canonical OAuth scopes, offline consent URL generation, unauthenticated/tampered JWT rejection, AES-256-GCM encrypted token storage, 5 default `SafetyPolicy` rows auto-seeding, and authenticated `/api/me` profile response with zero token leakage.
 
 ---
 

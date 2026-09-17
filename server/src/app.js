@@ -5,10 +5,13 @@ import env from "./config/env.js";
 import prisma from "./lib/prisma.js";
 import { sendSuccess, sendError } from "./utils/response.js";
 import { errorHandler } from "./middlewares/errorHandler.middleware.js";
+import authRoutes from "./routes/auth.routes.js";
+import { getCurrentUser } from "./controllers/auth.controller.js";
+import { authMiddleware } from "./middlewares/auth.middleware.js";
 
 const app = express();
 
-// 1. Security & Parsing Middlewares
+// Security & Parsing Middlewares
 app.use(
   cors({
     origin: env.CLIENT_URL,
@@ -19,7 +22,7 @@ app.use(cookieParser());
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
-// 2. Healthcheck Endpoint
+// Healthcheck Endpoint
 app.get("/api/health", async (req, res, next) => {
   try {
     const dbStartTime = Date.now();
@@ -46,7 +49,11 @@ app.get("/api/health", async (req, res, next) => {
   }
 });
 
-// 3. 404 Route Handler
+// Direct Sub-Router Mounting
+app.use("/api/auth", authRoutes);
+app.get("/api/me", authMiddleware, getCurrentUser);
+
+// 404 Route Handler
 app.use((req, res) => {
   return sendError(res, {
     statusCode: 404,
@@ -55,7 +62,7 @@ app.use((req, res) => {
   });
 });
 
-// 4. Centralized Error Handler
+// Centralized Error Handler
 app.use(errorHandler);
 
 export default app;

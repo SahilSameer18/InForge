@@ -195,3 +195,27 @@
   - Standardized UI/UX specifications across `REQUIREMENTS.md` (Section 5), `phases/PHASE1.md` (Section 3), `PRD.md` (Section 5 NFRs), and `Plan.md` (Step 6), locking in "The Forge" semantic palette, Fraunces + Hanken Grotesk typography, WAI-ARIA 1.2 table semantics, zero-CLS skeletons, and mobile-first CSS Grid reflow.
 - **Status:** Completed & Verified ✅
 
+---
+
+### Step 1.4: Google OAuth 2.0 Flow, Token Vault Storage & Session Management
+- **Date:** 2026-09-17
+- **Target Component:** `server/src/services/googleOAuth.service.js`, `server/src/middlewares/auth.middleware.js`, `server/src/controllers/auth.controller.js`, `server/src/routes/auth.routes.js`, `server/src/app.js`
+- **What Was Built:**
+  - Google OAuth 2.0 service using `OAuth2Client` configured for least-privilege canonical scopes (`gmail.readonly`, `userinfo.email`, `userinfo.profile`) with offline refresh token prompt.
+  - Session verification middleware (`auth.middleware.js`) parsing `inforge_session` HTTP-only cookie and resolving authenticated `User` and active `EmailAccount` context.
+  - OAuth callback controller (`auth.controller.js`) orchestrating atomic token exchange, AES-256-GCM token encryption, User and EmailAccount upsert, automatic seeding of 5 default `SafetyPolicy` invariant rows (`FINANCIAL`, `SECURITY_ALERT`, `LEGAL`, `EMPLOYMENT`, `GOVERNMENT`), and signed JWT cookie generation.
+  - Authenticated `/api/me` endpoint returning sanitized profile with zero credential exposure.
+  - `/api/auth/logout` endpoint clearing the session cookie.
+  - Direct sub-router mounting in `server/src/app.js` (`/api/auth` and `/api/me`).
+- **Verification & Test Results:**
+  - Verified with 26/26 automated test assertions (`server/test_auth.js`):
+    - Canonical OAuth scope enforcement and offline consent URL generation $\rightarrow$ Passed.
+    - Public `/api/health` 200 OK and unauthenticated `/api/me` 401 rejection $\rightarrow$ Passed.
+    - Malformed/tampered JWT rejection $\rightarrow$ Passed.
+    - Database User and EmailAccount persistence with AES-256-GCM token encryption $\rightarrow$ Passed.
+    - Default 5 `SafetyPolicy` rows seeded on signup $\rightarrow$ Passed.
+    - Authenticated `/api/me` with `inforge_session` cookie returning sanitized user profile $\rightarrow$ Passed.
+    - Token exposure prevention (no secrets in `/api/me` payload) $\rightarrow$ Passed.
+    - `POST /api/auth/logout` cookie clearing $\rightarrow$ Passed.
+- **Status:** Completed & Verified ✅
+
