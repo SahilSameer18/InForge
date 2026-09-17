@@ -100,9 +100,9 @@ Every endpoint MUST return a consistent JSON contract without exposing raw datab
 | `DELETE`| `/api/accounts/:id` | Yes | Disconnects account and halts background syncs |
 | `POST` | `/api/sync/manual` | Yes | Triggers on-demand manual delta sync for active account |
 | `GET` | `/api/sync/:accountId/status` | Yes | Polls current sync state (`IDLE`, `SYNCING`, `ERROR`) and last run timestamp |
-| `GET` | `/api/emails` | Yes | Filterable, paginated email listing (`category`, `page`, `limit`, `search`) |
+| `GET` | `/api/emails` | Yes | Filterable, paginated email listing (`category`, `cursor`, `limit`, `search`; defaults to session `accountId`) |
 | `GET` | `/api/emails/:id` | Yes | Retrieves email metadata, classification, and header inspection |
-| `GET` | `/api/emails/:id/body` | Yes | On-demand body proxy: fetches live sanitized HTML/text from Gmail without DB persistence |
+| `GET` | `/api/emails/:id/body` | Yes | On-demand body proxy: fetches live sanitized HTML/text from Gmail in memory without DB persistence |
 | `GET` | `/api/recommendations` | Yes | Lists pending `ActionProposal` items requiring review |
 | `POST` | `/api/recommendations/:id/approve`| Yes | Approves an action proposal for worker execution |
 | `POST` | `/api/recommendations/:id/reject` | Yes | Rejects proposal; marks status as `REJECTED` |
@@ -266,6 +266,7 @@ model EmailRecord {
   hasUnsubscribe      Boolean              @default(false)
   category            EmailCategory        @default(UNCATEGORIZED)
   isProtected         Boolean              @default(false)
+  protectedCategory   ProtectedCategory?   // Set by Tier-1 immediately, or overwritten by Tier-2
   classification      EmailClassification?
   proposals           ActionProposal[]
   unsubscribeRequests UnsubscribeRequest[]
@@ -559,6 +560,22 @@ Permanent, authoritative brand typography (no runtime font switchers):
 3. **Zero Cumulative Layout Shift (CLS):** Dual-shape pulsing skeleton loaders matching the exact dimensions of desktop rows and mobile stacked cards (CLS < 0.05).
 4. **Motion Sensitivity:** Full compliance with `@media (prefers-reduced-motion: reduce)` collapsing animations to 0.01ms.
 
+### 5.6 Two-Zone Application Architecture
+The frontend is strictly separated into two distinct navigation shells:
+1. **Public Marketing Zone (`PublicLayout.jsx`)**:
+   - Routes: `/` (`LandingPage`), `/how-it-works` (`HowItWorksPage`), `/login` (`LoginPage`), `/*` (`NotFoundPage`).
+   - Distinct marketing `Navbar` (auth-aware: "Dashboard" vs "Log in") and `Footer`.
+   - Zero fake testimonials: Uses `ComparisonTable` contrasting InForge's deterministic safety model against autonomous AI email tools.
+   - Single auth entry: Pure Google OAuth on `/login`. No separate `/signup` route.
+2. **Authenticated Dashboard Shell (`AppLayout.jsx`)**:
+   - Routes: `/inbox`, `/triage`, `/safety`, `/history`, `/replies`, `/analytics`.
+   - Desktop collapsible `Sidebar`, mobile `MobileNav` with `safe-bottom`, and `<main>` wrapped in `@container`.
+
+### 5.7 Resilient Onboarding & Error UX States
+1. **First-Sync Progress (`FirstSyncProgress.jsx`)**: Renders on initial login when mailbox is syncing 250-message backfill; polls status and transitions smoothly to inbox without layout flicker.
+2. **Disconnected Reconnect Banner (`ReconnectBanner.jsx`)**: Global top banner rendered with `--rust` token when `account.status === 'DISCONNECTED'`; provides 1-click re-authorization link.
+3. **Calm OAuth Cancel Recovery**: Detects `?error=access_denied` on `/login`; renders reassuring, non-alarming guidance.
+
 ---
 
 ## 6. Security & Verification Requirements
@@ -600,3 +617,16 @@ Every deployment must pass the following test suites prior to release:
 5. **Cross-Device Responsiveness & Accessibility:**
    - Visual regression testing at 375px, 768px, 1024px, and 1440px with 0 horizontal overflow.
    - Screen reader validation of ARIA table announcements.
+6. **Automated Phase 1 Test Suites (`scripts/tests/phase1/*` via `scripts/run-tests.js`):**
+   - `test-1.3-crypto.js`: AES-256-GCM cipher tamper & round-trip verification.
+   - `test-1.4-auth.js`: OAuth scopes, policy seeding, JWT session security.
+   - `test-1.5-gmail.js`: MIME decoding, rate limit backoff, silent token refresh.
+   - `test-1.6-sync.js`: Concurrency locks, delta sync, cursor advancement.
+   - `test-1.7-classifier.js`: Tier-1 regex rules, Rule 1 safety precedence, DB persistence.
+   - `test-1.8-emails.js`: Pagination, category/search filters, live body proxy.
+   - `test-1.9-theme.js`: Vite build, 4 CSS layers, canonical Forge tokens.
+   - `test-1.10-shell.js`: Route protection, `@container`, desktop/mobile nav.
+   - `test-1.11-inbox.js`: ARIA table roles, CSS Grid row reflow, zero-CLS skeletons.
+   - `test-1.12-drawer.js`: Adaptive panel/bottom-sheet, live body fetch, manual sync.
+   - `test-1.13-public.js`: Public routes, comparison table, auth-aware Navbar CTA.
+   - `test-1.14-states.js`: First-sync progress, reconnect banner, calm OAuth cancel.

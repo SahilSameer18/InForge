@@ -415,16 +415,25 @@ flowchart TD
 
 ---
 
-### Subphase 1.7: Tier-1 Deterministic Classifier Engine
-- **Objective**: Build zero-cost, regex- and header-based deterministic classifier that categorizes 80%+ of inbox volume without burning AI quota.
+### Subphase 1.7: Tier-1 Deterministic Classifier Engine & Schema Alignment
+- **Objective**: Build zero-cost, regex- and header-based deterministic classifier that categorizes 80%+ of inbox volume without burning AI quota, with direct schema persistence for protected reasons.
+- **Prerequisite (Step 0)**:
+  - Add `protectedCategory ProtectedCategory?` to `model EmailRecord` in `server/prisma/schema.prisma`.
+  - Deploy migration `add_protected_category_to_email_record` to live Neon DB.
 - **Files Involved**:
+  - `server/prisma/schema.prisma`
   - `server/src/services/classifier.service.js`
+  - `server/src/services/gmail.service.js`
+  - `server/src/services/sync.service.js`
+  - `scripts/tests/phase1/test-1.7-classifier.js`
 - **Key Deliverables**:
-  - **Newsletters / Bulk**: Detects `List-Unsubscribe` header, `Precedence: bulk` header, or ESP sender domains (`substack.com`, `mailchimp.com`, `medium.com`, `convertkit.com`).
-  - **Receipts / Transactions**: Evaluates subject regex (`invoice`, `receipt`, `order confirmation`, `payment received`, `billing statement`) + transactional sender patterns (`stripe.com`, `paypal.com`, `amazon.com`).
-  - **Protected / Sensitive**: Matches strict keywords (`tax`, `legal`, `court`, `bank statement`, `password reset`, `security alert`, `2fa`). Emails tagged as Protected are locked against destructive actions.
-  - Auto-evaluates each email during sync ingestion and assigns `category` field (`NEWSLETTER`, `RECEIPT`, `PROTECTED`, `PERSONAL`, `UNCATEGORIZED`).
-- **Verification**: Run classification test suite across sample header sets to verify 100% accuracy on deterministic cases.
+  - **Precedence Hierarchy**: `PROTECTED` (Rule 1, always wins) > `RECEIPT` (Rule 2) > `NEWSLETTER` (Rule 3) > `PERSONAL` (Rule 4) > `UNCATEGORIZED` (Rule 5).
+  - **Protected / Sensitive**: Matches strict keywords (`tax`, `legal`, `court`, `bank statement`, `password reset`, `security alert`, `2fa`, `employment contract`, `dmv`). Sets `isProtected: true` and maps `protectedCategory` enum (`FINANCIAL`, `SECURITY_ALERT`, `LEGAL`, `EMPLOYMENT`, `GOVERNMENT`).
+  - **Receipts / Transactions**: Evaluates subject regex (`invoice`, `receipt`, `order confirmation`, `billing statement`) + transactional sender domains (`stripe.com`, `paypal.com`, `amazon.com`).
+  - **Newsletters / Bulk**: Detects `List-Unsubscribe` header, `Precedence: bulk/list`, or ESP domains (`substack.com`, `mailchimp.com`, `convertkit.com`).
+  - **Personal**: Direct human conversation without automated bulk headers (`Re:`, `Fwd:`, personal webmail domains).
+  - **Sync Ingestion**: Persists `category`, `isProtected`, and `protectedCategory` into `EmailRecord` in Neon PostgreSQL.
+- **Verification**: Run `node scripts/run-tests.js --test=1.7` covering 10+ fixture assertions, security-vs-newsletter priority conflict test, and live Neon DB persistence.
 
 ---
 
@@ -434,56 +443,65 @@ flowchart TD
   - `server/src/validators/emails.schema.js`
   - `server/src/controllers/emails.controller.js`
   - `server/src/routes/emails.routes.js`
+  - `server/src/app.js`
+  - `scripts/tests/phase1/test-1.8-emails.js`
 - **Key Deliverables**:
-  - `GET /api/emails`: Cursor/offset paginated email listing filtered by account. Supports full-text search across sender and subject, and category filtering (`ALL`, `NEWSLETTER`, `RECEIPT`, `PROTECTED`, `UNCATEGORIZED`).
+  - `GET /api/emails`: Cursor/offset paginated email listing filtered by account. Supports full-text search across sender and subject, and category filtering (`ALL`, `NEWSLETTER`, `RECEIPT`, `PROTECTED`, `PERSONAL`, `UNCATEGORIZED`).
+  - **Account Fallback**: When `accountId` is omitted from query parameters, defaults strictly to `req.account.id` from the session context.
   - `GET /api/emails/:id`: Retrieves full metadata, headers, snippet, and classification tags for a specific message.
   - **`GET /api/emails/:id/body` (On-Demand Body Proxy)**:
     - Fetches `format: 'FULL'` live from Gmail API in memory.
     - Extracts sanitized HTML / plain text body.
     - Streams directly to client without persisting body content to PostgreSQL.
   - Optimized database queries ensuring `< 30ms` latency on Neon PostgreSQL.
-- **Verification**: Query `/api/emails` with pagination and filters; fetch body via `/api/emails/:id/body` and verify body is rendered without being stored in the database.
+- **Verification**: Run `node scripts/run-tests.js --test=1.8` checking parameter validation, cursor pagination, cross-user 404 isolation, and zero DB writes during body proxying.
 
 ---
 
 ### Subphase 1.9: Client Foundation, "The Forge" Palette & 4-Layer `index.css`
-- **Objective**: Establish the client design system in Tailwind CSS v4 with semantic CSS variables, Fraunces + Hanken Grotesk typography, and the full 4-layer design architecture.
+- **Objective**: Establish the client design system in Tailwind CSS v4 strictly conforming to the locked "The Forge" semantic tokens, Fraunces + Hanken Grotesk typography, and the full 4-layer design architecture.
 - **Files Involved**:
   - `client/src/index.css`
   - `client/src/context/ThemeContext.jsx`
   - `client/src/hooks/useTheme.js`
   - `client/index.html`
+  - `scripts/tests/phase1/test-1.9-theme.js`
 - **Key Deliverables**:
-  - `index.css`: Implement complete 4-layer design architecture in a single file where `:root` / `[data-theme="dark"]` tokens are declared *first*, followed by `@theme`, `@layer base` (wiring `h1`/`h2` fluid type and body font), `@layer components` (wiring `--ease-fade` and `.drawer-panel`), and `@layer utilities`.
+  - `index.css`: Implement complete 4-layer design architecture in a single file:
+    - Layer 0: Raw tokens (`--bg-primary`, `--border-subtle`, `--ember`, `--steel`, `--brass`, `--rust`).
+    - Layer 1: `@theme` block mapping semantic tokens and timing (`--ease-fade: 150ms ease-out;`).
+    - Layer 2: `@layer base` (wiring `h1`/`h2` fluid display font, body font, selection).
+    - Layer 3: `@layer components` (`.btn-primary`, `.btn-secondary`, `.row-hairline`, `.drawer-panel`, `.panel`).
+    - Layer 4: `@layer utilities` (`.safe-bottom`).
   - `index.html`: Preload Google Fonts for `Fraunces`, `Hanken Grotesk`, and `IBM Plex Mono` with `font-display: swap`.
   - `ThemeContext.jsx`: Manages Dark/Light mode, synchronizes with `localStorage`, and updates `document.documentElement[data-theme]` synchronously before mount to eliminate FOUC.
-  - No runtime font switcher—committed, permanent brand typography.
-- **Verification**: Inspect computed styles to verify all 4 CSS layers compile cleanly; test zero-FOUC theme switching in browser.
+- **Verification**: Run `node scripts/run-tests.js --test=1.9` verifying zero compile errors on `vite build`, CSS layer order, and zero-FOUC theme switching.
 
 ---
 
-### Subphase 1.10: Client Authentication, Shared Navigation & Layout Shell
-- **Objective**: Build the authenticated application shell with container query support, shared navigation constants, and global auth state.
+### Subphase 1.10: Authenticated Shell, Session & Route Protection
+- **Objective**: Build the authenticated dashboard shell with container query support, shared navigation constants, and global auth state.
 - **Files Involved**:
   - `client/src/api/client.js`
   - `client/src/api/auth.api.js`
   - `client/src/utils/constants.js`
   - `client/src/context/AuthContext.jsx`
   - `client/src/hooks/useAuth.js`
+  - `client/src/routes/ProtectedRoute.jsx`
   - `client/src/components/layout/Sidebar.jsx`
   - `client/src/components/layout/Header.jsx`
   - `client/src/components/layout/MobileNav.jsx`
   - `client/src/components/layout/SyncIndicator.jsx`
   - `client/src/AppLayout.jsx`
   - `client/src/AppRoutes.jsx`
-  - `client/src/pages/LandingPage.jsx`
+  - `scripts/tests/phase1/test-1.10-shell.js`
 - **Key Deliverables**:
   - `constants.js`: Define single source of truth `NAV_ITEMS` array mapped by both `Sidebar.jsx` and `MobileNav.jsx`.
   - `AppLayout.jsx`: Wraps `<main>` in `@container` for container-query-driven child reflow.
   - `Header.jsx`: Collapses account switcher into avatar menu below `--breakpoint-nav`.
   - `MobileNav.jsx`: Fixed bottom bar with `safe-bottom` padding for notch areas and $\ge$44px touch targets.
-  - `AuthContext.jsx`: Loads user profile via `/api/me`, manages loading states, and exposes `user`, `account`, and `logout()`.
-- **Verification**: Test unauthenticated redirect, desktop sidebar collapse, mobile bottom nav visibility on small screens (375px), and container query reflow.
+  - `AuthContext.jsx`: Loads user profile via `/api/me`, manages loading states with zero-CLS layout skeleton, and exposes `user`, `account`, and `logout()`.
+- **Verification**: Run `node scripts/run-tests.js --test=1.10` testing unauthenticated redirect to `/login`, desktop sidebar collapse, mobile bottom nav visibility, and `@container` styling.
 
 ---
 
@@ -499,44 +517,84 @@ flowchart TD
   - `client/src/components/inbox/EmailList.jsx`
   - `client/src/components/inbox/EmailRow.jsx`
   - `client/src/pages/InboxPage.jsx`
+  - `scripts/tests/phase1/test-1.11-inbox.js`
 - **Key Deliverables**:
-  - `EmailList.jsx`:
-    - Container rendered with semantic ARIA table role: `<div role="table" aria-label="Inbox Messages">`.
-    - Includes responsive header row `<div role="row" className="grid-row-header">` with `<span role="columnheader">...</span>`.
-  - `EmailRow.jsx`:
-    - Rendered with `<div role="row" className="row-hairline">` and cells wrapped in `<span role="cell">...</span>` (strictly conforming to WAI-ARIA `table` $\rightarrow$ `row` $\rightarrow$ `cell` / `columnheader` spec without invalid `gridcell` mismatches).
-    - Built with CSS Grid reflowing from 4-column row ($\ge$900px) to stacked card (<900px).
-    - Consumes `.row-hairline` with `--ease-fade` transition.
+  - `EmailList.jsx`: Container rendered with semantic ARIA table role: `<div role="table" aria-label="Inbox Messages">`.
+  - `EmailRow.jsx`: Built with CSS Grid reflowing from 4-column row ($\ge$900px) to stacked card (<900px) with WAI-ARIA `row` $\rightarrow$ `cell` semantics. Consumes `.row-hairline` with `--ease-fade` transition.
   - `Skeleton.jsx`: Dual-shape pulsing skeleton matching exact dimensions of desktop rows and mobile stacked cards (0 CLS).
   - `CategoryFilters.jsx`: Horizontal scroll-snap on mobile viewports; maps semantic badges (`--steel` for protected, `--ember` for pending).
   - `useEmails.js`: Custom hook managing pagination, category filters, debounced search, and loading states.
-- **Verification**: Inspect table reflow at 375px, 768px, 1024px, and 1440px viewports; verify screen reader navigation announcements, zero horizontal scroll, and zero layout shifts.
+- **Verification**: Run `node scripts/run-tests.js --test=1.11` verifying table reflow across 375px, 768px, 1024px, and 1440px viewports with zero horizontal scroll and screen reader ARIA compliance.
 
 ---
 
-### Subphase 1.12: Adaptive Detail Drawer, Live Sync Trigger & End-to-End Verification
-- **Objective**: Complete Phase 1 with an adaptive slide-over drawer, live body viewer, manual sync button, and full end-to-end operational verification.
+### Subphase 1.12: Adaptive Detail Drawer, Live Sync Trigger & Extended End-to-End Walkthrough
+- **Objective**: Build the adaptive slide-over drawer and manual sync trigger, concluding with the extended full-lifecycle operational verification across both public and authenticated zones.
 - **Files Involved**:
   - `client/src/components/inbox/EmailDetailDrawer.jsx`
   - `client/src/context/SyncContext.jsx`
   - `client/src/hooks/useSync.js`
   - `client/src/components/ui/Button.jsx`
+  - `scripts/tests/phase1/test-1.12-drawer.js`
 - **Key Deliverables**:
   - `EmailDetailDrawer.jsx`:
     - Desktop ($\ge$1280px): Right slide-over panel (480px width) with dimmed backdrop and transition using `var(--ease-drawer)`.
     - Mobile (<1280px): Full-screen bottom sheet with notch safe area padding and smooth slide-up animation.
     - Fetches full body on demand via `GET /api/emails/:id/body`.
   - `Button.jsx`: Consumes `.btn-primary` and `.stamp-press` micro-interactions from `index.css`.
-  - `SyncContext.jsx`: Triggers `POST /api/sync/manual` and polls `/api/sync/status`.
-  - Full End-to-End User Flow:
-    1. User connects Google Account with `gmail.readonly`.
-    2. Server executes initial backfill and Tier-1 deterministic classification.
-    3. User browses responsive email grid on mobile or desktop.
-    4. User filters by Newsletters, Receipts, or Protected.
-    5. User clicks an email row $\rightarrow$ adaptive drawer opens with `var(--ease-drawer)` easing and fetches live body.
-    6. User toggles Dark/Light theme cleanly with zero FOUC.
+  - `SyncContext.jsx`: Triggers `POST /api/sync/manual` and polls `/api/sync/:accountId/status`.
+  - **Extended End-to-End Walkthrough**:
+    1. User browses public marketing landing page (`/`), views `ComparisonTable`, navigates to `/how-it-works`.
+    2. User attempts Google OAuth, cancels consent prompt, returns to `/login?error=access_denied`, views friendly retry message.
+    3. User authorizes Google account with `gmail.readonly`, logs in successfully.
+    4. During first sync, `FirstSyncProgress` renders until 250 emails ingest, transitioning automatically to the inbox grid.
+    5. Ingested emails display deterministic categories (`NEWSLETTER`, `RECEIPT`, `PROTECTED`, `PERSONAL`).
+    6. User opens email row $\rightarrow$ adaptive drawer opens with `var(--ease-drawer)` and streams body proxy live.
     7. User triggers manual sync and sees live sync status badge.
-- **Verification**: Full walkthrough across 375px mobile and 1440px desktop screens; verify 60 FPS GPU animations, 0 CLS, and zero console errors.
+    8. Disconnected account test: simulates `account.status = 'DISCONNECTED'`, verifies `ReconnectBanner` appears globally with 1-click reconnect.
+- **Verification**: Run `node scripts/run-tests.js --test=1.12` verifying 60 FPS drawer animation, zero horizontal scroll, and error-free execution.
+
+---
+
+### Subphase 1.13: Public Marketing Zone & Auth Entry (NEW)
+- **Objective**: Build a separate, genuine public-facing marketing experience with its own layout, header, footer, comparison table, and unified auth entry.
+- **Files Involved**:
+  - `client/src/routes/PublicLayout.jsx`
+  - `client/src/components/layout/Navbar.jsx`
+  - `client/src/components/layout/Footer.jsx`
+  - `client/src/pages/LandingPage.jsx`
+  - `client/src/pages/LoginPage.jsx`
+  - `client/src/pages/HowItWorksPage.jsx`
+  - `client/src/pages/NotFoundPage.jsx`
+  - `client/src/components/marketing/ComparisonTable.jsx`
+  - `scripts/tests/phase1/test-1.13-public.js`
+- **Key Deliverables**:
+  - `PublicLayout.jsx`: Wraps marketing routes with clean `Navbar` and `Footer`.
+  - `LandingPage.jsx`: Fraunces display headline, value pillars, comparison table, and primary CTA. Zero fake testimonials.
+  - `ComparisonTable.jsx`: Contrasts traditional opaque AI tools with InForge's safety-first, human-in-the-loop guarantee.
+  - `LoginPage.jsx`: Dedicated auth entry with "Continue with Google" CTA. Redirects authenticated users straight to `/inbox`. No separate `/signup` route.
+  - `HowItWorksPage.jsx`: In-depth breakdown of safety evaluation (`ALLOW_AUTO`, `REQUIRE_APPROVAL`, `DENY`), protected categories, and 1-click rollback.
+  - `NotFoundPage.jsx`: Accessible 404 view with link back to `/`.
+- **Verification**: Run `node scripts/run-tests.js --test=1.13` verifying public route navigation, auth-aware Navbar CTA ("Dashboard" vs "Log in"), and mobile responsiveness at 375px.
+
+---
+
+### Subphase 1.14: Onboarding, Error & Reconnect States (NEW)
+- **Objective**: Close critical UX gaps by implementing the initial sync onboarding screen, OAuth cancellation handling, and disconnected account recovery banner.
+- **Files Involved**:
+  - `client/src/components/onboarding/FirstSyncProgress.jsx`
+  - `client/src/components/feedback/ReconnectBanner.jsx`
+  - `client/src/components/feedback/EmptyState.jsx`
+  - `client/src/pages/LoginPage.jsx`
+  - `client/src/pages/InboxPage.jsx`
+  - `client/src/AppLayout.jsx`
+  - `scripts/tests/phase1/test-1.14-states.js`
+- **Key Deliverables**:
+  - `FirstSyncProgress.jsx`: Replaces empty table on initial login when `SyncState.lastStatus === 'SYNCING'` and 0 emails exist, polling `/api/sync/:accountId/status` with calm progress feedback.
+  - `ReconnectBanner.jsx`: Global banner in `AppLayout` visible on all authenticated routes when `account.status === 'DISCONNECTED'`. Styled with `--rust` token and 1-click reconnect trigger.
+  - `LoginPage.jsx` Cancel Handling: Reads `?error=access_denied` and renders friendly, non-punitive retry message (*"No problem — connect whenever you're ready"*).
+  - `EmptyState.jsx`: Reusable component for zero-mail states across all inbox filters.
+- **Verification**: Run `node scripts/run-tests.js --test=1.14` testing disconnected banner rendering, initial sync transition, and friendly cancel message.
 
 ---
 
@@ -545,13 +603,16 @@ flowchart TD
 - [x] **1.1**: Database schema deployed to Neon PostgreSQL with 0 migration errors (`EmailAccount`, `EmailRecord`, etc.).
 - [x] **1.2**: Express 5 server running on port 3000 with Zod env validation and unified error handling.
 - [x] **1.3**: AES-256-GCM crypto service passes round-trip encryption/decryption unit test.
-- [ ] **1.4**: Google OAuth 2.0 flow successfully requests least-privilege `gmail.readonly` and stores encrypted tokens.
-- [ ] **1.5**: Gmail API service transparently refreshes access tokens without user interruption.
-- [ ] **1.6**: Delta sync engine successfully ingests emails, tracks `historyId`, and recovers from expired cursors.
-- [ ] **1.7**: Tier-1 classifier correctly tags Newsletters, Receipts, and Protected items deterministically.
+- [x] **1.4**: Google OAuth 2.0 flow successfully requests least-privilege `gmail.readonly` and stores encrypted tokens.
+- [x] **1.5**: Gmail API service transparently refreshes access tokens without user interruption.
+- [x] **1.6**: Delta sync engine successfully ingests emails, tracks `historyId`, and recovers from expired cursors.
+- [x] **Step 0**: `EmailRecord.protectedCategory` migration applied to Neon DB; `Plan.md` and `REQUIREMENTS.md` synchronized.
+- [ ] **1.7**: Tier-1 classifier correctly tags Newsletters, Receipts, and Protected items deterministically with `protectedCategory`.
 - [ ] **1.8**: `/api/emails` returns paginated results; `GET /api/emails/:id/body` proxies full email body live without DB persistence.
 - [ ] **1.9**: Client boots with "The Forge" dual-theme tokens, Fraunces + Hanken Grotesk typography, and 4-layer `index.css`.
 - [ ] **1.10**: Layout shell renders container-query-aware main area, collapsible desktop sidebar, and iOS safe-area mobile nav.
 - [ ] **1.11**: Email grid rows reflow cleanly between desktop 4-col and mobile stacked cards with dual-layout zero-CLS skeletons.
 - [ ] **1.12**: Email detail drawer adapts between desktop side-panel and mobile bottom-sheet; manual sync updates mailbox.
-- [ ] **Cross-Device Responsiveness**: Zero horizontal overflow, $\ge$44px touch targets, and full layout integrity verified across 375px, 768px, 1024px, and 1440px viewports.
+- [ ] **1.13**: Public marketing zone renders separate Navbar, comparison table, how-it-works, and login entry.
+- [ ] **1.14**: Onboarding progress, OAuth cancel retry, and disconnected reconnect banner functional.
+- [ ] **Cross-Device Responsiveness**: Zero horizontal overflow, $\ge$44px touch targets, and full layout integrity verified across 375px, 768px, 1024px, and 1440px viewports across both zones.

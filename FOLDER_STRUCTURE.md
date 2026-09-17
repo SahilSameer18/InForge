@@ -37,10 +37,22 @@ client/
 │   │   │   └── Table.jsx              # High-density data table wrapper
 │   │   │
 │   │   ├── layout/                    # Shell & Navigation Sub-components
-│   │   │   ├── Sidebar.jsx            # Desktop collapsible navigation sidebar
+│   │   │   ├── Navbar.jsx             # Public zone header navigation (auth-aware CTA)
+│   │   │   ├── Footer.jsx             # Public zone minimal footer
+│   │   │   ├── Sidebar.jsx            # Desktop collapsible navigation sidebar (Authenticated)
 │   │   │   ├── Header.jsx             # App bar with user avatar, sync status & account switcher
 │   │   │   ├── MobileNav.jsx          # Mobile bottom navigation bar (responsive mobile-first)
 │   │   │   └── SyncIndicator.jsx      # Live background sync indicator with pulse status
+│   │   │
+│   │   ├── marketing/                 # Public Marketing Components (Subphase 1.13)
+│   │   │   └── ComparisonTable.jsx    # Differentiator: InForge safety vs typical opaque AI tools
+│   │   │
+│   │   ├── onboarding/                # Mailbox Onboarding Components (Subphase 1.14)
+│   │   │   └── FirstSyncProgress.jsx  # Initial 250-email sync progress card (replaces empty table)
+│   │   │
+│   │   ├── feedback/                  # System Feedback & Alerts (Subphase 1.14)
+│   │   │   ├── ReconnectBanner.jsx    # Global --rust alert banner for DISCONNECTED status
+│   │   │   └── EmptyState.jsx         # Reusable zero-mail & filter empty state
 │   │   │
 │   │   ├── inbox/                     # Mailbox Views (Part 1)
 │   │   │   ├── EmailList.jsx          # Responsive CSS Grid list container (ARIA table semantics)
@@ -70,8 +82,12 @@ client/
 │   │       ├── CategoryBreakdown.jsx  # Signal vs Noise ratio visualization
 │   │       └── MetricStatCard.jsx     # High-impact stat metric cards
 │   │
+│   ├── routes/                        # Layout Routing Shells (Two-Zone Architecture)
+│   │   ├── PublicLayout.jsx           # Public Zone wrapper (Navbar + <Outlet /> + Footer)
+│   │   └── ProtectedRoute.jsx         # Auth gate (redirects unauthenticated to /login)
+│   │
 │   ├── context/                       # Global React Context State
-│   │   ├── AuthContext.jsx            # User session, profile & connected accounts
+│   │   ├── AuthContext.jsx            # User session, profile & connected accounts (whole app)
 │   │   ├── ThemeContext.jsx           # Dark / Light theme state with zero-FOUC localStorage
 │   │   └── SyncContext.jsx            # Live sync state, polling & progress tracking
 │   │
@@ -84,6 +100,9 @@ client/
 │   │
 │   ├── pages/                         # Top-level Route Pages
 │   │   ├── LandingPage.jsx            # Public landing & "Connect with Google" OAuth CTA
+│   │   ├── LoginPage.jsx              # Dedicated auth entry & OAuth error/cancel handling
+│   │   ├── HowItWorksPage.jsx         # In-depth Safety Engine walkthrough & reference
+│   │   ├── NotFoundPage.jsx           # Accessible 404 error page
 │   │   ├── InboxPage.jsx              # Main categorized mailbox view
 │   │   ├── TriagePage.jsx             # AI proposals & review center
 │   │   ├── HistoryPage.jsx            # Audit logs & 1-click undo history
@@ -98,8 +117,8 @@ client/
 │   │
 │   ├── App.jsx                        # Root Provider wrapper (Context Providers, Toast notifications)
 │   ├── AppLayout.jsx                  # Authenticated Dashboard Shell (Sidebar + Header + <Outlet />)
-│   ├── AppRoutes.jsx                  # Declarative client-side routing (Public & Protected routes)
-│   ├── index.css                      # Tailwind v4 import (@import "tailwindcss";) & animation tokens
+│   ├── AppRoutes.jsx                  # Declarative client-side routing (Public & Protected zones)
+│   ├── index.css                      # Tailwind v4 4-layer architecture & locked "The Forge" tokens
 │   └── main.jsx                       # Vite root mount
 │
 ├── package.json
@@ -227,7 +246,11 @@ scripts/
     │   ├── test-1.7-classifier.js     # Tier-1 regex/header rules, safety precedence, DB tags
     │   ├── test-1.8-emails.js         # Filterable queries, pagination, on-demand body proxy
     │   ├── test-1.9-theme.js          # 4-layer Tailwind v4 styles, theme context, zero-FOUC
-    │   └── test-1.10-layout.js        # App shell, responsive breakpoints, auth guard routing
+    │   ├── test-1.10-shell.js         # Authenticated shell, responsive breakpoints, route guard
+    │   ├── test-1.11-inbox.js         # CSS Grid reflow, category filter chips, ARIA table semantics
+    │   ├── test-1.12-drawer.js        # Adaptive slide-over drawer, live sync trigger, body viewer
+    │   ├── test-1.13-public.js        # Public marketing zone, comparison table, login entry
+    │   └── test-1.14-states.js        # First-sync progress, reconnect banner, OAuth cancel retry
     │
     ├── phase2/                        # Phase 2: Gemini AI Triage, Safety Engine, Audit Logs
     ├── phase3/                        # Phase 3: BullMQ Workers, Real-Time Pub/Sub, Unsubscribe

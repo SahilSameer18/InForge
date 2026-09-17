@@ -248,39 +248,35 @@ The core algorithm behind both the initial full sync and every scheduled increme
 | --- | --- | --- |
 | GET | /api/auth/google | Start Google OAuth consent flow |
 | GET | /api/auth/google/callback | Handle OAuth redirect, store encrypted tokens |
-| GET | /api/me | Current logged-in user |
+| POST | /api/auth/logout | Terminate session & clear HTTP-only auth cookie |
+| GET | /api/me | Current logged-in user profile & connected account status |
 | GET | /api/accounts | List connected Gmail accounts |
 | DELETE | /api/accounts/:id | Disconnect a Gmail account |
-| POST | /api/accounts/:id/sync | Trigger a manual sync run |
-| GET | /api/sync/:accountId/status | Poll current sync progress |
-| GET | /api/emails | Paginated, filterable email list |
+| POST | /api/sync/manual | Trigger an immediate manual delta sync run |
+| GET | /api/sync/:accountId/status | Poll current sync progress (`IDLE`, `SYNCING`, `ERROR`) |
+| GET | /api/emails | Paginated, filterable email list (defaults to `req.account.id`) |
+| GET | /api/emails/:id | Single email metadata and classification details |
+| GET | /api/emails/:id/body | Live on-demand Gmail body proxy in memory (zero DB writes) |
 
-## 1.7 — Build Phases
+## 1.7 — Phase 1 Granular Subphases (1.1 → 1.14)
 
-1 Project Scaffolding & Environment
+Phase 1 is executed across 14 disciplined, test-verified subphases:
 
-
-Set up the repo (simple client/ + server/ split), Express server with JS, PostgreSQL running locally via Docker, Prisma initialized, Tailwind- configured React app (Vite), environment variable management, and a health-check route.
-
-## 2 Google OAuth 2.0 Integration
-
-Implement the OAuth consent flow from Part 0's credentials with minimal scopes ( gmail.readonly → upgraded to gmail.modify in Part 2), encrypt and store tokens (AES-256-GCM), implement silent token refresh.
-
-## 3 Initial Sync Engine
-
-Paginated fetch via users.messages.list , normalize headers (From, Subject, Date, List-Unsubscribe), bulk upsert into Postgres, and stream progress to the UI (simple polling endpoint is fine here — no SSE/WebSockets needed yet).
-
-## 4 Scheduled Incremental Sync
-
-A node-cron job every few minutes runs the sync engine algorithm above. This is intentionally polling-based — Part 3 upgrades it to real-time push.
-
-## 5 Deterministic Tier-1 Classifier
-
-Implement the regex/header rule engine above, run it on every newly synced email, and persist category / isProtected immediately at zero AI cost.
-
-- 6 Inbox UI & Frontend Design System
-
-A responsive, high-density inbox interface built with Tailwind v4, mobile-first CSS Grid row reflow (desktop 4-column row to mobile stacked card), WAI-ARIA 1.2 table semantics (`role="table"`, `role="row"`, `role="cell"`), "The Forge" semantic color palette (`--ember`, `--steel`, `--brass`, `--rust`), fluid Fraunces + Hanken Grotesk typography, zero-CLS pulsing skeletons, container queries (`@container`), 44×44px mobile touch targets, and slide-over / bottom-sheet inspection drawer.
+- **1.1 Database Schema & Prisma Setup**: Provision Neon PostgreSQL with 10 tables, compound indexes, and native PostgreSQL status enums.
+- **1.2 Express 5 Server Core & Error Handling**: Application boot, Zod environment validation, centralized error middleware, and unified `{ success, message, data }` response envelope.
+- **1.3 AES-256-GCM Token Encryption Vault**: Cryptographic service generating 16-byte random IVs and GCM auth tags for credential storage.
+- **1.4 Google OAuth 2.0 & Session Management**: Offline consent URL generation, token exchange, user and account upsert, default `SafetyPolicy` seeding, and signed JWT session cookies.
+- **1.5 Gmail API Service & Silent Token Refresh**: RFC 2047 MIME decoding, exponential backoff for HTTP 429/503, revocation detection (`invalid_grant`), and transparent token renewal.
+- **1.6 Gmail Delta Sync Engine & History Cursor**: Initial 250-message backfill, incremental sync via `historyId`, stale lock breakout, and cursor invalidation fallback.
+- **Step 0 Prerequisite Schema Migration**: Add `protectedCategory ProtectedCategory?` directly to `EmailRecord` in PostgreSQL before Subphase 1.7 begins.
+- **1.7 Tier-1 Deterministic Classifier Engine**: Zero-cost regex/header classification with Rule 1 `PROTECTED` precedence, persisting `category`, `isProtected`, and `protectedCategory` directly to `EmailRecord`.
+- **1.8 Emails API Endpoints, Query Layer & Live Body Proxy**: Paginated listing with cursor/search/category filters (defaulting to `req.account.id`) and live on-demand body proxying in memory (zero DB writes).
+- **1.9 Client Foundation, "The Forge" Palette & 4-Layer `index.css`**: Tailwind v4 4-layer design architecture, canonical Forge tokens (`--bg-primary`, `--ember`, `--steel`, `--brass`, `--rust`), typography, and inline anti-FOUC script.
+- **1.10 Authenticated Shell, Session & Route Protection**: Decoupled `AppLayout` with `@container` support, responsive desktop `Sidebar`, mobile `MobileNav` with `safe-bottom`, and `AuthContext`.
+- **1.11 Responsive Grid Rows & Dual-Layout Skeleton Loaders**: High-density email list with CSS Grid 4-column to stacked card reflow, WAI-ARIA 1.2 table semantics, and zero-CLS dual skeletons.
+- **1.12 Adaptive Detail Drawer & Live Sync Trigger**: Slide-over panel (desktop) / bottom-sheet (mobile) streaming body proxy live, manual sync button, and extended E2E walkthrough.
+- **1.13 Public Marketing Zone & Auth Entry**: Dedicated `PublicLayout`, `Navbar`, `Footer`, `LandingPage` with `ComparisonTable` (zero fake testimonials), and `LoginPage` (no `/signup` route).
+- **1.14 Onboarding, Error & Reconnect States**: `FirstSyncProgress` for initial backfill, sticky `ReconnectBanner` with `--rust` styling for `DISCONNECTED` accounts, and calm OAuth cancel handling.
 
 ## 1.8 — Edge Cases This Part Must Handle
 
@@ -810,6 +806,7 @@ model EmailRecord {
   hasUnsubscribe      Boolean              @default(false)
   category            EmailCategory        @default(UNCATEGORIZED)
   isProtected         Boolean              @default(false)
+  protectedCategory   ProtectedCategory?   // Set by Tier-1 immediately, or overwritten by Tier-2
   classification      EmailClassification?
   proposals           ActionProposal[]
   unsubscribeRequests UnsubscribeRequest[]
@@ -933,8 +930,9 @@ model InboxHealthReport {
 | DELETE | /api/accounts/:id | P1 | Disconnect account & revoke tokens |
 | POST | /api/sync/manual | P1 | Trigger immediate mailbox delta sync |
 | GET | /api/sync/:accountId/status | P1 | Poll background sync progress (`IDLE`, `SYNCING`, `ERROR`) |
-| GET | /api/emails | P1 | Paginated, filterable email list (`category`, `search`, `cursor`, `limit`) |
-| GET | /api/emails/:id/body | P1 | Fetch cached snippet & header detail inspection payload |
+| GET | /api/emails | P1 | Paginated, filterable email list (`category`, `search`, `cursor`, `limit`, defaults to session account) |
+| GET | /api/emails/:id | P1 | Fetch email metadata, classification tags, and header details |
+| GET | /api/emails/:id/body | P1 | Live on-demand Gmail body proxy in memory (zero DB writes) |
 | GET | /api/recommendations | P2 | List AI action proposals |
 | POST | /api/recommendations/:id/approve | P2 | Approve an action proposal |
 | POST | /api/recommendations/:id/reject | P2 | Reject an action proposal |

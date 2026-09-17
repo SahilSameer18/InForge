@@ -13,7 +13,12 @@
 - [Step 1.1: Database Schema Migration & Prisma Initialization](#step-11-database-schema-migration--prisma-initialization)
 - [Step 1.2: Server Core, Environment Validation & Centralized Error Handler](#step-12-server-core-environment-validation--centralized-error-handler)
 - [Step 1.3: AES-256-GCM Cryptographic Token Vault](#step-13-aes-256-gcm-cryptographic-token-vault)
-- *[Upcoming] Step 1.4: Google OAuth 2.0 Consent & Session Management*
+- [Step 1.4: Google OAuth 2.0 Flow, Token Vault Storage & Session Management](#step-14-google-oauth-20-flow-token-vault-storage--session-management)
+- [Step 1.5: Gmail API Service & Silent Token Refresh Mechanism](#step-15-gmail-api-service--silent-token-refresh-mechanism)
+- [Step 1.6: Gmail Delta Sync Engine & History Cursor Architecture](#step-16-gmail-delta-sync-engine--history-cursor-architecture)
+- [Step 1.6.5: Automated Test Harness & Scripts Architecture](#step-165-automated-test-harness--scripts-architecture)
+- [Step 0: Prerequisite Schema Alignment — Direct Tier-1 Safety Persistence (ADR-007)](#step-0-prerequisite-schema-alignment--direct-tier-1-safety-persistence-adr-007)
+- *[Upcoming] Step 1.7: Tier-1 Deterministic Classifier Engine & Sync Integration*
 
 ---
 
@@ -278,4 +283,24 @@
 - **Verification & Test Results:**
   - All 4 test suites (23/23 assertions) executed and passed with zero errors in 11.09s against live Neon PostgreSQL.
 - **Status:** Completed & Verified ✅
+
+---
+
+### Step 0: Prerequisite Schema Alignment — Direct Tier-1 Safety Persistence (ADR-007)
+- **Date:** 2026-09-17
+- **Target Component:** `server/prisma/schema.prisma`, Neon PostgreSQL database (`neondb`), `server/src/lib/prisma.js`
+- **What Was Built:**
+  - Added `protectedCategory ProtectedCategory?` directly to `model EmailRecord`.
+  - Pushed additive schema modification to live Neon PostgreSQL via `prisma db push` (synced in 4.10s).
+  - Regenerated Prisma Client v7.9.1 typings and verified live queries execute cleanly.
+  - Synchronized schema definitions across `Plan.md` (line 812), `REQUIREMENTS.md` (line 268), and `phases/PHASE1.md`.
+- **Architectural Decision Record (ADR-007):**
+  - *Context:* The Tier-1 classifier computes a specific `protectedCategory` enum value (e.g. `FINANCIAL`, `SECURITY_ALERT`, `LEGAL`, `EMPLOYMENT`, `GOVERNMENT`) for every email tagged `PROTECTED`. In the original schema, only `EmailClassification` (the Tier-2 Gemini table) had a `protectedCategory` column. Because protected emails are deterministically caught by Tier-1 and never forwarded to Tier-2, the safety reason was computed and silently discarded, which breaks downstream `SafetyPolicy` guardrail lookups.
+  - *Decision:* Persist `protectedCategory` directly on `EmailRecord` so the safety reason is stored on sync ingestion with zero AI calls.
+  - *Consequences:* Downstream queries in Phase 2 Safety Engine can query `EmailRecord.protectedCategory` directly without needing an `EmailClassification` join.
+- **Verification & Test Results:**
+  - Live Neon query `prisma.emailRecord.findFirst({ select: { id: true, protectedCategory: true } })` executed with 0 errors.
+  - Test suites 1.3 through 1.6 all passed (23/23 assertions).
+- **Status:** Completed & Verified ✅
+
 

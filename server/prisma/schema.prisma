@@ -141,6 +141,7 @@ model EmailRecord {
   hasUnsubscribe      Boolean              @default(false)
   category            EmailCategory        @default(UNCATEGORIZED)
   isProtected         Boolean              @default(false)
+  protectedCategory   ProtectedCategory?   // Directly set by Tier-1 classifier or Tier-2 AI
   classification      EmailClassification?
   proposals           ActionProposal[]
   unsubscribeRequests UnsubscribeRequest[]

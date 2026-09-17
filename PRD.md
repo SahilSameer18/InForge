@@ -63,11 +63,23 @@ flowchart LR
 - **FR-1.2 Encrypted Credential Vault:** Access and refresh tokens encrypted at rest using AES-256-GCM. Client-side code never receives raw refresh tokens.
 - **FR-1.3 Incremental Sync Engine:** Delta synchronization leveraging Gmail's `historyId` pointer.
 - **FR-1.4 Cursor Recovery:** If `historyId` expires (>30 days), system automatically falls back to full pagination without throwing unhandled exceptions.
-- **FR-1.5 Tier-1 Deterministic Classifier:**
+- **FR-1.5 Tier-1 Deterministic Classifier Engine:**
   - Header inspection: `List-Unsubscribe` $\rightarrow$ `NEWSLETTER`.
   - RegEx parsing: Order/invoice keywords $\rightarrow$ `RECEIPT`.
-  - Domain whitelist: Known financial and security domains $\rightarrow$ `isProtected = true`.
-- **FR-1.6 Filterable Inbox UI:** Responsive, mobile-first table with category badges, protection shields, pagination, and real-time sync status.
+  - Direct Safety Precedence: Whitelisted financial, security, legal, employment, and government keywords $\rightarrow$ `isProtected = true` and `protectedCategory` saved directly to `EmailRecord`.
+- **FR-1.6 Responsive Inbox & Live Body Proxy:**
+  - CSS Grid row reflow from 4-column desktop to stacked mobile card with WAI-ARIA 1.2 table semantics.
+  - Adaptive detail drawer (slide-over on desktop, bottom-sheet on mobile).
+  - Live on-demand body proxying in memory (`GET /api/emails/:id/body`) with zero raw body persistence in PostgreSQL.
+- **FR-1.7 Public Marketing Zone & Comparison Matrix:**
+  - Decoupled `PublicLayout` with auth-aware `Navbar` ("Dashboard" vs "Log in") and `Footer`.
+  - `LandingPage` and `HowItWorksPage` with Fraunces typography.
+  - Transparent `ComparisonTable` contrasting InForge's human-in-the-loop safety model against autonomous AI email tools (zero fake testimonials).
+  - Single auth entry: Pure Google OAuth on `LoginPage` with no separate `/signup` route.
+- **FR-1.8 Resilient UX & Onboarding States:**
+  - `FirstSyncProgress` displaying live sync status ticker during initial 250-message mailbox backfill.
+  - Persistent sticky `ReconnectBanner` styled with `--rust` token when account is `DISCONNECTED`.
+  - Calm, non-alarming error card on `LoginPage` when OAuth consent is denied (`?error=access_denied`).
 
 ### Phase 2: AI Intelligence & Deterministic Safety Engine
 - **FR-2.1 Tier-2 AI Routing & Quota Optimization:** Only emails left `UNCATEGORIZED` by Tier-1 are forwarded to **Gemini 3.5 Flash Lite** (15 RPM, 500 RPD free tier) with automatic failover to **Gemini 3.1 Flash Lite** (15 RPM, 500 RPD). This unlocks 1,000 daily AI classifications at <200ms latency without hitting the 20 RPD cap of standard models.
