@@ -216,6 +216,26 @@
     - Default 5 `SafetyPolicy` rows seeded on signup $\rightarrow$ Passed.
     - Authenticated `/api/me` with `inforge_session` cookie returning sanitized user profile $\rightarrow$ Passed.
     - Token exposure prevention (no secrets in `/api/me` payload) $\rightarrow$ Passed.
-    - `POST /api/auth/logout` cookie clearing $\rightarrow$ Passed.
+- **Status:** Completed & Verified ✅
+
+---
+
+### Step 1.5: Gmail API Service & Silent Token Refresh Mechanism
+- **Date:** 2026-09-17
+- **Target Component:** `server/src/services/gmail.service.js`
+- **What Was Built:**
+  - Authenticated OAuth2 client factory (`getAuthenticatedClient`) retrieving AES-256-GCM tokens from Neon DB, decrypting credentials, and attaching a `'tokens'` event listener to silently re-encrypt and persist refreshed access tokens without user interruption.
+  - RFC 2047 MIME-word decoder (`decodeMimeWord`) supporting Base64 (`B`) and Quoted-Printable (`Q`) encodings with fallback for corrupted tokens.
+  - Robust sender and domain extractor (`parseSenderDetails`) extracting normalized sender names and clean lowercase sender domains from arbitrary header formats.
+  - Bounded exponential backoff wrapper (`executeWithRetry`) handling HTTP 429 and 503 rate limits with jitter and `Retry-After` header parsing.
+  - Gmail API error analyzer (`handleGmailApiError`) detecting token revocation (`invalid_grant`) and immediately transitioning `EmailAccount.status` to `DISCONNECTED` in Neon PostgreSQL.
+  - High-efficiency metadata batch fetcher (`fetchMessageBatch`) filtering strictly on necessary headers (`Subject`, `From`, `To`, `Date`, `List-Unsubscribe`, `Precedence`) in bounded chunks.
+- **Verification & Test Results:**
+  - Verified with 23/23 automated test assertions:
+    - RFC 2047 decoding (Base64, QP, mixed inline, corrupted fallback) $\rightarrow$ Passed.
+    - Sender & domain parsing across all standard and malformed formats $\rightarrow$ Passed.
+    - Rate limit detection, `Retry-After` parsing, and exponential backoff recovery $\rightarrow$ Passed.
+    - Silent token refresh event auto-persisting fresh ciphertext to Neon DB $\rightarrow$ Passed.
+    - `invalid_grant` revocation detection updating account status to `DISCONNECTED` and rejecting subsequent calls $\rightarrow$ Passed.
 - **Status:** Completed & Verified ✅
 

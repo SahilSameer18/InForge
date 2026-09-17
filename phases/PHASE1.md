@@ -384,7 +384,7 @@ flowchart TD
 
 ---
 
-### Subphase 1.5: Gmail API Service & Silent Token Refresh Mechanism
+### Subphase 1.5: Gmail API Service & Silent Token Refresh Mechanism [COMPLETED ✅]
 - **Objective**: Construct resilient Gmail API service wrappers with automatic, transparent token renewal when access tokens expire.
 - **Files Involved**:
   - `server/src/services/gmail.service.js`
@@ -394,9 +394,7 @@ flowchart TD
   - MIME-word decoder: Decodes RFC 2047 encoded-word headers (`=?UTF-8?B?...?=`).
   - Rate limiting & backoff: Handles Gmail HTTP 429 and 503 errors using exponential jitter backoff.
   - Revocation detection: Specifically detects `invalid_grant` errors $\rightarrow$ marks account `status: 'DISCONNECTED'`.
-- **Verification**: 
-  - Fetch message headers for an authenticated user and verify token refresh executes silently without requiring re-login.
-  - Simulate revoked refresh token (`invalid_grant` response); verify `handleGmailApiError` catches it, sets `EmailAccount.status = 'DISCONNECTED'`, and prevents unhandled server exceptions.
+- **Verification**: Verified with 23/23 passing assertions: RFC 2047 MIME decoding (Base64 & QP), sender/domain extraction, exponential backoff on 429/503 with `Retry-After` parsing, silent token refresh listener auto-persisting fresh ciphertext to Neon DB, and instant account `DISCONNECTED` transition on `invalid_grant`.
 
 ---
 

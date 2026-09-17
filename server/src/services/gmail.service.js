@@ -1,0 +1,418 @@
+import prisma from "../lib/prisma.js";
+import { encrypt, decrypt } from "./crypto.service.js";
+import { getOAuth2Client } from "./googleOAuth.service.js";
+
+const GMAIL_BASE_URL = "https://gmail.googleapis.com/gmail/v1/users/me";
+
+/**
+ * Decodes RFC 2047 MIME encoded-word headers (e.g. "=?UTF-8?B?..." or "=?ISO-8859-1?Q?...").
+ * Handles Base64 ('B') and Quoted-Printable ('Q') encodings.
+ *
+ * @param {string} encodedStr - Raw header value
+ * @returns {string} Decoded UTF-8 string
+ */
+export function decodeMimeWord(encodedStr) {
+  if (!encodedStr || typeof encodedStr !== "string") {
+    return encodedStr || "";
+  }
+
+  // Check if string contains MIME encoded-word pattern: =?charset?encoding?text?=
+  const mimeWordRegex = /=\?([^?]+)\?([BbQq])\?([^?]+)\?=/g;
+  if (!mimeWordRegex.test(encodedStr)) {
+    return encodedStr;
+  }
+
+  // Replace all encoded words in the string
+  return encodedStr.replace(/=\?([^?]+)\?([BbQq])\?([^?]+)\?=/g, (match, charset, encoding, text) => {
+    try {
+      const enc = encoding.toUpperCase();
+      const targetCharset = charset.toLowerCase();
+
+      if (enc === "B") {
+        // Base64 decoding
+        const buf = Buffer.from(text, "base64");
+        return targetCharset === "utf-8" || targetCharset === "utf8"
+          ? buf.toString("utf8")
+          : buf.toString("latin1");
+      } else if (enc === "Q") {
+        // Quoted-Printable decoding
+        const unescaped = text
+          .replace(/_/g, " ")
+          .replace(/=([0-9A-Fa-f]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+        const buf = Buffer.from(unescaped, "binary");
+        return targetCharset === "utf-8" || targetCharset === "utf8"
+          ? buf.toString("utf8")
+          : buf.toString("latin1");
+      }
+    } catch {
+      return match;
+    }
+    return match;
+  });
+}
+
+/**
+ * Extracts normalized sender name, email, and domain from a From header.
+ * E.g. "Stripe Support <support@stripe.com>" -> { sender: "...", senderDomain: "stripe.com" }
+ *
+ * @param {string} fromHeader
+ * @returns {{ sender: string, senderDomain: string }}
+ */
+export function parseSenderDetails(fromHeader) {
+  if (!fromHeader || typeof fromHeader !== "string") {
+    return { sender: "unknown", senderDomain: "unknown" };
+  }
+
+  const decoded = decodeMimeWord(fromHeader).trim();
+
+  // Match email inside angle brackets: Name <email@domain.com>
+  const angleMatch = decoded.match(/<([^>]+)>/);
+  let email = angleMatch ? angleMatch[1].trim() : decoded;
+
+  // Fallback: extract any email pattern if bracket matching was ambiguous
+  if (!email.includes("@")) {
+    const emailMatch = decoded.match(/[\w.-]+@[\w.-]+\.[a-zA-Z]{2,}/);
+    if (emailMatch) {
+      email = emailMatch[0];
+    }
+  }
+
+  let senderDomain = "unknown";
+  if (email && email.includes("@")) {
+    const parts = email.split("@");
+    senderDomain = parts[parts.length - 1].toLowerCase().replace(/[>)\s]/g, "");
+  }
+
+  return {
+    sender: decoded || email || "unknown",
+    senderDomain: senderDomain || "unknown",
+  };
+}
+
+/**
+ * Inspects and handles Gmail API errors.
+ * Marks EmailAccount as DISCONNECTED on 'invalid_grant' to prevent infinite retries.
+ *
+ * @param {any} error - Thrown error object from googleapis / fetch
+ * @param {string} [accountId] - Database EmailAccount ID
+ * @returns {Promise<{ isRevoked: boolean, isRateLimited: boolean, retryAfterMs: number | null }>}
+ */
+export async function handleGmailApiError(error, accountId) {
+  const errorMessage = String(error?.message || "");
+  const errorCode = error?.code || error?.status || error?.response?.status;
+  const errorData = error?.response?.data?.error;
+
+  // 1. Detect revoked tokens / invalid_grant
+  const isRevoked =
+    errorMessage.includes("invalid_grant") ||
+    (typeof errorData === "string" && errorData.includes("invalid_grant")) ||
+    errorData?.message?.includes("invalid_grant") ||
+    errorData?.status === "UNAUTHENTICATED";
+
+  if (isRevoked && accountId) {
+    try {
+      await prisma.emailAccount.update({
+        where: { id: accountId },
+        data: { status: "DISCONNECTED" },
+      });
+      console.warn(`[Gmail Service] Account ${accountId} marked DISCONNECTED due to invalid_grant`);
+    } catch (dbErr) {
+      console.error(`[Gmail Service] Failed to mark account ${accountId} as DISCONNECTED:`, dbErr);
+    }
+  }
+
+  // 2. Detect rate limit / transient 429 or 503
+  const isRateLimited = errorCode === 429 || errorCode === 503;
+  let retryAfterMs = null;
+
+  const retryHeader = error?.response?.headers?.["retry-after"];
+  if (retryHeader) {
+    const parsedSec = parseInt(retryHeader, 10);
+    if (!isNaN(parsedSec) && parsedSec > 0) {
+      retryAfterMs = parsedSec * 1000;
+    }
+  }
+
+  return {
+    isRevoked,
+    isRateLimited,
+    retryAfterMs,
+  };
+}
+
+/**
+ * Executes an async operation with bounded exponential backoff and jitter.
+ * Fails fast without retrying if account access has been revoked.
+ *
+ * @template T
+ * @param {() => Promise<T>} fn
+ * @param {{ maxRetries?: number, initialDelayMs?: number, accountId?: string }} [options]
+ * @returns {Promise<T>}
+ */
+export async function executeWithRetry(fn, options = {}) {
+  const { maxRetries = 3, initialDelayMs = 400, accountId = null } = options;
+
+  let attempt = 0;
+
+  while (attempt <= maxRetries) {
+    try {
+      return await fn();
+    } catch (error) {
+      const { isRevoked, isRateLimited, retryAfterMs } = await handleGmailApiError(error, accountId);
+
+      // Never retry if access token/refresh token has been permanently revoked
+      if (isRevoked) {
+        throw error;
+      }
+
+      attempt++;
+      if (attempt > maxRetries) {
+        throw error;
+      }
+
+      // Calculate backoff delay with jitter
+      const exponentialDelay = initialDelayMs * Math.pow(2, attempt - 1);
+      const jitter = Math.floor(Math.random() * 100);
+      const delayMs = retryAfterMs || (exponentialDelay + jitter);
+
+      console.warn(
+        `[Gmail Service] Transient error (${error?.message || "unknown"}). Retrying attempt ${attempt}/${maxRetries} in ${delayMs}ms...`
+      );
+
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+
+  throw new Error("executeWithRetry: Exceeded maximum retry attempts.");
+}
+
+/**
+ * Retrieves an authorized OAuth2Client for an EmailAccount with transparent token auto-renewal.
+ * Registers a 'tokens' event listener to automatically re-encrypt and persist refreshed tokens.
+ *
+ * @param {string} accountId - EmailAccount UUID
+ * @returns {Promise<import("google-auth-library").OAuth2Client>}
+ */
+export async function getAuthenticatedClient(accountId) {
+  if (!accountId || typeof accountId !== "string") {
+    throw new Error("getAuthenticatedClient: Valid accountId is required.");
+  }
+
+  const account = await prisma.emailAccount.findUnique({
+    where: { id: accountId },
+  });
+
+  if (!account) {
+    throw new Error(`EmailAccount ${accountId} not found in database.`);
+  }
+
+  if (account.status === "DISCONNECTED") {
+    throw new Error(`EmailAccount ${accountId} is DISCONNECTED. User must reconnect account.`);
+  }
+
+  // Decrypt stored AES-256-GCM tokens from Neon DB
+  const accessToken = decrypt(account.accessToken);
+  const refreshToken = decrypt(account.refreshToken);
+
+  const client = getOAuth2Client();
+
+  client.setCredentials({
+    access_token: accessToken,
+    refresh_token: refreshToken,
+  });
+
+  // Attach silent token refresh handler
+  // Google's OAuth2Client fires 'tokens' whenever it auto-refreshes an expired access_token
+  client.on("tokens", async (newTokens) => {
+    try {
+      const updateData = {};
+      if (newTokens.access_token) {
+        updateData.accessToken = encrypt(newTokens.access_token);
+      }
+      if (newTokens.refresh_token) {
+        updateData.refreshToken = encrypt(newTokens.refresh_token);
+      }
+
+      if (Object.keys(updateData).length > 0) {
+        await prisma.emailAccount.update({
+          where: { id: accountId },
+          data: updateData,
+        });
+        console.log(`[Gmail Service] Silently refreshed and persisted access token for account ${accountId}`);
+      }
+    } catch (err) {
+      console.error(`[Gmail Service] Failed to persist silently refreshed tokens for account ${accountId}:`, err);
+    }
+  });
+
+  return client;
+}
+
+/**
+ * Helper to extract header value from Gmail headers array.
+ *
+ * @param {Array<{ name: string, value: string }>} headers
+ * @param {string} headerName
+ * @returns {string | null}
+ */
+function findHeader(headers, headerName) {
+  if (!Array.isArray(headers)) return null;
+  const target = headerName.toLowerCase();
+  const found = headers.find((h) => h.name && h.name.toLowerCase() === target);
+  return found ? found.value : null;
+}
+
+/**
+ * Fetches message metadata for a batch of message IDs.
+ * Uses format=METADATA and selective header retrieval to minimize quota and network payload.
+ *
+ * @param {import("google-auth-library").OAuth2Client} client
+ * @param {string[]} messageIds - Array of Gmail message IDs
+ * @param {string} [accountId] - EmailAccount ID for error handling context
+ * @param {number} [concurrency=10] - Number of parallel message requests
+ * @returns {Promise<Array<{
+ *   id: string,
+ *   threadId: string,
+ *   snippet: string,
+ *   historyId: string | null,
+ *   labels: string[],
+ *   receivedAt: Date,
+ *   subject: string,
+ *   sender: string,
+ *   senderDomain: string,
+ *   hasUnsubscribe: boolean,
+ *   listUnsubscribe: string | null
+ * }>>}
+ */
+export async function fetchMessageBatch(client, messageIds, accountId = null, concurrency = 10) {
+  if (!Array.isArray(messageIds) || messageIds.length === 0) {
+    return [];
+  }
+
+  const results = [];
+
+  // Process in chunks of bounded concurrency to protect API quota
+  for (let i = 0; i < messageIds.length; i += concurrency) {
+    const chunk = messageIds.slice(i, i + concurrency);
+
+    const chunkPromises = chunk.map((id) =>
+      executeWithRetry(async () => {
+        const metadataParams = [
+          "format=METADATA",
+          "metadataHeaders=Subject",
+          "metadataHeaders=From",
+          "metadataHeaders=To",
+          "metadataHeaders=Date",
+          "metadataHeaders=List-Unsubscribe",
+          "metadataHeaders=Precedence",
+        ].join("&");
+
+        const response = await client.request({
+          url: `${GMAIL_BASE_URL}/messages/${id}?${metadataParams}`,
+        });
+
+        const data = response.data;
+        const headers = data.payload?.headers || [];
+
+        const rawSubject = findHeader(headers, "Subject") || "(no subject)";
+        const rawFrom = findHeader(headers, "From") || "unknown";
+        const rawListUnsubscribe = findHeader(headers, "List-Unsubscribe");
+
+        const decodedSubject = decodeMimeWord(rawSubject);
+        const { sender, senderDomain } = parseSenderDetails(rawFrom);
+
+        const internalDateMs = data.internalDate ? parseInt(data.internalDate, 10) : Date.now();
+
+        return {
+          id: data.id,
+          threadId: data.threadId || data.id,
+          snippet: data.snippet || "",
+          historyId: data.historyId || null,
+          labels: Array.isArray(data.labelIds) ? data.labelIds : [],
+          receivedAt: new Date(internalDateMs),
+          subject: decodedSubject,
+          sender,
+          senderDomain,
+          hasUnsubscribe: Boolean(rawListUnsubscribe),
+          listUnsubscribe: rawListUnsubscribe,
+        };
+      }, { accountId })
+    );
+
+    const settled = await Promise.allSettled(chunkPromises);
+
+    for (const result of settled) {
+      if (result.status === "fulfilled") {
+        results.push(result.value);
+      } else {
+        console.error("[Gmail Service] Failed to fetch metadata for message:", result.reason?.message);
+      }
+    }
+  }
+
+  return results;
+}
+
+/**
+ * Lists message IDs from mailbox with optional pagination and query.
+ *
+ * @param {import("google-auth-library").OAuth2Client} client
+ * @param {{ maxResults?: number, pageToken?: string | null, q?: string | null, accountId?: string }} [options]
+ * @returns {Promise<{ messages: Array<{ id: string, threadId: string }>, nextPageToken: string | null, resultSizeEstimate: number }>}
+ */
+export async function listMessages(client, options = {}) {
+  const { maxResults = 100, pageToken = null, q = null, accountId = null } = options;
+
+  return executeWithRetry(async () => {
+    const queryParams = new URLSearchParams();
+    queryParams.set("maxResults", String(maxResults));
+    if (pageToken) queryParams.set("pageToken", pageToken);
+    if (q) queryParams.set("q", q);
+
+    const response = await client.request({
+      url: `${GMAIL_BASE_URL}/messages?${queryParams.toString()}`,
+    });
+
+    const data = response.data;
+
+    return {
+      messages: Array.isArray(data.messages) ? data.messages : [],
+      nextPageToken: data.nextPageToken || null,
+      resultSizeEstimate: data.resultSizeEstimate || 0,
+    };
+  }, { accountId });
+}
+
+/**
+ * Lists history records for delta sync cursor tracking.
+ *
+ * @param {import("google-auth-library").OAuth2Client} client
+ * @param {{ startHistoryId: string, maxResults?: number, pageToken?: string | null, accountId?: string }} options
+ * @returns {Promise<{ history: any[], historyId: string | null, nextPageToken: string | null }>}
+ */
+export async function listHistory(client, options) {
+  const { startHistoryId, maxResults = 100, pageToken = null, accountId = null } = options;
+
+  if (!startHistoryId) {
+    throw new Error("listHistory: startHistoryId is required for incremental sync.");
+  }
+
+  return executeWithRetry(async () => {
+    const queryParams = new URLSearchParams();
+    queryParams.set("startHistoryId", String(startHistoryId));
+    queryParams.set("maxResults", String(maxResults));
+    if (pageToken) queryParams.set("pageToken", pageToken);
+
+    const response = await client.request({
+      url: `${GMAIL_BASE_URL}/history?${queryParams.toString()}`,
+    });
+
+    const data = response.data;
+
+    return {
+      history: Array.isArray(data.history) ? data.history : [],
+      historyId: data.historyId || null,
+      nextPageToken: data.nextPageToken || null,
+    };
+  }, { accountId });
+}
