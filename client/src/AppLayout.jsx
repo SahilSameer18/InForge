@@ -1,13 +1,39 @@
-// export default function AppLayout() {
-//   return (
-//     <div className="flex min-h-screen bg-neutral-950 text-neutral-100">
-//       <Sidebar />
-//       <div className="flex-1 flex flex-col">
-//         <Header />
-//         <main className="flex-1 p-6 overflow-y-auto">
-//           <Outlet /> {/* Active page (Inbox, Triage, etc.) renders here */}
-//         </main>
-//       </div>
-//     </div>
-//   );
-// }
+import { Outlet, useLocation } from "react-router-dom";
+import Sidebar from "./components/layout/Sidebar.jsx";
+import Header from "./components/layout/Header.jsx";
+import MobileNav from "./components/layout/MobileNav.jsx";
+import { NAV_ITEMS } from "./utils/constants.js";
+
+function getPageTitle(pathname) {
+  const matched = NAV_ITEMS.find((item) => pathname.startsWith(item.path));
+  return matched ? matched.label : "Dashboard";
+}
+
+export default function AppLayout() {
+  const location = useLocation();
+  const pageTitle = getPageTitle(location.pathname);
+
+  return (
+    <div className="flex h-screen overflow-hidden bg-[var(--bg-primary)] text-[var(--text-primary)] antialiased selection:bg-[var(--ember-subtle)]">
+      {/* Desktop Collapsible Navigation */}
+      <Sidebar />
+
+      {/* Main App Workspace */}
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        {/* Top App Bar */}
+        <Header pageTitle={pageTitle} />
+
+        {/* Container Query-Aware Main Viewport */}
+        <main
+          role="main"
+          className="@container flex-1 overflow-y-auto p-4 md:p-6 pb-20 md:pb-6 focus:outline-none"
+        >
+          <Outlet />
+        </main>
+      </div>
+
+      {/* Mobile Bottom Navigation with Safe Area */}
+      <MobileNav />
+    </div>
+  );
+}

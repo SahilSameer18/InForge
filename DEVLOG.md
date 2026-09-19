@@ -368,6 +368,30 @@
   - `node scripts/run-tests.js --phase=1`: All 7 suites (1.3 to 1.9, 53 assertions total) passed with zero regressions in 17.53s.
 - **Status:** Completed & Verified ✅
 
+---
+
+### [Step 1.10] Authenticated Shell, Session & Route Protection
+- **Date:** 2026-09-19
+- **Target Component:** `client/src/api/client.js`, `client/src/api/auth.api.js`, `client/src/utils/constants.js`, `client/src/context/AuthContext.jsx`, `client/src/hooks/useAuth.js`, `client/src/routes/ProtectedRoute.jsx`, `client/src/components/layout/*`, `client/src/AppLayout.jsx`, `client/src/AppRoutes.jsx`, `client/src/App.jsx`, `scripts/tests/phase1/test-1.10-shell.js`
+- **What Was Built:**
+  - Established unified API client (`client.js`) enforcing `credentials: 'include'` for HTTP-only JWT cookies and normalized `ApiError` class matching unified response contracts.
+  - Defined SSOT navigation constants `NAV_ITEMS` in `constants.js` mapped uniformly across desktop and mobile.
+  - Created `AuthContext.jsx` and `useAuth.js` with zero-CLS skeleton handling, session profile resolution (`/api/me`), and public resilience (never throwing runtime exceptions when accessed outside authenticated trees).
+  - Built `ProtectedRoute.jsx` redirecting unauthorized requests to `/login?from=...` with preserved location state.
+  - Developed responsive layout shell:
+    - Collapsible desktop `Sidebar.jsx` with active route highlights, brand status dot, and local persistence.
+    - Top `Header.jsx` with page title, `SyncIndicator`, active account menu, and theme toggle.
+    - Mobile bottom bar `MobileNav.jsx` strictly adhering to `.safe-bottom` (`env(safe-area-inset-bottom)`) and $\ge$44px `.touch-target` dimensions.
+    - `AppLayout.jsx` wrapping `<main>` in `@container` for downstream container-query reflow.
+  - Configured `/api` proxy in `vite.config.js` to `http://localhost:3000`.
+  - Built automated test suite `scripts/tests/phase1/test-1.10-shell.js` with 8 strict assertions validating credentials, navigation SSOT, error normalization, zero-throw fallback, route protection, container query styling, mobile ergonomics, and production bundle assets.
+- **Verification & Test Results:**
+  - `npm run lint`: Passed with 0 errors and 0 warnings.
+  - `npm run build`: Vite v8.3.0 compiled 1898 modules cleanly into `dist/` in 9.26s.
+  - `node scripts/run-tests.js --test=1.10`: 8/8 assertions passed cleanly.
+  - `node scripts/run-tests.js --phase=1`: All 8 test suites (1.3 to 1.10, 61 assertions total) passed with zero regressions in 17.64s.
+- **Status:** Completed & Verified ✅
+
 
 
 
