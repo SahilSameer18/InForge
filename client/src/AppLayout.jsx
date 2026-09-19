@@ -2,6 +2,7 @@ import { Outlet, useLocation } from "react-router-dom";
 import Sidebar from "./components/layout/Sidebar.jsx";
 import Header from "./components/layout/Header.jsx";
 import MobileNav from "./components/layout/MobileNav.jsx";
+import ReconnectBanner from "./components/feedback/ReconnectBanner.jsx";
 import { NAV_ITEMS } from "./utils/constants.js";
 
 function getPageTitle(pathname) {
@@ -22,6 +23,9 @@ export default function AppLayout() {
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Top App Bar */}
         <Header pageTitle={pageTitle} />
+
+        {/* Global Disconnected Account Alert */}
+        <ReconnectBanner />
 
         {/* Container Query-Aware Main Viewport */}
         <main

@@ -10,7 +10,7 @@
 [![Prisma](https://img.shields.io/badge/Prisma-7.x-2D3748?style=flat&logo=prisma&logoColor=white)](https://www.prisma.io/)
 [![Redis](https://img.shields.io/badge/Redis-Upstash-DC382D?style=flat&logo=redis&logoColor=white)](https://upstash.com/)
 [![Security](https://img.shields.io/badge/Security-AES--256--GCM-D9481E?style=flat&logo=shield&logoColor=white)](https://en.wikipedia.org/wiki/Galois/Counter_Mode)
-[![Tests](https://img.shields.io/badge/Tests-11%2F11_Suites_Passing-success?style=flat)](scripts/run-tests.js)
+[![Tests](https://img.shields.io/badge/Tests-12%2F12_Suites_Passing-success?style=flat)](scripts/run-tests.js)
 
 ---
 
@@ -278,11 +278,11 @@ npm run dev
 InForge maintains an adversarial, zero-compromise automated test suite validating security, cryptographic boundaries, race conditions, and responsiveness:
 
 ```bash
-# Run the complete Phase 1 test harness (11 suites, 84 assertions)
+# Run the complete Phase 1 test harness (12 suites, 92 assertions)
 node scripts/run-tests.js --phase=1
 
 # Run a specific subphase test
-node scripts/run-tests.js --test=1.13
+node scripts/run-tests.js --test=1.14
 ```
 
 ### Automated Verification Matrix:
@@ -299,6 +299,7 @@ node scripts/run-tests.js --test=1.13
 | **Inbox Grid & WAI-ARIA Semantics** | `@[900px]:grid` container reflow, table/row ARIA semantics, custom luxury skeletons. |
 | **Adaptive Detail Drawer** | 480px slide-over / bottom sheet, dialog accessibility, immediate memory garbage collection. |
 | **Public Marketing Experience** | PublicLayout shell, auth-aware Navbar, ComparisonTable matrix, 3-state safety policies. |
+| **Onboarding & Resilient States** | FirstSyncProgress backfill, ReconnectBanner recovery, OAuth cancel handling, modular EmptyState. |
 
 ---
 

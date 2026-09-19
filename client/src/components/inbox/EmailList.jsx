@@ -1,6 +1,8 @@
-import { Inbox, ChevronDown, RefreshCw } from "lucide-react";
+import { ChevronDown, RefreshCw, Inbox, Search, ShieldCheck } from "lucide-react";
 import EmailRow from "./EmailRow.jsx";
 import { SkeletonTable } from "../ui/Skeleton.jsx";
+import EmptyState from "../feedback/EmptyState.jsx";
+import FirstSyncProgress from "../onboarding/FirstSyncProgress.jsx";
 
 export default function EmailList({
   emails = [],
@@ -13,7 +15,17 @@ export default function EmailList({
   selectedEmailId = null,
   onSelectEmail,
   customSkeletonMessage = "Synchronizing encrypted inbox streams...",
+  isInitialSync = false,
+  category = null,
+  searchQuery = "",
+  onClearSearch = null,
+  onResetCategory = null,
 }) {
+  // Initial onboarding screen if account has 0 emails and is running its initial backfill sync
+  if (isInitialSync && (!emails || emails.length === 0)) {
+    return <FirstSyncProgress onRefresh={onRefresh} />;
+  }
+
   // Initial loading with custom multi-variant skeleton
   if (loading) {
     return (
@@ -51,32 +63,44 @@ export default function EmailList({
     );
   }
 
-  // Empty state
+  // Contextual Empty state
   if (!emails || emails.length === 0) {
+    if (searchQuery) {
+      return (
+        <EmptyState
+          icon={Search}
+          title={`No results for "${searchQuery}"`}
+          description="Try searching with different keywords, sender addresses, or subject lines."
+          actionLabel="Clear Search"
+          onAction={onClearSearch}
+          secondaryLabel="Refresh Stream"
+          onSecondaryAction={onRefresh}
+        />
+      );
+    }
+
+    if (category === "PROTECTED") {
+      return (
+        <EmptyState
+          icon={ShieldCheck}
+          title="No Protected Alerts Found"
+          description="No financial statements, 2FA security alerts, or government notices detected in your mailbox."
+          actionLabel="View All Mail"
+          onAction={onResetCategory}
+          secondaryLabel="Check for New Mail"
+          onSecondaryAction={onRefresh}
+        />
+      );
+    }
+
     return (
-      <div className="panel p-12 text-center space-y-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]">
-        <div className="w-12 h-12 rounded-full bg-[var(--bg-secondary)] text-[var(--text-muted)] flex items-center justify-center mx-auto">
-          <Inbox className="w-6 h-6" />
-        </div>
-        <div className="space-y-1">
-          <h3 className="font-display font-semibold text-lg text-[var(--text-primary)]">
-            No Messages in This Category
-          </h3>
-          <p className="text-xs text-[var(--text-secondary)] max-w-sm mx-auto">
-            All incoming messages are deterministically evaluated by InForge safety policies.
-          </p>
-        </div>
-        {onRefresh && (
-          <button
-            type="button"
-            onClick={onRefresh}
-            className="touch-target inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-mono text-[var(--text-muted)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)] cursor-pointer"
-          >
-            <RefreshCw className="w-3 h-3" />
-            <span>Check for New Mail</span>
-          </button>
-        )}
-      </div>
+      <EmptyState
+        icon={Inbox}
+        title={category ? `No ${category.toLowerCase()} messages` : "Mailbox Invariant Guard Active"}
+        description="All incoming messages are deterministically evaluated by InForge safety policies. No messages currently in this view."
+        actionLabel={category ? "View All Mail" : "Check for New Mail"}
+        onAction={category ? onResetCategory : onRefresh}
+      />
     );
   }
 
@@ -99,37 +123,37 @@ export default function EmailList({
         </div>
       </div>
 
-      {/* Row List */}
-      <div role="rowgroup" className="divide-y divide-[var(--border-subtle)]">
+      {/* Row Feed */}
+      <div className="divide-y divide-[var(--border-subtle)]">
         {emails.map((email) => (
           <EmailRow
             key={email.id}
             email={email}
-            isSelected={selectedEmailId === email.id}
+            isSelected={email.id === selectedEmailId}
             onSelect={onSelectEmail}
           />
         ))}
       </div>
 
-      {/* Load More Pagination Trigger */}
+      {/* Load More Trigger / Sentinel */}
       {hasMore && (
-        <div className="p-4 border-t border-[var(--border-subtle)] bg-[var(--bg-secondary)] flex justify-center">
+        <div className="p-4 border-t border-[var(--border-subtle)] flex justify-center bg-[var(--bg-secondary)]/30">
           <button
             type="button"
             onClick={onLoadMore}
             disabled={loadingMore}
-            className="touch-target flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium font-mono text-[var(--text-primary)] bg-[var(--bg-primary)] border border-[var(--border-subtle)] hover:border-[var(--ember)] transition-colors cursor-pointer disabled:opacity-50"
+            className="touch-target stamp-press inline-flex items-center gap-2 px-5 py-2 rounded-lg text-xs font-mono font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] border border-[var(--border-subtle)] transition-colors cursor-pointer disabled:opacity-50"
           >
             {loadingMore ? (
-              <span className="inline-flex items-center gap-2">
-                <span className="status-dot status-dot--pending" />
-                Loading Additional Records...
-              </span>
+              <>
+                <RefreshCw className="w-3.5 h-3.5 animate-spin text-[var(--ember)]" />
+                <span>Loading more messages...</span>
+              </>
             ) : (
-              <span className="inline-flex items-center gap-1.5">
-                <ChevronDown className="w-4 h-4" />
-                Load More Messages
-              </span>
+              <>
+                <ChevronDown className="w-3.5 h-3.5" />
+                <span>Load Older Messages</span>
+              </>
             )}
           </button>
         </div>

@@ -154,7 +154,7 @@ export default function InboxPage() {
         </div>
       </div>
 
-      {/* Main Email Table List with Dual Skeletons */}
+      {/* Main Email Table List with Dual Skeletons & Empty States */}
       <EmailList
         emails={emails}
         loading={loading}
@@ -166,6 +166,11 @@ export default function InboxPage() {
         selectedEmailId={selectedEmailId}
         onSelectEmail={handleSelectEmail}
         customSkeletonMessage={customSkeletonMessage}
+        isInitialSync={isSyncing && (!emails || emails.length === 0) && !debouncedSearch && !category}
+        category={category}
+        searchQuery={debouncedSearch}
+        onClearSearch={handleClearSearch}
+        onResetCategory={() => setCategory(null)}
       />
 
       {/* Adaptive Detail Drawer */}

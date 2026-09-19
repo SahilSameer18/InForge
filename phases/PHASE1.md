@@ -583,7 +583,7 @@ flowchart TD
 
 ---
 
-### Subphase 1.14: Onboarding, Error & Reconnect States (NEW)
+### Subphase 1.14: Onboarding, Error & Reconnect States [COMPLETED ✅]
 - **Objective**: Close critical UX gaps by implementing the initial sync onboarding screen, OAuth cancellation handling, and disconnected account recovery banner.
 - **Files Involved**:
   - `client/src/components/onboarding/FirstSyncProgress.jsx`
@@ -618,5 +618,5 @@ flowchart TD
 - [x] **1.11**: Email grid rows reflow cleanly between desktop 4-col and mobile stacked cards with dual-layout zero-CLS skeletons.
 - [x] **1.12**: Email detail drawer adapts between desktop side-panel and mobile bottom-sheet; manual sync updates mailbox.
 - [x] **1.13**: Public marketing zone renders separate Navbar, comparison table, how-it-works, and login entry.
-- [ ] **1.14**: Onboarding progress, OAuth cancel retry, and disconnected reconnect banner functional.
-- [ ] **Cross-Device Responsiveness**: Zero horizontal overflow, $\ge$44px touch targets, and full layout integrity verified across 375px, 768px, 1024px, and 1440px viewports across both zones.
+- [x] **1.14**: Onboarding progress, OAuth cancel retry, and disconnected reconnect banner functional.
+- [x] **Cross-Device Responsiveness**: Zero horizontal overflow, $\ge$44px touch targets, and full layout integrity verified across 375px, 768px, 1024px, and 1440px viewports across both zones.

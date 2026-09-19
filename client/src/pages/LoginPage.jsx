@@ -62,10 +62,25 @@ export default function LoginPage() {
         </div>
 
         {errorParam && (
-          <div className="w-full p-3 rounded-lg bg-[var(--rust-subtle)] border border-[var(--rust)] text-[var(--rust)] text-xs text-left">
-            {errorParam === "access_denied"
-              ? "Connection canceled. You can connect your Gmail account whenever you're ready."
-              : `Authentication failed: ${errorParam}`}
+          <div
+            role="alert"
+            className="w-full p-4 rounded-xl bg-[var(--rust-subtle)] border border-[var(--rust)]/30 text-[var(--rust)] text-left flex items-start gap-3"
+          >
+            <div className="w-6 h-6 rounded-md bg-[var(--rust)]/15 flex items-center justify-center shrink-0 mt-0.5">
+              <ShieldCheck className="w-3.5 h-3.5 text-[var(--rust)]" />
+            </div>
+            <div className="space-y-0.5 text-xs">
+              <p className="font-semibold text-[var(--text-primary)]">
+                {errorParam === "access_denied"
+                  ? "Connection canceled — no changes were made"
+                  : "Authentication Encountered an Issue"}
+              </p>
+              <p className="text-[11px] text-[var(--rust)]/90 leading-relaxed">
+                {errorParam === "access_denied"
+                  ? "No problem. You can connect your Gmail account whenever you're ready to inspect your stream."
+                  : `Unable to complete Google OAuth handshake (${errorParam}). Please try again.`}
+              </p>
+            </div>
           </div>
         )}
 

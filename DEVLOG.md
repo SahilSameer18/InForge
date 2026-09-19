@@ -24,7 +24,8 @@
 - [Step 1.11: Responsive Grid Rows, Luxury Custom Skeletons & Dual-Layout Inbox](#step-111-responsive-grid-rows-luxury-custom-skeletons--dual-layout-inbox)
 - [Step 1.12: Adaptive Detail Drawer, Live Sync Trigger & Luxury Custom Skeletons](#step-112-adaptive-detail-drawer-live-sync-trigger--luxury-custom-skeletons)
 - [Step 1.13: Public Marketing Zone, Comparison Matrix & Auth Entry](#step-113-public-marketing-zone-comparison-matrix--auth-entry)
-- *[Upcoming] Step 1.14: Onboarding, Error & Reconnect States*
+- [Step 1.14: Onboarding, Error & Reconnect States](#step-114-onboarding-error--reconnect-states)
+- **Phase 1 Complete (Subphases 1.1 to 1.14 Verified ✅)**
 
 ---
 
@@ -501,6 +502,43 @@
   - `node scripts/run-tests.js --test=1.13`: 8/8 assertions passed cleanly in 0.02s.
   - `node scripts/run-tests.js --phase=1`: All 11 registered test suites (1.3 to 1.13, 84 assertions total) passed with 0 regressions in 28.53s.
 - **Status:** Completed & Verified ✅
+
+---
+
+### [Step 1.14] Onboarding, Error & Reconnect States
+- **Date:** 2026-09-19
+- **Target Component:** `client/src/components/feedback/EmptyState.jsx`, `client/src/components/onboarding/FirstSyncProgress.jsx`, `client/src/components/feedback/ReconnectBanner.jsx`, `client/src/AppLayout.jsx`, `client/src/components/inbox/EmailList.jsx`, `client/src/pages/InboxPage.jsx`, `client/src/pages/LoginPage.jsx`, `scripts/tests/phase1/test-1.14-states.js`
+- **What Was Built:**
+  - **Reusable Empty State (`EmptyState.jsx`)**:
+    - Built accessible feedback component (`role="status"`, `aria-label`) supporting custom icons, titles, descriptions, and dual action buttons.
+    - Consumes `.touch-target` ($\ge$44px) and `.stamp-press` micro-interactions.
+  - **Initial Mailbox Onboarding Screen (`FirstSyncProgress.jsx`)**:
+    - Renders when a new user signs in for the first time and 0 emails exist in the database while the delta sync engine backfills initial messages (`isInitialSync = true`).
+    - Authoritative display typography with animated Forge flame pulse and live 3-step pipeline (Google OAuth Handshake $\rightarrow$ Header Backfill Stream $\rightarrow$ Tier-1 Deterministic Classification).
+    - Reinforces Zero-Persistence and Rule 1 Precedence invariant guarantees.
+    - Provides a manual status check trigger and smooth automatic transition into the populated email grid.
+  - **Global Disconnected Account Banner (`ReconnectBanner.jsx`)**:
+    - Globally mounted in `AppLayout.jsx` directly below `Header`.
+    - Automatically surfaces whenever `account.status === 'DISCONNECTED'` (token revocation or expiration).
+    - Styled with `--rust` semantic palette tokens (`role="alert"`, `aria-live="assertive"`).
+    - Provides a 1-click **"Reconnect Gmail"** trigger redirecting to `authApi.getGoogleAuthUrl()`.
+  - **Contextual Empty State Routing in `EmailList.jsx` & `InboxPage.jsx`**:
+    - Wired `EmailList` to conditionally route between `FirstSyncProgress` (initial backfill), contextual `EmptyState` (customized for search query, protected alerts, receipts, newsletters), and normal email rows.
+    - Wired `onClearSearch` and `onResetCategory` callbacks directly from `InboxPage`.
+  - **Reassuring OAuth Cancellation State (`LoginPage.jsx`)**:
+    - Detects `?error=access_denied` and renders a non-punitive, calming alert (*"Connection canceled — no changes were made. You can connect your Gmail account whenever you're ready."*).
+  - **Automated Test Suite (`scripts/tests/phase1/test-1.14-states.js`)**:
+    - Authored 8 strict assertions validating component exports, WAI-ARIA roles, touch targets, state routing, and production bundle compilation.
+- **Architectural Decisions & Trade-offs:**
+  - *Decision (Initial Sync Screen over Empty Table):* Replaced the standard empty table with `FirstSyncProgress` during active initial backfills.
+  - *Consequence:* Eliminates "empty mailbox shock" for first-time users, providing reassurance that the platform is actively ingesting and protecting their stream rather than malfunctioning.
+- **Verification & Test Results:**
+  - `npm run lint`: 0 errors, 0 warnings.
+  - `npm run build`: Vite v8.3.0 compiled 1976 modules in 6.59s into `dist/`.
+  - `node scripts/run-tests.js --test=1.14`: 8/8 assertions passed cleanly in 0.03s.
+  - `node scripts/run-tests.js --phase=1`: All 12 test suites (1.3 to 1.14, 92 assertions total) passed with 0 regressions in 22.63s.
+- **Status:** Completed & Verified ✅
+
 
 
 
