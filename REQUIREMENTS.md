@@ -524,7 +524,7 @@ The frontend client is engineered to executive-grade visual and interactive stan
 3. **Touch Targets:** Minimum **44×44px** hit areas on all buttons, chips, filter tabs, and drawer close targets.
 4. **Safe-Area Insets:** Dynamic bottom padding for iOS notch and gesture home bars (`env(safe-area-inset-bottom)` via `.safe-bottom`).
 5. **Container-Query Driven Reflow:** `<main>` application shell wrapped in CSS `@container` enabling components to adapt based on their container width rather than viewport width.
-6. **CSS Grid Row Reflow:** Inbox `EmailRow` reflows from a high-density 4-column row ($\ge$900px) into a stacked mobile card (<900px).
+6. **CSS Grid Row Reflow:** Inbox `EmailRow` reflows from a high-density 4-column row (`@table:grid` container variant, $\ge$900px container width) into a stacked mobile card (<900px).
 
 ### 5.2 WAI-ARIA 1.2 Table Accessibility Semantics
 Dropping native HTML `<table>` elements in favor of CSS Grid `div`s must never break screen reader accessibility:
@@ -570,6 +570,8 @@ The frontend is strictly separated into two distinct navigation shells:
 2. **Authenticated Dashboard Shell (`AppLayout.jsx`)**:
    - Routes: `/inbox`, `/triage`, `/safety`, `/history`, `/replies`, `/analytics`.
    - Desktop collapsible `Sidebar`, mobile `MobileNav` with `safe-bottom`, and `<main>` wrapped in `@container`.
+3. **Root Provider Hierarchy (`App.jsx`)**:
+   - `<AuthProvider>` wraps the top-level router (`<BrowserRouter>`) at the application root, guaranteeing that public components (e.g. `Navbar.jsx` auth-aware CTA, `LoginPage.jsx` redirect) and private routes access session state without throwing provider context errors.
 
 ### 5.7 Resilient Onboarding & Error UX States
 1. **First-Sync Progress (`FirstSyncProgress.jsx`)**: Renders on initial login when mailbox is syncing 250-message backfill; polls status and transitions smoothly to inbox without layout flicker.

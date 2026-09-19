@@ -7,6 +7,7 @@ const PHASE_1_TESTS = [
   { id: "1.4", name: "Google OAuth 2.0 & Session Management", path: "./tests/phase1/test-1.4-auth.js" },
   { id: "1.5", name: "Gmail API Service & Token Refresh", path: "./tests/phase1/test-1.5-gmail.js" },
   { id: "1.6", name: "Gmail Delta Sync Engine & History Cursor", path: "./tests/phase1/test-1.6-sync.js" },
+  { id: "1.7", name: "Tier-1 Deterministic Classifier Engine", path: "./tests/phase1/test-1.7-classifier.js" },
 ];
 
 async function main() {

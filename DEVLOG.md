@@ -18,7 +18,8 @@
 - [Step 1.6: Gmail Delta Sync Engine & History Cursor Architecture](#step-16-gmail-delta-sync-engine--history-cursor-architecture)
 - [Step 1.6.5: Automated Test Harness & Scripts Architecture](#step-165-automated-test-harness--scripts-architecture)
 - [Step 0: Prerequisite Schema Alignment — Direct Tier-1 Safety Persistence (ADR-007)](#step-0-prerequisite-schema-alignment--direct-tier-1-safety-persistence-adr-007)
-- *[Upcoming] Step 1.7: Tier-1 Deterministic Classifier Engine & Sync Integration*
+- [Step 1.7: Tier-1 Deterministic Classifier Engine & Sync Integration](#step-17-tier-1-deterministic-classifier-engine--sync-integration)
+- *[Upcoming] Step 1.8: Emails API Endpoints, Query Layer & Live Body Proxy*
 
 ---
 
@@ -302,5 +303,25 @@
   - Live Neon query `prisma.emailRecord.findFirst({ select: { id: true, protectedCategory: true } })` executed with 0 errors.
   - Test suites 1.3 through 1.6 all passed (23/23 assertions).
 - **Status:** Completed & Verified ✅
+
+---
+
+### [Step 1.7] Tier-1 Deterministic Classifier Engine & Sync Integration
+- **Date:** 2026-09-19
+- **Target Component:** `server/src/services/classifier.service.js`, `server/src/services/gmail.service.js`, `server/src/services/sync.service.js`, `scripts/tests/phase1/test-1.7-classifier.js`
+- **What Was Built:**
+  - Built zero-cost, regex- and header-based deterministic classifier evaluating 80%+ of inbox volume without consuming Gemini AI quota.
+  - Enforced strict Precedence Invariant: `PROTECTED` (Rule 1, always wins) > `RECEIPT` (Rule 2) > `NEWSLETTER` (Rule 3) > `PERSONAL` (Rule 4) > `UNCATEGORIZED` (Rule 5).
+  - Integrated `precedence` header extraction into `gmail.service.js`.
+  - Wired classifier directly into `sync.service.js` `upsertEmailRecords`, persisting `category`, `isProtected`, and `protectedCategory` into PostgreSQL.
+  - Implemented automated test suite `scripts/tests/phase1/test-1.7-classifier.js` with 12 strict assertions covering all categories, the Rule 1 conflict test, and live Neon DB persistence.
+- **Architectural Decisions & Trade-offs:**
+  - *Decision:* Hard rule precedence: if an email contains security/financial keywords or senders, it is unconditionally classified as `PROTECTED`, regardless of whether an `List-Unsubscribe` header or receipt keyword is present.
+  - *Consequence:* Prevents dangerous edge cases where automated unsubscribe or archival bots could inadvertently act on bank notices, security alerts, or tax documents.
+- **Verification & Test Results:**
+  - `node scripts/run-tests.js --test=1.7`: 12/12 assertions passed in 2.28s.
+  - `node scripts/run-tests.js --phase=1`: All 5 registered test suites (1.3 through 1.7, 35 assertions total) passed cleanly in 10.71s with 0 regressions.
+- **Status:** Completed & Verified ✅
+
 
 

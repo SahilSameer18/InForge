@@ -51,6 +51,20 @@ This document breaks InForge into one setup part and four build parts. Each buil
 
 Every part follows the same rule that anchors the whole product: the AI may recommend, but a deterministic Safety Engine decides what is allowed to touch the user's real mailbox. This principle is introduced in Part 2 and enforced everywhere after — it is the single idea worth leading with in any interview about this project.
 
+## DOCUMENTATION ARCHITECTURE & SINGLE SOURCE OF TRUTH (SSOT)
+
+To eliminate cognitive overhead and documentation drift, all project documentation adheres to strict roles:
+
+| Document | Primary Role | When to Modify | Level of Detail |
+| :--- | :--- | :--- | :--- |
+| **`PRD.md`** | **Why & What** (Product Vision & Personas) | Only when core product goals or user personas change. | High-level (No code snippets, no CSS tokens, no schemas). |
+| **`REQUIREMENTS.md`** | **Invariants & Rules** (System Boundaries) | Only when system boundaries or cross-cutting constraints change. | High-level contracts & invariants. |
+| **`Plan.md`** | **Roadmap & Progress Tracker** | When marking completed subphases (`[x]`). | Executive summary & multi-phase roadmap. |
+| **`phases/PHASE<N>.md`** | **Active Execution Spec** | During active implementation of that phase. | **Deep technical detail** (exact code signatures, tokens, logic). |
+| **`DEVLOG.md`** | **Historical Record & Decisions** | When completing a subphase or establishing an ADR. | **Strictly append-only log**. |
+| **`FOLDER_STRUCTURE.md`** | **Directory Map** | When top-level modules or packages are added. | Structural overview only. |
+
+
 ## WHAT'S NEW IN THIS EDITION
 
 Full step-by-step instructions for obtaining every external API credential (Part 0), a pseudocode walkthrough of each part's core backend engine, a dedicated edge-case table per part, and an appendix of alternate technology choices for every "advanced" piece of the stack (Pub/Sub, BullMQ, Gemini, Prisma, and hosting).
@@ -269,7 +283,7 @@ Phase 1 is executed across 14 disciplined, test-verified subphases:
 - **1.5 Gmail API Service & Silent Token Refresh**: RFC 2047 MIME decoding, exponential backoff for HTTP 429/503, revocation detection (`invalid_grant`), and transparent token renewal.
 - **1.6 Gmail Delta Sync Engine & History Cursor**: Initial 250-message backfill, incremental sync via `historyId`, stale lock breakout, and cursor invalidation fallback.
 - **Step 0 Prerequisite Schema Migration**: Add `protectedCategory ProtectedCategory?` directly to `EmailRecord` in PostgreSQL before Subphase 1.7 begins.
-- **1.7 Tier-1 Deterministic Classifier Engine**: Zero-cost regex/header classification with Rule 1 `PROTECTED` precedence, persisting `category`, `isProtected`, and `protectedCategory` directly to `EmailRecord`.
+- [x] **1.7 Tier-1 Deterministic Classifier Engine** [COMPLETED ✅]: Zero-cost regex/header classification with Rule 1 `PROTECTED` precedence, persisting `category`, `isProtected`, and `protectedCategory` directly to `EmailRecord`.
 - **1.8 Emails API Endpoints, Query Layer & Live Body Proxy**: Paginated listing with cursor/search/category filters (defaulting to `req.account.id`) and live on-demand body proxying in memory (zero DB writes).
 - **1.9 Client Foundation, "The Forge" Palette & 4-Layer `index.css`**: Tailwind v4 4-layer design architecture, canonical Forge tokens (`--bg-primary`, `--ember`, `--steel`, `--brass`, `--rust`), typography, and inline anti-FOUC script.
 - **1.10 Authenticated Shell, Session & Route Protection**: Decoupled `AppLayout` with `@container` support, responsive desktop `Sidebar`, mobile `MobileNav` with `safe-bottom`, and `AuthContext`.

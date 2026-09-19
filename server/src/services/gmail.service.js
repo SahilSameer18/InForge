@@ -317,6 +317,7 @@ export async function fetchMessageBatch(client, messageIds, accountId = null, co
         const rawSubject = findHeader(headers, "Subject") || "(no subject)";
         const rawFrom = findHeader(headers, "From") || "unknown";
         const rawListUnsubscribe = findHeader(headers, "List-Unsubscribe");
+        const rawPrecedence = findHeader(headers, "Precedence");
 
         const decodedSubject = decodeMimeWord(rawSubject);
         const { sender, senderDomain } = parseSenderDetails(rawFrom);
@@ -335,6 +336,7 @@ export async function fetchMessageBatch(client, messageIds, accountId = null, co
           senderDomain,
           hasUnsubscribe: Boolean(rawListUnsubscribe),
           listUnsubscribe: rawListUnsubscribe,
+          precedence: rawPrecedence ? rawPrecedence.toLowerCase() : null,
         };
       }, { accountId })
     );

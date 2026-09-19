@@ -80,8 +80,8 @@
   --text-body: 0.9375rem;
   --text-caption: 0.8125rem;
 
+  --container-table: 900px;
   --breakpoint-nav: 768px;
-  --breakpoint-table: 900px;
   --breakpoint-wide: 1280px;
 
   --ease-fade: 150ms ease-out;

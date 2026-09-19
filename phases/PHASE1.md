@@ -1,6 +1,6 @@
 # InForge — Phase 1: Foundation, Engine & Mailbox Architecture Plan
 
-This document outlines the detailed technical specifications, design philosophies, subtle animation standards, responsive engineering rules, and the granular **12-Subphase Execution Plan** for **Phase 1** of **InForge**.
+This document outlines the detailed technical specifications, design philosophies, subtle animation standards, responsive engineering rules, and the granular **14-Subphase Execution Plan** for **Phase 1** of **InForge**.
 
 ---
 
@@ -163,8 +163,8 @@ A serious email safety and automation tool requires a confident, permanent brand
   --text-body: 0.9375rem;
   --text-caption: 0.8125rem;
 
+  --container-table: 900px;
   --breakpoint-nav: 768px;
-  --breakpoint-table: 900px;
   --breakpoint-wide: 1280px;
 
   --ease-fade: 150ms ease-out;
@@ -316,7 +316,7 @@ A serious email safety and automation tool requires a confident, permanent brand
 
 ---
 
-## 4. Phase 1: The 12 Subphases Execution Plan
+## 4. Phase 1: The 14 Subphases Execution Plan
 
 ```mermaid
 flowchart TD
@@ -331,6 +331,8 @@ flowchart TD
     SP9 --> SP10[Subphase 1.10: Client Auth Context & Responsive Shell]
     SP10 --> SP11[Subphase 1.11: Responsive Grid Rows & Dual Skeletons]
     SP11 --> SP12[Subphase 1.12: Adaptive Drawer, Live Sync & E2E Test]
+    SP12 --> SP13[Subphase 1.13: Public Marketing Zone]
+    SP13 --> SP14[Subphase 1.14: Onboarding, Error & Reconnect States]
 ```
 
 ---
@@ -415,7 +417,7 @@ flowchart TD
 
 ---
 
-### Subphase 1.7: Tier-1 Deterministic Classifier Engine & Schema Alignment
+### Subphase 1.7: Tier-1 Deterministic Classifier Engine & Schema Alignment [COMPLETED ✅]
 - **Objective**: Build zero-cost, regex- and header-based deterministic classifier that categorizes 80%+ of inbox volume without burning AI quota, with direct schema persistence for protected reasons.
 - **Prerequisite (Step 0)**:
   - Add `protectedCategory ProtectedCategory?` to `model EmailRecord` in `server/prisma/schema.prisma`.
@@ -482,6 +484,7 @@ flowchart TD
 ### Subphase 1.10: Authenticated Shell, Session & Route Protection
 - **Objective**: Build the authenticated dashboard shell with container query support, shared navigation constants, and global auth state.
 - **Files Involved**:
+  - `[MODIFY] client/src/App.jsx`
   - `client/src/api/client.js`
   - `client/src/api/auth.api.js`
   - `client/src/utils/constants.js`
@@ -496,12 +499,13 @@ flowchart TD
   - `client/src/AppRoutes.jsx`
   - `scripts/tests/phase1/test-1.10-shell.js`
 - **Key Deliverables**:
+  - `App.jsx` Root Wrapper: Wraps `<AuthProvider>` at the top level around `<BrowserRouter>` covering both `PublicLayout` and `ProtectedRoute` subtrees.
   - `constants.js`: Define single source of truth `NAV_ITEMS` array mapped by both `Sidebar.jsx` and `MobileNav.jsx`.
   - `AppLayout.jsx`: Wraps `<main>` in `@container` for container-query-driven child reflow.
   - `Header.jsx`: Collapses account switcher into avatar menu below `--breakpoint-nav`.
   - `MobileNav.jsx`: Fixed bottom bar with `safe-bottom` padding for notch areas and $\ge$44px touch targets.
   - `AuthContext.jsx`: Loads user profile via `/api/me`, manages loading states with zero-CLS layout skeleton, and exposes `user`, `account`, and `logout()`.
-- **Verification**: Run `node scripts/run-tests.js --test=1.10` testing unauthenticated redirect to `/login`, desktop sidebar collapse, mobile bottom nav visibility, and `@container` styling.
+- **Verification**: Run `node scripts/run-tests.js --test=1.10` testing unauthenticated redirect to `/login`, desktop sidebar collapse, mobile bottom nav visibility, `@container` styling, and asserting `useAuth()` inside `PublicLayout` does not throw.
 
 ---
 
@@ -520,7 +524,7 @@ flowchart TD
   - `scripts/tests/phase1/test-1.11-inbox.js`
 - **Key Deliverables**:
   - `EmailList.jsx`: Container rendered with semantic ARIA table role: `<div role="table" aria-label="Inbox Messages">`.
-  - `EmailRow.jsx`: Built with CSS Grid reflowing from 4-column row ($\ge$900px) to stacked card (<900px) with WAI-ARIA `row` $\rightarrow$ `cell` semantics. Consumes `.row-hairline` with `--ease-fade` transition.
+  - `EmailRow.jsx`: Built with CSS Grid reflowing from 4-column row (`@table:grid`, $\ge$900px container width) to stacked card (<900px) with WAI-ARIA `row` $\rightarrow$ `cell` semantics. Consumes `.row-hairline` with `--ease-fade` transition.
   - `Skeleton.jsx`: Dual-shape pulsing skeleton matching exact dimensions of desktop rows and mobile stacked cards (0 CLS).
   - `CategoryFilters.jsx`: Horizontal scroll-snap on mobile viewports; maps semantic badges (`--steel` for protected, `--ember` for pending).
   - `useEmails.js`: Custom hook managing pagination, category filters, debounced search, and loading states.
@@ -607,7 +611,7 @@ flowchart TD
 - [x] **1.5**: Gmail API service transparently refreshes access tokens without user interruption.
 - [x] **1.6**: Delta sync engine successfully ingests emails, tracks `historyId`, and recovers from expired cursors.
 - [x] **Step 0**: `EmailRecord.protectedCategory` migration applied to Neon DB; `Plan.md` and `REQUIREMENTS.md` synchronized.
-- [ ] **1.7**: Tier-1 classifier correctly tags Newsletters, Receipts, and Protected items deterministically with `protectedCategory`.
+- [x] **1.7**: Tier-1 classifier correctly tags Newsletters, Receipts, and Protected items deterministically with `protectedCategory`.
 - [ ] **1.8**: `/api/emails` returns paginated results; `GET /api/emails/:id/body` proxies full email body live without DB persistence.
 - [ ] **1.9**: Client boots with "The Forge" dual-theme tokens, Fraunces + Hanken Grotesk typography, and 4-layer `index.css`.
 - [ ] **1.10**: Layout shell renders container-query-aware main area, collapsible desktop sidebar, and iOS safe-area mobile nav.

@@ -5,6 +5,7 @@ import {
   listMessages,
   listHistory,
 } from "./gmail.service.js";
+import { classifyEmail } from "./classifier.service.js";
 
 const GMAIL_BASE_URL = "https://gmail.googleapis.com/gmail/v1/users/me";
 const MAX_INITIAL_SYNC_MESSAGES = 250;
@@ -24,9 +25,10 @@ async function getMailboxProfile(client) {
 }
 
 /**
- * Idempotently upserts an array of normalized email records into PostgreSQL in chunks.
+ * Persists normalized email records idempotently in bounded chunks.
+ * Executes Tier-1 deterministic classification before database upsert.
  *
- * @param {string} accountId - EmailAccount UUID
+ * @param {string} accountId
  * @param {Array<any>} messages - Normalized messages from fetchMessageBatch
  */
 async function upsertEmailRecords(accountId, messages) {
@@ -38,8 +40,10 @@ async function upsertEmailRecords(accountId, messages) {
     const chunk = messages.slice(i, i + DB_UPSERT_CHUNK_SIZE);
 
     await prisma.$transaction(
-      chunk.map((msg) =>
-        prisma.emailRecord.upsert({
+      chunk.map((msg) => {
+        const classification = classifyEmail(msg);
+
+        return prisma.emailRecord.upsert({
           where: { id: msg.id },
           create: {
             id: msg.id,
@@ -52,15 +56,16 @@ async function upsertEmailRecords(accountId, messages) {
             receivedAt: msg.receivedAt,
             labels: msg.labels,
             hasUnsubscribe: msg.hasUnsubscribe,
-            category: "UNCATEGORIZED",
-            isProtected: false,
+            category: classification.category,
+            isProtected: classification.isProtected,
+            protectedCategory: classification.protectedCategory,
           },
           update: {
             labels: msg.labels,
             snippet: msg.snippet,
           },
-        })
-      )
+        });
+      })
     );
 
     upsertedCount += chunk.length;
