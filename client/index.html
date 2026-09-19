@@ -3,13 +3,59 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="InForge — Event-driven Gmail automation and email safety platform with policy-controlled AI execution." />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    
+    <!-- Primary Metadata -->
+    <title>InForge — AI-Governed Email Safety & Automation</title>
+    <meta name="title" content="InForge — AI-Governed Email Safety & Automation" />
+    <meta name="description" content="InForge is a safety-first, event-driven Gmail automation platform. Deterministic Safety Engine ensures AI recommends while hard rules govern mailbox mutations." />
     <meta name="theme-color" content="#0F0E0C" />
+
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://inforge.app/" />
+    <meta property="og:title" content="InForge — AI-Governed Email Safety & Automation" />
+    <meta property="og:description" content="Event-driven Gmail safety platform. Policy-controlled AI triage with deterministic execution safeguards." />
+    <meta property="og:image" content="/og-image.png" />
+
+    <!-- Twitter -->
+    <meta property="twitter:card" content="summary_large_image" />
+    <meta property="twitter:title" content="InForge — AI-Governed Email Safety & Automation" />
+    <meta property="twitter:description" content="Event-driven Gmail safety platform. Policy-controlled AI triage with deterministic execution safeguards." />
+    <meta property="twitter:image" content="/og-image.png" />
+
+    <!-- Google Fonts: Fraunces, Hanken Grotesk, IBM Plex Mono -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=Hanken+Grotesk:ital,wght@0,300..900;1,300..900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-    <title>InForge — AI-Governed Email Safety & Automation</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=Hanken+Grotesk:ital,wght@0,300..900;1,300..900&family=IBM+Plex+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Zero-Lag Anti-FOUC Theme Initializer -->
+    <script>
+      (function() {
+        try {
+          var saved = localStorage.getItem('inforge_theme');
+          var theme = saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+          document.documentElement.setAttribute('data-theme', theme);
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      })();
+    </script>
+
+    <!-- Schema.org SoftwareApplication JSON-LD -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "InForge",
+        "operatingSystem": "Web",
+        "applicationCategory": "BusinessApplication",
+        "description": "Safety-first event-driven Gmail automation platform with deterministic policy guards."
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

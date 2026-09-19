@@ -460,7 +460,7 @@ flowchart TD
 
 ---
 
-### Subphase 1.9: Client Foundation, "The Forge" Palette & 4-Layer `index.css`
+### Subphase 1.9: Client Foundation, "The Forge" Palette & 4-Layer `index.css` [COMPLETED ✅]
 - **Objective**: Establish the client design system in Tailwind CSS v4 strictly conforming to the locked "The Forge" semantic tokens, Fraunces + Hanken Grotesk typography, and the full 4-layer design architecture.
 - **Files Involved**:
   - `client/src/index.css`
@@ -613,7 +613,7 @@ flowchart TD
 - [x] **Step 0**: `EmailRecord.protectedCategory` migration applied to Neon DB; `Plan.md` and `REQUIREMENTS.md` synchronized.
 - [x] **1.7**: Tier-1 classifier correctly tags Newsletters, Receipts, and Protected items deterministically with `protectedCategory`.
 - [x] **1.8**: `/api/emails` returns paginated results; `GET /api/emails/:id/body` proxies full email body live without DB persistence.
-- [ ] **1.9**: Client boots with "The Forge" dual-theme tokens, Fraunces + Hanken Grotesk typography, and 4-layer `index.css`.
+- [x] **1.9**: Client boots with "The Forge" dual-theme tokens, Fraunces + Hanken Grotesk typography, and 4-layer `index.css`.
 - [ ] **1.10**: Layout shell renders container-query-aware main area, collapsible desktop sidebar, and iOS safe-area mobile nav.
 - [ ] **1.11**: Email grid rows reflow cleanly between desktop 4-col and mobile stacked cards with dual-layout zero-CLS skeletons.
 - [ ] **1.12**: Email detail drawer adapts between desktop side-panel and mobile bottom-sheet; manual sync updates mailbox.

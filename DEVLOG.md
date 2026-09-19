@@ -20,7 +20,8 @@
 - [Step 0: Prerequisite Schema Alignment — Direct Tier-1 Safety Persistence (ADR-007)](#step-0-prerequisite-schema-alignment--direct-tier-1-safety-persistence-adr-007)
 - [Step 1.7: Tier-1 Deterministic Classifier Engine & Sync Integration](#step-17-tier-1-deterministic-classifier-engine--sync-integration)
 - [Step 1.8: Emails API Endpoints, Query Layer & Live Body Proxy](#step-18-emails-api-endpoints-query-layer--live-body-proxy)
-- *[Upcoming] Step 1.9: Client Foundation, "The Forge" Palette & 4-Layer index.css*
+- [Step 1.9: Client Foundation, "The Forge" Palette & 4-Layer index.css](#step-19-client-foundation-the-forge-palette--4-layer-indexcss)
+- *[Upcoming] Step 1.10: Authenticated Shell, Session & Route Protection*
 
 ---
 
@@ -342,6 +343,31 @@
   - `node scripts/run-tests.js --test=1.8`: 10/10 assertions passed cleanly in 7.20s.
   - `node scripts/run-tests.js --phase=1`: All 6 test suites (1.3 to 1.8, 45 assertions total) passed with zero regressions in 22.53s.
 - **Status:** Completed & Verified ✅
+
+---
+
+### [Step 1.9] Client Foundation, "The Forge" Palette & 4-Layer index.css
+- **Date:** 2026-09-19
+- **Target Component:** `client/src/index.css`, `client/src/context/ThemeContext.jsx`, `client/src/hooks/useTheme.js`, `client/index.html`, `client/src/App.jsx`, `scripts/tests/phase1/test-1.9-theme.js`
+- **What Was Built:**
+  - Established 4-layer Tailwind CSS v4 design architecture in `index.css`:
+    - Section 1: Raw CSS variables (:root & [data-theme="dark"]) defining canonical Forge tokens (`--ember`, `--steel`, `--brass`, `--rust`).
+    - Layer 1 (`@theme`): Theme mapping, typography (`Fraunces`, `Hanken Grotesk`, `IBM Plex Mono`), custom radii, fluid clamp sizing, and container token `--container-table: 900px`.
+    - Layer 2 (`@layer base`): Reset, focus visible rings, scrollbar styling, fluid font scales, and `@media (prefers-reduced-motion: reduce)` 0.01ms override.
+    - Layer 3 (`@layer components`): High-performance component classes (`.btn-primary`, `.status-dot`, `.row-hairline`, `.panel`, `.skeleton-pulse`).
+    - Layer 4 (`@layer utilities`): `.touch-target` (44×44px mobile touch ergonomics) and `.safe-bottom` (`env(safe-area-inset-bottom)`).
+  - Built `ThemeContext.jsx` and `useTheme.js` managing light/dark theme toggling, system OS preference detection, and persistent storage synchronization (`inforge_theme`).
+  - Upgraded `client/index.html` with zero-lag anti-FOUC script in `<head>`, `viewport-fit=cover`, OpenGraph metadata, and Schema.org JSON-LD structured data.
+  - Verified Vite production build (`npm run build` compiled 19 modules into `dist/` in 6.46s with zero warnings).
+  - Automated test suite `scripts/tests/phase1/test-1.9-theme.js` with 8 strict assertions validating token presence, container token invariance, focus styles, theme context exports, and production bundle assets.
+- **Architectural Decisions & Trade-offs:**
+  - *Decision (Tailwind v4 Token Namespacing):* Strictly use `--container-table: 900px` under `@theme` instead of `--breakpoint-table`.
+  - *Consequence:* Enables `@container` query responsiveness on the main inbox table independent of window viewport size or sidebar collapse states.
+- **Verification & Test Results:**
+  - `node scripts/run-tests.js --test=1.9`: 8/8 assertions passed cleanly.
+  - `node scripts/run-tests.js --phase=1`: All 7 suites (1.3 to 1.9, 53 assertions total) passed with zero regressions in 17.53s.
+- **Status:** Completed & Verified ✅
+
 
 
 
