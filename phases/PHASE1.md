@@ -13,7 +13,7 @@ This document outlines the detailed technical specifications, design philosophie
 3. **The Forge Visual Identity (Anti-Cliché)**:
    - Replaces ubiquitous generic slate/sky starter kits with a bespoke "Tempered Steel & Ember" aesthetic.
    - Heat signals active items requiring user decision; cool tones signal automated or protected items.
-   - Committed, distinctive typography (Fraunces + Hanken Grotesk + IBM Plex Mono)—no toy runtime font switchers.
+   - Committed, distinctive typography (Geist + Hanken Grotesk + IBM Plex Mono) — clean, geometric precision over editorial warmth.
 4. **Universal Responsiveness Across Every Device**:
    - **MANDATORY**: The entire web app, every layout, page, component, drawer, modal, and filter must be 100% responsive across phone (375px), tablet (768px), desktop (1024px/1440px), and ultra-wide viewports.
    - **Zero Horizontal Overflow**: No horizontal scrollbars on the page level on small screens.
@@ -69,7 +69,7 @@ InForge's visual identity is tempered metal and instrument precision: heat signa
 
 A serious email safety and automation tool requires a confident, permanent brand identity rather than a gimmicky font switcher:
 
-1. **`Fraunces`** (`--font-display`): Expressive, variable-weight slab-serif with high optical size for headlines. Signals "forged, solid, authoritative."
+1. **`Geist`** (`--font-display`): Clean, geometric, precision-forward sans-serif for headlines and display text. Signals technical authority without editorial warmth.
 2. **`Hanken Grotesk`** (`--font-body`): Clean, contemporary, highly legible grotesque sans-serif for UI labels, table rows, and body text.
 3. **`IBM Plex Mono`** (`--font-mono`): Crisp monospace typeface reserved exclusively for real data: timestamps, message IDs, and trust scores.
 

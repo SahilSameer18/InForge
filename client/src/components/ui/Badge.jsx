@@ -15,7 +15,7 @@ const CATEGORY_CONFIG = {
     bg: "bg-[var(--brass-subtle)]",
     text: "text-[var(--brass)]",
     border: "border-[var(--brass)]/30",
-    dot: "status-dot--safe",
+    dot: "status-dot--pending",
   },
   NEWSLETTER: {
     label: "Newsletter",
@@ -61,7 +61,7 @@ export default function Badge({
 
   const sizeClasses =
     size === "sm"
-      ? "px-2 py-0.5 text-[9px] gap-1"
+      ? "px-2 py-0.5 text-[11px] gap-1"
       : "px-2.5 py-1 text-[10px] gap-1.5";
 
   return (

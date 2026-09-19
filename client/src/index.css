@@ -5,14 +5,14 @@
  * "The Forge" Semantic Color Palette & Invariants
  * ------------------------------------------------------------- */
 :root {
-  --bg-primary: #F7F5F0;
-  --bg-secondary: #EFECE4;
-  --bg-tertiary: #E5E1D6;
-  --border-subtle: #DDD8CB;
-  --border-strong: #BDB6A4;
-  --text-primary: #1C1917;
-  --text-secondary: #57534E;
-  --text-muted: #8C857B;
+  --bg-primary:    #FAFAFA;
+  --bg-secondary:  #F4F4F5;
+  --bg-tertiary:   #E4E4E7;
+  --border-subtle: #D4D4D8;
+  --border-strong: #A1A1AA;
+  --text-primary:  #09090B;
+  --text-secondary: #52525B;
+  --text-muted:    #71717A;
 
   --ember: #D9481E;
   --ember-hover: #C03E18;
@@ -22,7 +22,9 @@
   --steel-subtle: rgba(61, 107, 140, 0.10);
 
   --brass: #8A6E2D;
+  --brass-subtle: rgba(138, 110, 45, 0.10);
   --rust: #9E3024;
+  --rust-subtle: rgba(158, 48, 36, 0.10);
 }
 
 [data-theme="dark"] {
@@ -43,7 +45,9 @@
   --steel-subtle: rgba(110, 147, 176, 0.14);
 
   --brass: #C9AD74;
+  --brass-subtle: rgba(201, 173, 116, 0.14);
   --rust: #C0574A;
+  --rust-subtle: rgba(192, 87, 74, 0.14);
 }
 
 /* -------------------------------------------------------------
@@ -65,9 +69,11 @@
   --color-steel: var(--steel);
   --color-steel-subtle: var(--steel-subtle);
   --color-brass: var(--brass);
+  --color-brass-subtle: var(--brass-subtle);
   --color-rust: var(--rust);
+  --color-rust-subtle: var(--rust-subtle);
 
-  --font-display: 'Fraunces', serif;
+  --font-display: 'Geist', sans-serif;
   --font-body: 'Hanken Grotesk', sans-serif;
   --font-mono: 'IBM Plex Mono', monospace;
 
@@ -191,6 +197,7 @@
 
   .drawer-panel {
     transition: transform var(--ease-drawer);
+    will-change: transform;
   }
 
   .skeleton-pulse {

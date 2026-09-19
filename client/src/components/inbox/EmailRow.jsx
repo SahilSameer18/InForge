@@ -22,8 +22,8 @@ function formatEmailDate(dateString) {
 export default function EmailRow({ email, isSelected = false, onSelect }) {
   if (!email) return null;
 
-  const senderName = email.fromName || email.fromEmail?.split("@")[0] || "Unknown Sender";
-  const senderEmail = email.fromEmail || "";
+  const senderName = email.sender || "Unknown Sender";
+  const senderEmail = email.senderDomain ? `@${email.senderDomain}` : "";
   const initial = (senderName.charAt(0) || "U").toUpperCase();
   const dateFormatted = formatEmailDate(email.receivedAt);
 

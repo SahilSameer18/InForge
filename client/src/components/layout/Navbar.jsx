@@ -59,7 +59,8 @@ export function Navbar() {
             <Link
               key={link.path}
               to={link.path}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-medium font-body transition-colors touch-target ${
+              aria-current={isActive(link.path) ? "page" : undefined}
+              className={`px-3.5 py-1.5 rounded-lg text-sm font-medium font-body transition-colors touch-target ${
                 isActive(link.path)
                   ? "bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-subtle)]"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]"
@@ -73,7 +74,7 @@ export function Navbar() {
             href="https://github.com/SahilSameer18/InForge"
             target="_blank"
             rel="noopener noreferrer"
-            className="px-3.5 py-1.5 rounded-lg text-xs font-medium font-body text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors flex items-center gap-1.5 touch-target"
+            className="px-3.5 py-1.5 rounded-lg text-sm font-medium font-body text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors flex items-center gap-1.5 touch-target"
           >
             <GithubIcon className="w-3.5 h-3.5" />
             <span>GitHub</span>
@@ -94,7 +95,7 @@ export function Navbar() {
           {isAuthenticated ? (
             <Link
               to="/inbox"
-              className="btn-primary touch-target stamp-press flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium"
+              className="btn-primary touch-target stamp-press flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium"
             >
               <span>Go to Inbox</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -102,7 +103,7 @@ export function Navbar() {
           ) : (
             <Link
               to="/login"
-              className="btn-primary touch-target stamp-press flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium"
+              className="btn-primary touch-target stamp-press flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
               <span>Connect with Google</span>

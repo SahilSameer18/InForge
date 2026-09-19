@@ -90,6 +90,18 @@ export function LandingPage() {
             <span>AES-256-GCM Vault</span>
           </div>
         </div>
+
+        {/* Product Preview Visual */}
+        <div className="w-full mt-10 rounded-2xl overflow-hidden border border-[var(--border-subtle)] shadow-2xl">
+          <img
+            src="/inbox-preview.jpg"
+            alt="InForge inbox showing classified emails — Protected, Receipt, and Newsletter categories with a detail drawer open"
+            className="w-full h-auto block"
+            loading="eager"
+            width="1280"
+            height="720"
+          />
+        </div>
       </section>
 
       {/* -------------------------------------------------------------
@@ -151,56 +163,72 @@ export function LandingPage() {
       </section>
 
       {/* -------------------------------------------------------------
-       * THREE VALUE PILLARS
+       * THREE VALUE PILLARS — vertical numbered list layout
+       * (Different from the 3-col card grid used in Live Preview above)
        * ------------------------------------------------------------- */}
-      <section className="space-y-8">
-        <div className="text-center max-w-xl mx-auto space-y-2">
+      <section className="space-y-6 max-w-3xl mx-auto">
+        <div className="space-y-1">
           <h2 className="font-display text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight">
             Built for Zero Failure Tolerances
           </h2>
           <p className="font-body text-xs sm:text-sm text-[var(--text-secondary)]">
-            Engineered specifically for users who refuse to trust opaque AI with write access to their primary communication channel.
+            Engineered for users who refuse to trust opaque AI with write access to their primary communication channel.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div className="divide-y divide-[var(--border-subtle)]">
           {/* Pillar 1 */}
-          <div className="panel p-6 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] space-y-4">
-            <div className="w-10 h-10 rounded-xl bg-[var(--steel-subtle)] text-[var(--steel)] flex items-center justify-center">
-              <ShieldCheck className="w-5 h-5" />
+          <div className="flex items-start gap-6 py-6">
+            <span className="font-mono text-4xl font-bold text-[var(--border-strong)] leading-none shrink-0 select-none">01</span>
+            <div className="space-y-1 pt-1">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-[var(--steel-subtle)] text-[var(--steel)] flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-4 h-4" />
+                </div>
+                <h3 className="font-display font-bold text-base text-[var(--text-primary)]">
+                  Deterministic Precedence
+                </h3>
+              </div>
+              <p className="font-body text-xs text-[var(--text-secondary)] leading-relaxed">
+                Banking notices, 2FA codes, legal summons, and payroll emails are sealed under Rule 1. Even if an email has an unsubscribe link, protected status always takes precedence.
+              </p>
             </div>
-            <h3 className="font-display font-bold text-lg text-[var(--text-primary)]">
-              1. Deterministic Precedence
-            </h3>
-            <p className="font-body text-xs text-[var(--text-secondary)] leading-relaxed">
-              Banking notices, 2FA codes, legal summons, and payroll emails are sealed deterministically under Rule 1. Even if an email has an unsubscribe link or looks like a receipt, protected status always takes precedence.
-            </p>
           </div>
 
           {/* Pillar 2 */}
-          <div className="panel p-6 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] space-y-4">
-            <div className="w-10 h-10 rounded-xl bg-[var(--ember-subtle)] text-[var(--ember)] flex items-center justify-center">
-              <Zap className="w-5 h-5" />
+          <div className="flex items-start gap-6 py-6">
+            <span className="font-mono text-4xl font-bold text-[var(--border-strong)] leading-none shrink-0 select-none">02</span>
+            <div className="space-y-1 pt-1">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-[var(--ember-subtle)] text-[var(--ember)] flex items-center justify-center shrink-0">
+                  <Zap className="w-4 h-4" />
+                </div>
+                <h3 className="font-display font-bold text-base text-[var(--text-primary)]">
+                  Zero-Persistence Bodies
+                </h3>
+              </div>
+              <p className="font-body text-xs text-[var(--text-secondary)] leading-relaxed">
+                Raw email contents are never stored in PostgreSQL or browser localStorage. Bodies are proxied live into transient memory when you open the drawer, and purged immediately on close.
+              </p>
             </div>
-            <h3 className="font-display font-bold text-lg text-[var(--text-primary)]">
-              2. Zero-Persistence Bodies
-            </h3>
-            <p className="font-body text-xs text-[var(--text-secondary)] leading-relaxed">
-              We never store your raw email contents or HTML in PostgreSQL or browser localStorage. Bodies are proxied live on-demand strictly into transient memory when you open the inspection drawer, and purged immediately on close.
-            </p>
           </div>
 
           {/* Pillar 3 */}
-          <div className="panel p-6 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] space-y-4">
-            <div className="w-10 h-10 rounded-xl bg-[var(--brass-subtle)] text-[var(--brass)] flex items-center justify-center">
-              <RotateCcw className="w-5 h-5" />
+          <div className="flex items-start gap-6 py-6">
+            <span className="font-mono text-4xl font-bold text-[var(--border-strong)] leading-none shrink-0 select-none">03</span>
+            <div className="space-y-1 pt-1">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-[var(--brass-subtle)] text-[var(--brass)] flex items-center justify-center shrink-0">
+                  <RotateCcw className="w-4 h-4" />
+                </div>
+                <h3 className="font-display font-bold text-base text-[var(--text-primary)]">
+                  1-Click Rollback State
+                </h3>
+              </div>
+              <p className="font-body text-xs text-[var(--text-secondary)] leading-relaxed">
+                Every action records an immutable snapshot before execution. If you change your mind, a single click restores original labels and states with mathematical certainty.
+              </p>
             </div>
-            <h3 className="font-display font-bold text-lg text-[var(--text-primary)]">
-              3. 1-Click Rollback State
-            </h3>
-            <p className="font-body text-xs text-[var(--text-secondary)] leading-relaxed">
-              Every action records an immutable snapshot of the prior mailbox state before execution. If you ever change your mind, a single click restores original labels and states with mathematical certainty.
-            </p>
           </div>
         </div>
       </section>
