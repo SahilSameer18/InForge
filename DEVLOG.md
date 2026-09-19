@@ -19,7 +19,8 @@
 - [Step 1.6.5: Automated Test Harness & Scripts Architecture](#step-165-automated-test-harness--scripts-architecture)
 - [Step 0: Prerequisite Schema Alignment — Direct Tier-1 Safety Persistence (ADR-007)](#step-0-prerequisite-schema-alignment--direct-tier-1-safety-persistence-adr-007)
 - [Step 1.7: Tier-1 Deterministic Classifier Engine & Sync Integration](#step-17-tier-1-deterministic-classifier-engine--sync-integration)
-- *[Upcoming] Step 1.8: Emails API Endpoints, Query Layer & Live Body Proxy*
+- [Step 1.8: Emails API Endpoints, Query Layer & Live Body Proxy](#step-18-emails-api-endpoints-query-layer--live-body-proxy)
+- *[Upcoming] Step 1.9: Client Foundation, "The Forge" Palette & 4-Layer index.css*
 
 ---
 
@@ -322,6 +323,26 @@
   - `node scripts/run-tests.js --test=1.7`: 12/12 assertions passed in 2.28s.
   - `node scripts/run-tests.js --phase=1`: All 5 registered test suites (1.3 through 1.7, 35 assertions total) passed cleanly in 10.71s with 0 regressions.
 - **Status:** Completed & Verified ✅
+
+---
+
+### [Step 1.8] Emails API Endpoints, Query Layer & Live Body Proxy
+- **Date:** 2026-09-19
+- **Target Component:** `server/src/validators/emails.schema.js`, `server/src/middlewares/validate.middleware.js`, `server/src/controllers/emails.controller.js`, `server/src/routes/emails.routes.js`, `server/src/services/gmail.service.js`, `scripts/tests/phase1/test-1.8-emails.js`
+- **What Was Built:**
+  - `GET /api/emails`: Cursor-based paginated email list with full-text search across subject/sender/snippet, category filtering (`ALL`, `NEWSLETTER`, `RECEIPT`, `PROTECTED`, `PERSONAL`, `UNCATEGORIZED`), and default resolution to `req.account.id`.
+  - `GET /api/emails/:id`: Individual email metadata retrieval without leaking sensitive internal account/user relations.
+  - `GET /api/emails/:id/body`: Live on-demand Gmail body proxying in memory using `format: 'FULL'`, recursive MIME multipart traversal, and base64url decoding with **zero database writes**.
+  - Built Express 5 compatible Zod request validation middleware (`validate.middleware.js`).
+  - Automated test suite `scripts/tests/phase1/test-1.8-emails.js` with 10 comprehensive assertions covering 401 unauth, 400 validation, cursor pagination, category filter, keyword search, cross-user 404 isolation, and live body proxying.
+- **Architectural Decisions & Trade-offs:**
+  - *Decision (Zero-Persistence Body Architecture):* Never store email body HTML/text in PostgreSQL. Body payloads are proxied in memory on demand from Gmail only when an email is opened in the reader drawer.
+  - *Consequence:* Drastically minimizes database footprint, eliminates GDPR/privacy compliance risks regarding sensitive email bodies in persistent storage, and preserves 100% fidelity with original Gmail styling.
+- **Verification & Test Results:**
+  - `node scripts/run-tests.js --test=1.8`: 10/10 assertions passed cleanly in 7.20s.
+  - `node scripts/run-tests.js --phase=1`: All 6 test suites (1.3 to 1.8, 45 assertions total) passed with zero regressions in 22.53s.
+- **Status:** Completed & Verified ✅
+
 
 
 

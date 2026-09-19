@@ -284,7 +284,7 @@ Phase 1 is executed across 14 disciplined, test-verified subphases:
 - **1.6 Gmail Delta Sync Engine & History Cursor**: Initial 250-message backfill, incremental sync via `historyId`, stale lock breakout, and cursor invalidation fallback.
 - **Step 0 Prerequisite Schema Migration**: Add `protectedCategory ProtectedCategory?` directly to `EmailRecord` in PostgreSQL before Subphase 1.7 begins.
 - [x] **1.7 Tier-1 Deterministic Classifier Engine** [COMPLETED ✅]: Zero-cost regex/header classification with Rule 1 `PROTECTED` precedence, persisting `category`, `isProtected`, and `protectedCategory` directly to `EmailRecord`.
-- **1.8 Emails API Endpoints, Query Layer & Live Body Proxy**: Paginated listing with cursor/search/category filters (defaulting to `req.account.id`) and live on-demand body proxying in memory (zero DB writes).
+- [x] **1.8 Emails API Endpoints, Query Layer & Live Body Proxy** [COMPLETED ✅]: Paginated listing with cursor/search/category filters (defaulting to `req.account.id`) and live on-demand body proxying in memory (zero DB writes).
 - **1.9 Client Foundation, "The Forge" Palette & 4-Layer `index.css`**: Tailwind v4 4-layer design architecture, canonical Forge tokens (`--bg-primary`, `--ember`, `--steel`, `--brass`, `--rust`), typography, and inline anti-FOUC script.
 - **1.10 Authenticated Shell, Session & Route Protection**: Decoupled `AppLayout` with `@container` support, responsive desktop `Sidebar`, mobile `MobileNav` with `safe-bottom`, and `AuthContext`.
 - **1.11 Responsive Grid Rows & Dual-Layout Skeleton Loaders**: High-density email list with CSS Grid 4-column to stacked card reflow, WAI-ARIA 1.2 table semantics, and zero-CLS dual skeletons.

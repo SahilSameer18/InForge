@@ -439,7 +439,7 @@ flowchart TD
 
 ---
 
-### Subphase 1.8: Emails API Endpoints, Query Layer & Live Body Proxy
+### Subphase 1.8: Emails API Endpoints, Query Layer & Live Body Proxy [COMPLETED ✅]
 - **Objective**: Build high-performance, filterable, and paginated email query endpoints with Zod validation, plus on-demand email body proxy.
 - **Files Involved**:
   - `server/src/validators/emails.schema.js`
@@ -612,7 +612,7 @@ flowchart TD
 - [x] **1.6**: Delta sync engine successfully ingests emails, tracks `historyId`, and recovers from expired cursors.
 - [x] **Step 0**: `EmailRecord.protectedCategory` migration applied to Neon DB; `Plan.md` and `REQUIREMENTS.md` synchronized.
 - [x] **1.7**: Tier-1 classifier correctly tags Newsletters, Receipts, and Protected items deterministically with `protectedCategory`.
-- [ ] **1.8**: `/api/emails` returns paginated results; `GET /api/emails/:id/body` proxies full email body live without DB persistence.
+- [x] **1.8**: `/api/emails` returns paginated results; `GET /api/emails/:id/body` proxies full email body live without DB persistence.
 - [ ] **1.9**: Client boots with "The Forge" dual-theme tokens, Fraunces + Hanken Grotesk typography, and 4-layer `index.css`.
 - [ ] **1.10**: Layout shell renders container-query-aware main area, collapsible desktop sidebar, and iOS safe-area mobile nav.
 - [ ] **1.11**: Email grid rows reflow cleanly between desktop 4-col and mobile stacked cards with dual-layout zero-CLS skeletons.

@@ -186,6 +186,18 @@ export async function executeWithRetry(fn, options = {}) {
   throw new Error("executeWithRetry: Exceeded maximum retry attempts.");
 }
 
+let clientOverride = null;
+
+/**
+ * Sets an optional mock OAuth2Client override for testing environments.
+ * Pass null to restore standard production behavior.
+ *
+ * @param {any} [override]
+ */
+export function setClientOverride(override = null) {
+  clientOverride = override;
+}
+
 /**
  * Retrieves an authorized OAuth2Client for an EmailAccount with transparent token auto-renewal.
  * Registers a 'tokens' event listener to automatically re-encrypt and persist refreshed tokens.
@@ -194,6 +206,10 @@ export async function executeWithRetry(fn, options = {}) {
  * @returns {Promise<import("google-auth-library").OAuth2Client>}
  */
 export async function getAuthenticatedClient(accountId) {
+  if (clientOverride) {
+    return clientOverride;
+  }
+
   if (!accountId || typeof accountId !== "string") {
     throw new Error("getAuthenticatedClient: Valid accountId is required.");
   }
@@ -418,3 +434,100 @@ export async function listHistory(client, options) {
     };
   }, { accountId });
 }
+
+/**
+ * Recursively traverses Gmail message payload MIME parts to extract the HTML or plain text body.
+ * Prefers HTML over plain text when available.
+ *
+ * @param {any} payload - Gmail message payload object
+ * @returns {{ body: string, format: "html" | "text" }}
+ */
+export function extractBodyFromPayload(payload) {
+  if (!payload) {
+    return { body: "", format: "text" };
+  }
+
+  let htmlBody = "";
+  let textBody = "";
+
+  function decodeBase64Url(data) {
+    if (!data) return "";
+    try {
+      const buff = Buffer.from(data, "base64url");
+      return buff.toString("utf-8");
+    } catch {
+      return "";
+    }
+  }
+
+  function traverse(part) {
+    if (!part) return;
+
+    const mimeType = String(part.mimeType || "").toLowerCase();
+    const data = part.body?.data;
+
+    if (data) {
+      if (mimeType === "text/html" && !htmlBody) {
+        htmlBody = decodeBase64Url(data);
+      } else if (mimeType === "text/plain" && !textBody) {
+        textBody = decodeBase64Url(data);
+      }
+    }
+
+    if (Array.isArray(part.parts)) {
+      for (const child of part.parts) {
+        traverse(child);
+      }
+    }
+  }
+
+  // Handle single-part messages where payload.body.data contains content directly
+  if (payload.body?.data) {
+    const rootMime = String(payload.mimeType || "").toLowerCase();
+    if (rootMime === "text/html") {
+      htmlBody = decodeBase64Url(payload.body.data);
+    } else {
+      textBody = decodeBase64Url(payload.body.data);
+    }
+  }
+
+  // Traverse nested multipart hierarchy
+  traverse(payload);
+
+  if (htmlBody) {
+    return { body: htmlBody, format: "html" };
+  }
+
+  if (textBody) {
+    return { body: textBody, format: "text" };
+  }
+
+  return { body: "", format: "text" };
+}
+
+/**
+ * Fetches full message payload on-demand from Gmail in memory.
+ * Zero database persistence is performed.
+ *
+ * @param {import("google-auth-library").OAuth2Client} client
+ * @param {string} messageId - Gmail message ID
+ * @param {string} [accountId] - EmailAccount ID for logging/error context
+ * @returns {Promise<{ id: string, body: string, format: "html" | "text" }>}
+ */
+export async function fetchMessageBody(client, messageId, accountId = null) {
+  return executeWithRetry(async () => {
+    const response = await client.request({
+      url: `${GMAIL_BASE_URL}/messages/${messageId}?format=FULL`,
+    });
+
+    const data = response.data;
+    const { body, format } = extractBodyFromPayload(data.payload);
+
+    return {
+      id: messageId,
+      body,
+      format,
+    };
+  }, { accountId });
+}
+
