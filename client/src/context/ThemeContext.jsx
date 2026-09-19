@@ -1,7 +1,6 @@
-/* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useState, useEffect, useMemo } from "react";
+import { createContext, useState, useEffect, useMemo } from "react";
 
-const ThemeContext = createContext(undefined);
+export const ThemeContext = createContext(undefined);
 
 const STORAGE_KEY = "inforge_theme";
 
@@ -86,17 +85,3 @@ export function ThemeProvider({ children }) {
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
-
-/**
- * Hook to consume theme context.
- */
-export function useTheme() {
-  const context = useContext(ThemeContext);
-  if (context === undefined) {
-    throw new Error("useTheme must be used within a ThemeProvider");
-  }
-  return context;
-}
-
-
-

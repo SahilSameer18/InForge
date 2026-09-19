@@ -1,79 +1,67 @@
-/* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
-import { authApi } from "../api/auth.api.js";
+import { createContext, useState, useEffect, useMemo } from "react";
+import { getCurrentUser } from "../api/auth.api.js";
+import { setLogoutCallback } from "../api/client.js";
 
-const defaultAuthContext = {
+export const defaultAuthContext = {
   user: null,
+  setUser: () => {},
   account: null,
+  setAccount: () => {},
   accounts: [],
+  setAccounts: () => {},
   loading: true,
+  setLoading: () => {},
   isAuthenticated: false,
-  error: null,
-  logout: async () => {},
-  refreshUser: async () => {},
 };
 
 export const AuthContext = createContext(defaultAuthContext);
 
+/**
+ * Layer 3: Global State & Lifecycle Layer (AuthContext.jsx)
+ *
+ * Responsibilities:
+ * - Single source of truth for user and account state.
+ * - Bootstrap check: invokes getCurrentUser() on mount.
+ * - Circular dependency avoidance: registers logout callback with Axios client.
+ */
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [account, setAccount] = useState(null);
   const [accounts, setAccounts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
 
-  const syncProfile = useCallback((data) => {
-    if (data && data.user) {
-      setUser(data.user);
-      setAccounts(data.accounts || []);
-      const active =
-        data.accounts?.find((a) => a.id === data.activeAccountId) ||
-        data.accounts?.[0] ||
-        null;
-      setAccount(active);
-    } else {
+  // Register Axios logout callback to clear React state on token revocation
+  useEffect(() => {
+    setLogoutCallback(() => {
       setUser(null);
       setAccount(null);
       setAccounts([]);
-    }
+    });
+    return () => setLogoutCallback(null);
   }, []);
 
-  const refreshUser = useCallback(async () => {
-    try {
-      setError(null);
-      const data = await authApi.getMe();
-      syncProfile(data);
-    } catch (err) {
-      if (err.status !== 401) {
-        console.warn("[AuthContext] Refresh user failed:", err.message);
-        setError(err.message || "Session resolution failed");
-      }
-      setUser(null);
-      setAccount(null);
-      setAccounts([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [syncProfile]);
-
+  // Bootstrap session on mount / page refresh
   useEffect(() => {
     let isMounted = true;
 
-    authApi
-      .getMe()
+    getCurrentUser()
       .then((data) => {
         if (!isMounted) return;
-        syncProfile(data);
+        if (data?.user) {
+          setUser(data.user);
+          setAccounts(data.accounts || []);
+          const active =
+            data.accounts?.find((a) => a.id === data.activeAccountId) ||
+            data.accounts?.[0] ||
+            null;
+          setAccount(active);
+        }
       })
       .catch((err) => {
-        if (!isMounted) return;
-        if (err.status !== 401) {
-          console.warn("[AuthContext] Initial session resolution error:", err.message);
-          setError(err.message || "Session resolution failed");
+        // 401 on initial load is expected for guest visitors
+        if (err.response?.status !== 401 && err.status !== 401) {
+          console.warn("[AuthContext] Bootstrap session warning:", err.message);
         }
-        setUser(null);
-        setAccount(null);
-        setAccounts([]);
       })
       .finally(() => {
         if (isMounted) {
@@ -84,39 +72,22 @@ export function AuthProvider({ children }) {
     return () => {
       isMounted = false;
     };
-  }, [syncProfile]);
-
-  const logout = useCallback(async () => {
-    try {
-      await authApi.logout();
-    } catch (err) {
-      console.warn("[AuthContext] Logout warning:", err.message);
-    } finally {
-      setUser(null);
-      setAccount(null);
-      setAccounts([]);
-      setLoading(false);
-    }
   }, []);
 
   const value = useMemo(
     () => ({
       user,
+      setUser,
       account,
+      setAccount,
       accounts,
+      setAccounts,
       loading,
+      setLoading,
       isAuthenticated: Boolean(user),
-      error,
-      logout,
-      refreshUser,
     }),
-    [user, account, accounts, loading, error, logout, refreshUser]
+    [user, account, accounts, loading]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-}
-
-export function useAuth() {
-  const context = useContext(AuthContext);
-  return context || defaultAuthContext;
 }

@@ -20,8 +20,9 @@
 - [Step 0: Prerequisite Schema Alignment — Direct Tier-1 Safety Persistence (ADR-007)](#step-0-prerequisite-schema-alignment--direct-tier-1-safety-persistence-adr-007)
 - [Step 1.7: Tier-1 Deterministic Classifier Engine & Sync Integration](#step-17-tier-1-deterministic-classifier-engine--sync-integration)
 - [Step 1.8: Emails API Endpoints, Query Layer & Live Body Proxy](#step-18-emails-api-endpoints-query-layer--live-body-proxy)
-- [Step 1.9: Client Foundation, "The Forge" Palette & 4-Layer index.css](#step-19-client-foundation-the-forge-palette--4-layer-indexcss)
-- *[Upcoming] Step 1.10: Authenticated Shell, Session & Route Protection*
+- [Step 1.10: Authenticated Shell, Session & Route Protection](#step-110-authenticated-shell-session--route-protection)
+- [Step 1.11: Responsive Grid Rows, Luxury Custom Skeletons & Dual-Layout Inbox](#step-111-responsive-grid-rows-luxury-custom-skeletons--dual-layout-inbox)
+- *[Upcoming] Step 1.12: Adaptive Detail Drawer, Live Sync Trigger & Extended Walkthrough*
 
 ---
 
@@ -391,6 +392,35 @@
   - `node scripts/run-tests.js --test=1.10`: 8/8 assertions passed cleanly.
   - `node scripts/run-tests.js --phase=1`: All 8 test suites (1.3 to 1.10, 61 assertions total) passed with zero regressions in 17.64s.
 - **Status:** Completed & Verified ✅
+
+---
+
+### [Step 1.11] Responsive Grid Rows, Luxury Custom Skeletons & Dual-Layout Inbox
+- **Date:** 2026-09-19
+- **Target Component:** `client/src/api/emails.api.js`, `client/src/hooks/useEmails.js`, `client/src/hooks/useDebounce.js`, `client/src/components/ui/Skeleton.jsx`, `client/src/components/ui/Badge.jsx`, `client/src/components/inbox/*`, `client/src/pages/InboxPage.jsx`, `scripts/tests/phase1/test-1.11-inbox.js`
+- **What Was Built:**
+  - Built pure async `emails.api.js` (Layer 4) with `getEmails`, `getEmailById`, and `getEmailBody` utilizing `AbortSignal` for safe request cancellation.
+  - Implemented `useDebounce.js` (300ms input throttling) and `useEmails.js` (Layer 2 orchestrator) managing pagination, category filtering, debounced search, loading states, and network error extraction.
+  - Built a luxury custom skeleton loader system (`Skeleton.jsx`):
+    - Multi-variant primitive `Skeleton` (`circular`, `rounded`, `rectangular`, `text`).
+    - Bespoke `SkeletonMessage` with dynamic pulse indicators, Forge Engine status chip, and custom user-facing messages.
+    - Zero-CLS `SkeletonRow` mirroring the 4-column desktop grid and mobile card layout.
+    - `SkeletonTable` with customizable message banners for different loading contexts.
+  - Developed `Badge.jsx` mapping semantic categories (`NEWSLETTER`, `RECEIPT`, `PROTECTED`, `PERSONAL`, `UNCATEGORIZED`) and protected subcategories (`FINANCIAL`, `SECURITY_ALERT`, etc.) to Forge theme tokens.
+  - Built `CategoryFilters.jsx` with mobile horizontal scroll-snap and $\ge$44px touch targets.
+  - Developed `EmailRow.jsx` reflowing between desktop 4-column grid (`@[900px]:grid`) and stacked mobile card with WAI-ARIA `row` $\rightarrow$ `cell` semantics, keyboard navigation (Enter/Space), and `.row-hairline` hover states.
+  - Built `EmailList.jsx` with ARIA `role="table"`, responsive table header, empty state, and error recovery banner.
+  - Automated test suite `scripts/tests/phase1/test-1.11-inbox.js` passing 7/7 assertions across all viewport breakpoints and ARIA compliance checks.
+- **Architectural Decisions & Trade-offs:**
+  - *Decision (Container Query Reflow vs Viewport Media Queries):* Used Tailwind v4 `@[900px]:grid` on `EmailRow` rather than standard `md:` or `lg:` media queries.
+  - *Consequence:* The email list layout reacts directly to the width of the main content container rather than the browser window, seamlessly handling desktop sidebar collapses and multi-column viewport arrangements without layout breaks.
+- **Verification & Test Results:**
+  - `npm run lint`: Passed with 0 errors and 0 warnings.
+  - `npm run build`: Vite v8.3.0 cleanly compiled 1961 modules in 6.5s.
+  - `node scripts/run-tests.js --test=1.11`: 7/7 assertions passed cleanly.
+  - `node scripts/run-tests.js --phase=1`: All 9 test suites (1.3 to 1.11, 68 assertions total) passed with 0 regressions.
+- **Status:** Completed & Verified ✅
+
 
 
 

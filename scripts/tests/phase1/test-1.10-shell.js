@@ -92,15 +92,17 @@ export async function run() {
   assert.ok(fs.existsSync(hookPath), "client/src/hooks/useAuth.js must exist");
 
   const contextCode = fs.readFileSync(contextPath, "utf-8");
+  const hookCode = fs.readFileSync(hookPath, "utf-8");
+
   assert.match(
     contextCode,
     /export\s+function\s+AuthProvider/,
     "AuthContext must export AuthProvider"
   );
   assert.match(
-    contextCode,
+    hookCode,
     /export\s+function\s+useAuth/,
-    "AuthContext must export useAuth hook"
+    "useAuth.js must implement and export useAuth hook"
   );
   assert.match(
     contextCode,

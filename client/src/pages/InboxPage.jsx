@@ -1,50 +1,113 @@
-import { Inbox, ShieldAlert, CheckCircle2 } from "lucide-react";
-import { useAuth } from "../hooks/useAuth.js";
+import { useState, useEffect } from "react";
+import { Search, X, ShieldAlert, Sparkles } from "lucide-react";
+import { useEmails } from "../hooks/useEmails.js";
+import { useDebounce } from "../hooks/useDebounce.js";
+import CategoryFilters from "../components/inbox/CategoryFilters.jsx";
+import EmailList from "../components/inbox/EmailList.jsx";
 
 export default function InboxPage() {
-  const { user } = useAuth();
+  const [searchInput, setSearchInput] = useState("");
+  const debouncedSearch = useDebounce(searchInput, 300);
+
+  const {
+    emails,
+    loading,
+    loadingMore,
+    error,
+    category,
+    setCategory,
+    setSearch,
+    hasMore,
+    loadMore,
+    refresh,
+    selectedEmailId,
+    setSelectedEmailId,
+  } = useEmails();
+
+  // Sync debounced search to query hook
+  useEffect(() => {
+    setSearch(debouncedSearch);
+  }, [debouncedSearch, setSearch]);
+
+  const handleClearSearch = () => {
+    setSearchInput("");
+    setSearch("");
+  };
 
   return (
-    <div className="space-y-6">
-      {/* Shell Header Info */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-[var(--border-subtle)]">
+    <div className="space-y-4 max-w-7xl mx-auto">
+      {/* Workspace Header Bar */}
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
         <div>
-          <h2 className="font-display text-2xl font-semibold text-[var(--text-primary)]">
-            Mailbox Triage
+          <h2 className="font-display text-2xl font-semibold text-[var(--text-primary)] tracking-tight">
+            Protected Mailbox Stream
           </h2>
-          <p className="font-body text-sm text-[var(--text-secondary)]">
-            Protected messages and automated categorization for {user?.email || "active account"}.
+          <p className="font-body text-xs text-[var(--text-secondary)] mt-0.5">
+            Deterministic header & regex categorization with zero persistent body footprint.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono bg-[var(--steel-subtle)] text-[var(--steel)] border border-[var(--border-subtle)]">
-            <ShieldAlert className="w-3.5 h-3.5" />
-            Safety Guards Active
-          </span>
+        {/* Search Bar & Action Badges */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          {/* Debounced Search Input */}
+          <div className="relative min-w-[240px] sm:min-w-[280px]">
+            <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search sender, subject..."
+              aria-label="Search emails"
+              className="w-full bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-subtle)] focus:border-[var(--ember)] rounded-xl pl-9 pr-8 py-2 text-xs font-body focus:outline-none transition-colors placeholder:text-[var(--text-muted)]"
+            />
+            {searchInput && (
+              <button
+                type="button"
+                onClick={handleClearSearch}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div className="hidden xl:flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-mono bg-[var(--steel-subtle)] text-[var(--steel)] border border-[var(--border-subtle)]">
+              <ShieldAlert className="w-3.5 h-3.5" />
+              Rule 1 Active
+            </span>
+          </div>
         </div>
       </div>
 
-      {/* Placeholder Grid Viewport (Ready for Subphase 1.11 Reflow) */}
-      <div className="panel p-8 text-center space-y-4 border border-[var(--border-subtle)]">
-        <div className="w-12 h-12 rounded-full bg-[var(--bg-secondary)] flex items-center justify-center mx-auto text-[var(--ember)]">
-          <Inbox className="w-6 h-6" />
-        </div>
-        <div className="space-y-1">
-          <h3 className="font-display font-medium text-base text-[var(--text-primary)]">
-            Inbox Ready for Subphase 1.11 Grid
-          </h3>
-          <p className="text-xs text-[var(--text-muted)] max-w-sm mx-auto">
-            Container queries (@container), responsive row reflow, and zero-CLS skeleton loaders will render here.
-          </p>
-        </div>
-        <div className="pt-2">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono bg-[var(--bg-secondary)] text-[var(--text-secondary)]">
-            <CheckCircle2 className="w-3.5 h-3.5 text-[var(--steel)]" />
-            Authenticated Shell Mounted
-          </span>
+      {/* Category Filter Pills */}
+      <div className="flex items-center justify-between gap-3">
+        <CategoryFilters
+          activeCategory={category}
+          onSelectCategory={setCategory}
+          className="flex-1"
+        />
+
+        <div className="hidden sm:flex items-center gap-1.5 font-mono text-[11px] text-[var(--text-muted)] shrink-0">
+          <Sparkles className="w-3.5 h-3.5 text-[var(--ember)]" />
+          <span>Tier-1 Engine</span>
         </div>
       </div>
+
+      {/* Main Email Table List with Dual Skeletons */}
+      <EmailList
+        emails={emails}
+        loading={loading}
+        loadingMore={loadingMore}
+        error={error}
+        hasMore={hasMore}
+        onLoadMore={loadMore}
+        onRefresh={refresh}
+        selectedEmailId={selectedEmailId}
+        onSelectEmail={(email) => setSelectedEmailId(email.id)}
+        customSkeletonMessage="Categorizing live mailbox headers..."
+      />
     </div>
   );
 }

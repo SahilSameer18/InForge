@@ -127,12 +127,12 @@ export async function run() {
 
   const contextCode = fs.readFileSync(contextPath, "utf-8");
   assert.match(contextCode, /export function ThemeProvider/);
-  assert.match(contextCode, /export function useTheme/);
+  assert.match(contextCode, /export const ThemeContext/);
   assert.match(contextCode, /STORAGE_KEY\s*=\s*['"]inforge_theme['"]/);
   assert.match(contextCode, /localStorage\.setItem\((STORAGE_KEY|['"]inforge_theme['"])/);
 
   const hookCode = fs.readFileSync(hookPath, "utf-8");
-  assert.match(hookCode, /export \{ useTheme \}/);
+  assert.match(hookCode, /export function useTheme/);
   console.log("  [7/8] ThemeContext, ThemeProvider, and useTheme hook exports: PASSED");
 
   // --------------------------------------------------------------------------

@@ -11,6 +11,7 @@ const PHASE_1_TESTS = [
   { id: "1.8", name: "Emails API Endpoints & Live Body Proxy", path: "./tests/phase1/test-1.8-emails.js" },
   { id: "1.9", name: "Client Foundation & 'The Forge' Theme", path: "./tests/phase1/test-1.9-theme.js" },
   { id: "1.10", name: "Authenticated Shell, Session & Route Protection", path: "./tests/phase1/test-1.10-shell.js" },
+  { id: "1.11", name: "Responsive Grid Rows & Dual-Layout Skeletons", path: "./tests/phase1/test-1.11-inbox.js" },
 ];
 
 async function main() {

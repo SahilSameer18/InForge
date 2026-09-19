@@ -1,10 +1,11 @@
+import axios from "axios";
+
 /**
- * Unified API Client for InForge.
+ * Layer 5: Network & Transport Layer (client.js)
  *
- * Enforces credentials: 'include' across all requests for HTTP-only JWT sessions,
- * and normalizes responses to match the unified API contract:
- * Success: { success: true, message: "...", data: { ... } }
- * Failure: { success: false, message: "...", errors: [ ... ] }
+ * Configures base Axios instance with credentials: 'include' (withCredentials: true)
+ * for HTTP-only JWT cookies, manages 401 response interception, in-flight request serialization,
+ * and circular-dependency-free React logout callback dispatch.
  */
 
 export class ApiError extends Error {
@@ -17,71 +18,107 @@ export class ApiError extends Error {
   }
 }
 
-const BASE_URL = "/api";
+let isRefreshing = false;
+let failedQueue = [];
+let logoutCallback = null;
 
-async function request(endpoint, options = {}) {
-  const url = endpoint.startsWith("http")
-    ? endpoint
-    : `${BASE_URL}${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`;
-
-  const defaultHeaders = {
-    "Accept": "application/json",
-  };
-
-  if (options.body && !(options.body instanceof FormData)) {
-    defaultHeaders["Content-Type"] = "application/json";
-  }
-
-  const config = {
-    credentials: "include",
-    ...options,
-    headers: {
-      ...defaultHeaders,
-      ...options.headers,
-    },
-  };
-
-  if (config.body && typeof config.body === "object" && !(config.body instanceof FormData)) {
-    config.body = JSON.stringify(config.body);
-  }
-
-  try {
-    const response = await fetch(url, config);
-
-    // Handle 204 No Content
-    if (response.status === 204) {
-      return { success: true, data: null };
-    }
-
-    let payload;
-    const contentType = response.headers.get("content-type");
-    if (contentType && contentType.includes("application/json")) {
-      payload = await response.json();
-    } else {
-      payload = { message: await response.text() };
-    }
-
-    if (!response.ok) {
-      const errorMessage =
-        payload?.message || payload?.error || `Request failed with status ${response.status}`;
-      const errors = payload?.errors || [];
-      throw new ApiError(errorMessage, response.status, errors, payload);
-    }
-
-    return payload;
-  } catch (err) {
-    if (err instanceof ApiError) {
-      throw err;
-    }
-    throw new ApiError(err.message || "Network error occurred", 0, [], null);
-  }
-}
-
-export const apiClient = {
-  request,
-  get: (endpoint, options = {}) => request(endpoint, { ...options, method: "GET" }),
-  post: (endpoint, body, options = {}) => request(endpoint, { ...options, method: "POST", body }),
-  put: (endpoint, body, options = {}) => request(endpoint, { ...options, method: "PUT", body }),
-  patch: (endpoint, body, options = {}) => request(endpoint, { ...options, method: "PATCH", body }),
-  delete: (endpoint, options = {}) => request(endpoint, { ...options, method: "DELETE" }),
+/**
+ * Registers callback invoked when authentication is revoked.
+ * Avoids circular dependencies between Axios and React Context.
+ */
+export const setLogoutCallback = (fn) => {
+  logoutCallback = fn;
 };
+
+const processQueue = (error) => {
+  failedQueue.forEach((prom) => {
+    if (error) {
+      prom.reject(error);
+    } else {
+      prom.resolve();
+    }
+  });
+  failedQueue = [];
+};
+
+const isAuthEndpoint = (url) => {
+  if (!url) return false;
+  return (
+    url.includes("/auth/google") ||
+    url.includes("/auth/logout") ||
+    url.includes("/auth/refresh") ||
+    url.includes("/login")
+  );
+};
+
+export const api = axios.create({
+  baseURL:
+    typeof import.meta !== "undefined" && import.meta.env?.VITE_API_URL
+      ? import.meta.env.VITE_API_URL
+      : "/api",
+  withCredentials: true,
+  headers: {
+    "Accept": "application/json",
+    "Content-Type": "application/json",
+  },
+});
+
+api.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const originalRequest = error.config;
+
+    // Handle 401 Unauthorized
+    if (
+      error.response?.status === 401 &&
+      !originalRequest?._retry &&
+      !isAuthEndpoint(originalRequest?.url)
+    ) {
+      if (isRefreshing) {
+        return new Promise((resolve, reject) => {
+          failedQueue.push({ resolve, reject });
+        })
+          .then(() => api(originalRequest))
+          .catch((err) => Promise.reject(err));
+      }
+
+      originalRequest._retry = true;
+      isRefreshing = true;
+
+      try {
+        await api.post("/auth/refresh", {});
+        processQueue(null);
+        return api(originalRequest);
+      } catch (refreshErr) {
+        processQueue(refreshErr);
+        if (typeof logoutCallback === "function") {
+          logoutCallback();
+        }
+        return Promise.reject(refreshErr);
+      } finally {
+        isRefreshing = false;
+      }
+    }
+
+    if (error.response?.status === 401 && isAuthEndpoint(originalRequest?.url)) {
+      if (typeof logoutCallback === "function" && originalRequest?.url?.includes("/logout")) {
+        logoutCallback();
+      }
+    }
+
+    return Promise.reject(error);
+  }
+);
+
+// Method helpers matching apiClient interface
+export const apiClient = {
+  request: (config) => api(config),
+  get: (url, config) => api.get(url, config),
+  post: (url, data, config) => api.post(url, data, config),
+  put: (url, data, config) => api.put(url, data, config),
+  patch: (url, data, config) => api.patch(url, data, config),
+  delete: (url, config) => api.delete(url, config),
+
+};
+
+export default api;

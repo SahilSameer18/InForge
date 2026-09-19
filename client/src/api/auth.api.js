@@ -1,29 +1,52 @@
-import { apiClient } from "./client.js";
+import api from "./client.js";
 
 /**
- * Authentication API Service for InForge.
+ * Layer 4: API Service Layer (auth.api.js)
+ *
+ * Pure async functions mapping to backend authentication endpoints.
+ * Zero React dependencies, zero hooks, zero state.
  */
+
+/**
+ * Retrieves the current authenticated user session and connected accounts.
+ *
+ * @returns {Promise<{
+ *   user: { id: string, email: string, createdAt: string },
+ *   activeAccountId: string | null,
+ *   accounts: Array<{ id: string, status: string, lastSyncedAt: string }>
+ * }>}
+ */
+export async function getMe() {
+  const response = await api.get("/me");
+  return response.data?.data;
+}
+
+export const getCurrentUser = getMe;
+
+/**
+ * Terminates the active session by revoking the HTTP-only cookie.
+ *
+ * @returns {Promise<{ success: boolean, message: string }>}
+ */
+export async function logout() {
+  const response = await api.post("/auth/logout");
+  return response.data;
+}
+
+/**
+ * Returns the Google OAuth 2.0 initiation entrypoint URL.
+ *
+ * @returns {string}
+ */
+export function getGoogleAuthUrl() {
+  return "/api/auth/google";
+}
+
 export const authApi = {
-  /**
-   * Fetches current authenticated user profile, active account, and connected accounts.
-   */
-  async getMe() {
-    const res = await apiClient.get("/me");
-    return res.data;
-  },
-
-  /**
-   * Terminates active session by clearing HTTP-only cookie.
-   */
-  async logout() {
-    const res = await apiClient.post("/auth/logout");
-    return res;
-  },
-
-  /**
-   * URL to trigger Google OAuth 2.0 flow.
-   */
-  getGoogleAuthUrl() {
-    return "/api/auth/google";
-  },
+  getCurrentUser,
+  getMe: getCurrentUser,
+  logout,
+  getGoogleAuthUrl,
 };
+
+export default authApi;
