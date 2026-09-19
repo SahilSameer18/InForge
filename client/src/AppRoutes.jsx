@@ -1,7 +1,11 @@
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route } from "react-router-dom";
+import PublicLayout from "./routes/PublicLayout.jsx";
 import ProtectedRoute from "./routes/ProtectedRoute.jsx";
 import AppLayout from "./AppLayout.jsx";
+import LandingPage from "./pages/LandingPage.jsx";
+import HowItWorksPage from "./pages/HowItWorksPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
+import NotFoundPage from "./pages/NotFoundPage.jsx";
 import InboxPage from "./pages/InboxPage.jsx";
 import TriagePage from "./pages/TriagePage.jsx";
 import HistoryPage from "./pages/HistoryPage.jsx";
@@ -11,13 +15,15 @@ import SettingsPage from "./pages/SettingsPage.jsx";
 export default function AppRoutes() {
   return (
     <Routes>
-      {/* Public Route */}
-      <Route path="/login" element={<LoginPage />} />
+      {/* Public Marketing & Auth Zone */}
+      <Route element={<PublicLayout />}>
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/how-it-works" element={<HowItWorksPage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
 
-      {/* Root redirect */}
-      <Route path="/" element={<Navigate to="/inbox" replace />} />
-
-      {/* Authenticated Dashboard Shell */}
+      {/* Authenticated Application Zone */}
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
           <Route path="/inbox" element={<InboxPage />} />
@@ -27,9 +33,9 @@ export default function AppRoutes() {
           <Route path="/settings" element={<SettingsPage />} />
         </Route>
       </Route>
-
-      {/* Catch-all Fallback */}
-      <Route path="*" element={<Navigate to="/inbox" replace />} />
     </Routes>
   );
 }
+
+
+

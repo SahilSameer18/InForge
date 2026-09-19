@@ -560,7 +560,7 @@ flowchart TD
 
 ---
 
-### Subphase 1.13: Public Marketing Zone & Auth Entry (NEW)
+### Subphase 1.13: Public Marketing Zone & Auth Entry [COMPLETED ✅]
 - **Objective**: Build a separate, genuine public-facing marketing experience with its own layout, header, footer, comparison table, and unified auth entry.
 - **Files Involved**:
   - `client/src/routes/PublicLayout.jsx`
@@ -617,6 +617,6 @@ flowchart TD
 - [x] **1.10**: Layout shell renders container-query-aware main area, collapsible desktop sidebar, and iOS safe-area mobile nav.
 - [x] **1.11**: Email grid rows reflow cleanly between desktop 4-col and mobile stacked cards with dual-layout zero-CLS skeletons.
 - [x] **1.12**: Email detail drawer adapts between desktop side-panel and mobile bottom-sheet; manual sync updates mailbox.
-- [ ] **1.13**: Public marketing zone renders separate Navbar, comparison table, how-it-works, and login entry.
+- [x] **1.13**: Public marketing zone renders separate Navbar, comparison table, how-it-works, and login entry.
 - [ ] **1.14**: Onboarding progress, OAuth cancel retry, and disconnected reconnect banner functional.
 - [ ] **Cross-Device Responsiveness**: Zero horizontal overflow, $\ge$44px touch targets, and full layout integrity verified across 375px, 768px, 1024px, and 1440px viewports across both zones.

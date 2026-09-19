@@ -23,7 +23,8 @@
 - [Step 1.10: Authenticated Shell, Session & Route Protection](#step-110-authenticated-shell-session--route-protection)
 - [Step 1.11: Responsive Grid Rows, Luxury Custom Skeletons & Dual-Layout Inbox](#step-111-responsive-grid-rows-luxury-custom-skeletons--dual-layout-inbox)
 - [Step 1.12: Adaptive Detail Drawer, Live Sync Trigger & Luxury Custom Skeletons](#step-112-adaptive-detail-drawer-live-sync-trigger--luxury-custom-skeletons)
-- *[Upcoming] Step 1.13: Public Marketing Zone & Auth Entry*
+- [Step 1.13: Public Marketing Zone, Comparison Matrix & Auth Entry](#step-113-public-marketing-zone-comparison-matrix--auth-entry)
+- *[Upcoming] Step 1.14: Onboarding, Error & Reconnect States*
 
 ---
 
@@ -453,6 +454,54 @@
   - `node scripts/run-tests.js --test=1.12`: 8/8 assertions passed cleanly in 0.40s.
   - `node scripts/run-tests.js --phase=1`: All 10 registered test suites (1.3 to 1.12, 76 assertions total) passed with 0 regressions in 16.50s.
 - **Status:** Completed & Verified ✅
+
+---
+
+### [Step 1.13] Public Marketing Zone, Comparison Matrix & Auth Entry
+- **Date:** 2026-09-19
+- **Target Component:** `client/src/routes/PublicLayout.jsx`, `client/src/components/layout/Navbar.jsx`, `client/src/components/layout/Footer.jsx`, `client/src/components/marketing/ComparisonTable.jsx`, `client/src/pages/LandingPage.jsx`, `client/src/pages/HowItWorksPage.jsx`, `client/src/pages/NotFoundPage.jsx`, `client/src/AppRoutes.jsx`, `scripts/tests/phase1/test-1.13-public.js`
+- **What Was Built:**
+  - **Public Layout Shell (`PublicLayout.jsx`)**: Independent root shell for all public marketing pages mounting `Navbar` at top, `<Outlet />` in middle with `@container` layout, and semantic `Footer` at bottom.
+  - **Auth-Aware Public Header (`Navbar.jsx`)**:
+    - Glassmorphic backdrop (`backdrop-blur-md bg-[var(--bg-primary)]/80`).
+    - Brand identity with animated Ember flame icon and semantic version badge.
+    - Responsive navigation links (`Overview`, `How It Works`, and direct GitHub repository link with clean inline SVG).
+    - Light/Dark theme switch button with micro-interactions.
+    - Session-aware dynamic CTA button: detects authenticated status via `useAuth()` to smoothly present "Go to Dashboard" when logged in or "Connect with Google" when anonymous.
+    - Mobile sliding hamburger menu with notch safe-area handling and $\ge$44px touch targets.
+  - **Comprehensive Semantic Footer (`Footer.jsx`)**:
+    - Dual-column architecture featuring architectural invariant badges (*Zero-Persistence Body*, *AES-256-GCM Token Vault*, *Rule 1 Precedence*).
+    - Real-time operational indicator chip (*"Engine Operational · Fail-Closed"*).
+    - Bottom safe-area padding (`safe-bottom`) ensuring ergonomics on notched mobile screens.
+  - **Architectural Comparison Table (`ComparisonTable.jsx`)**:
+    - Rigorous side-by-side contrast matrix distinguishing InForge's deterministic architecture against generic opaque AI email assistants.
+    - Highlights critical invariants: zero-persistence email bodies vs permanent database archiving; deterministic Tier-1 rules vs probabilistic hallucinated actions; least-privilege `gmail.readonly` vs dangerous full mailbox write tokens; AES-256-GCM authenticated encryption vs standard plaintext tokens.
+  - **Authoritative Landing Page (`LandingPage.jsx`)**:
+    - Authoritative Fraunces display headline (*"The AI Proposes. The Safety Engine Disposes."*).
+    - Live safety guarantee banner with animated status pulse.
+    - Three core value pillars (*Deterministic Precedence*, *Zero-Persistence Bodies*, *1-Click Rollback State*) with interactive badge showcases.
+    - Embedded `ComparisonTable` component and dual call-to-action sections.
+    - Zero fake testimonials or generic marketing fluff.
+  - **Technical Architecture Deep-Dive Page (`HowItWorksPage.jsx`)**:
+    - Complete 3-step visual lifecycle pipeline: Ingest & Classify $\rightarrow$ Propose & Audit $\rightarrow$ Enforce & Reversible Execute.
+    - Explicit documentation of the 3-state Safety Engine decision matrix (`ALLOW_AUTO`, `REQUIRE_APPROVAL`, `DENY`).
+    - Comprehensive explanation of protected categories and the 1-click rollback state machine.
+  - **Themed Not Found Page (`NotFoundPage.jsx`)**:
+    - Clean error presentation matching "The Forge" aesthetic with direct return pathways to both public overview and authenticated inbox.
+  - **Router Reorganization (`AppRoutes.jsx`)**:
+    - Split routes into public zone (`/`, `/how-it-works`, `/login`, `*`) under `<PublicLayout />` and authenticated zone (`/inbox`, `/rules`, `/audit`) protected by `<ProtectedRoute />` under `<AppLayout />`.
+  - **Automated Test Suite (`scripts/tests/phase1/test-1.13-public.js`)**:
+    - Registered and validated 8/8 strict assertions verifying component exports, WAI-ARIA semantics, touch targets, bundle compilation, and route configurations.
+- **Architectural Decisions & Trade-offs:**
+  - *Decision (Unified Public Shell vs Standalone Pages):* Routed all public marketing pages through `<PublicLayout />` containing `Navbar` and `Footer` rather than having each page replicate layout markup.
+  - *Consequence:* Single point of maintenance for public navigation, header styling, safe-area padding, and theme persistence, ensuring zero visual layout shifts when navigating between public pages.
+- **Verification & Test Results:**
+  - `npm run lint`: Passed with 0 errors and 0 warnings.
+  - `npm run build`: Vite v8.3.0 cleanly compiled 1973 modules into `dist/`.
+  - `node scripts/run-tests.js --test=1.13`: 8/8 assertions passed cleanly in 0.02s.
+  - `node scripts/run-tests.js --phase=1`: All 11 registered test suites (1.3 to 1.13, 84 assertions total) passed with 0 regressions in 28.53s.
+- **Status:** Completed & Verified ✅
+
 
 
 

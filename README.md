@@ -10,7 +10,7 @@
 [![Prisma](https://img.shields.io/badge/Prisma-7.x-2D3748?style=flat&logo=prisma&logoColor=white)](https://www.prisma.io/)
 [![Redis](https://img.shields.io/badge/Redis-Upstash-DC382D?style=flat&logo=redis&logoColor=white)](https://upstash.com/)
 [![Security](https://img.shields.io/badge/Security-AES--256--GCM-D9481E?style=flat&logo=shield&logoColor=white)](https://en.wikipedia.org/wiki/Galois/Counter_Mode)
-[![Tests](https://img.shields.io/badge/Tests-10%2F10_Suites_Passing-success?style=flat)](scripts/run-tests.js)
+[![Tests](https://img.shields.io/badge/Tests-11%2F11_Suites_Passing-success?style=flat)](scripts/run-tests.js)
 
 ---
 
@@ -174,12 +174,13 @@ InForge/
 │   │   ├── api/                # Layer 5 (client.js) & Layer 4 API services
 │   │   ├── components/
 │   │   │   ├── inbox/          # EmailList, EmailRow, EmailDetailDrawer, CategoryFilters
-│   │   │   ├── layout/         # Sidebar, Header, MobileNav, SyncIndicator
+│   │   │   ├── layout/         # Sidebar, Header, MobileNav, Navbar, Footer, SyncIndicator
+│   │   │   ├── marketing/      # ComparisonTable (AI vs InForge Matrix)
 │   │   │   └── ui/             # Skeleton, Badge, Button
 │   │   ├── context/            # Layer 3 Context providers (Auth, Sync, Theme)
-│   │   ├── hooks/              # Layer 2 Custom hooks (useAuth, useEmails, useSync)
-│   │   ├── pages/              # Layer 1 Page views (InboxPage, LoginPage)
-│   │   ├── routes/             # ProtectedRoute, AppRoutes
+│   │   ├── hooks/              # Layer 2 Custom hooks (useAuth, useEmails, useSync, useTheme)
+│   │   ├── pages/              # LandingPage, HowItWorksPage, LoginPage, InboxPage, NotFoundPage
+│   │   ├── routes/             # ProtectedRoute, PublicLayout, AppRoutes
 │   │   ├── utils/              # Single source of truth constants (NAV_ITEMS)
 │   │   ├── App.jsx             # Root provider hierarchy
 │   │   └── index.css           # 4-Layer Tailwind v4 architecture
@@ -277,26 +278,27 @@ npm run dev
 InForge maintains an adversarial, zero-compromise automated test suite validating security, cryptographic boundaries, race conditions, and responsiveness:
 
 ```bash
-# Run the complete Phase 1 test harness (10 suites, 76 assertions)
+# Run the complete Phase 1 test harness (11 suites, 84 assertions)
 node scripts/run-tests.js --phase=1
 
 # Run a specific subphase test
-node scripts/run-tests.js --test=1.12
+node scripts/run-tests.js --test=1.13
 ```
 
-### Registered Test Suites:
-| Suite | Module | Verified Scenarios |
-| :--- | :--- | :--- |
-| **1.3** | `AES-256-GCM Crypto Vault` | 16-byte IV randomization, tampered ciphertext rejection, authTag validation. |
-| **1.4** | `Google OAuth 2.0 & Session` | Canonical scopes, JWT cookie security, profile resolution, default policies. |
-| **1.5** | `Gmail API & Token Refresh` | RFC 2047 MIME decoding, exponential backoff (429), `invalid_grant` disconnect. |
-| **1.6** | `Gmail Delta Sync Engine` | Backfill ingestion, history cursor advancement, 5-min stale lock breakout. |
-| **1.7** | `Deterministic Classifier` | Rule 1 conflict precedence, 5 categories, live Neon database persistence. |
-| **1.8** | `Emails API & Live Body Proxy` | Cursor pagination, cross-user 404 isolation, zero DB writes during body streaming. |
-| **1.9** | `Client Foundation & Theme` | 4-layer CSS, token namespacing, anti-FOUC script, reduced-motion standard. |
-| **1.10** | `Authenticated Shell & Guard` | `@container` layout, mobile nav $\ge$44px touch targets, zero-throw public fallback. |
-| **1.11** | `Responsive Grid & Skeletons` | Container-query reflow, WAI-ARIA table semantics, multi-variant skeletons. |
-| **1.12** | `Adaptive Drawer & Live Sync` | 480px slide-over / bottom sheet, dialog accessibility, live in-memory body proxy. |
+### Automated Verification Matrix:
+| Test Domain | Verified Architecture & Invariants |
+| :--- | :--- |
+| **Cryptographic Token Vault** | 16-byte IV randomization, AES-256-GCM authTag validation, tampered ciphertext rejection. |
+| **OAuth 2.0 & Session Security** | Least-privilege `gmail.readonly`, HTTP-only JWT cookies, zero credential leakage. |
+| **Gmail API & Silent Token Refresh** | RFC 2047 MIME decoding, exponential backoff with jitter, `invalid_grant` disconnect. |
+| **Delta Sync Engine & History Cursor** | Idempotent upsert, `historyId` cursor advancement, 5-minute stale lock breakout. |
+| **Tier-1 Deterministic Classifier** | Rule 1 precedence (`PROTECTED` > all), 5 sensitive categories, direct DB persistence. |
+| **Emails API & Live Body Proxy** | In-memory transient streaming with ZERO DB writes, cross-user 404 isolation. |
+| **Design System & Theme Engine** | 4-layer CSS architecture, token invariance, inline anti-FOUC, reduced-motion. |
+| **Authenticated Shell & Guard** | `@container` layout, mobile nav $\ge$44px touch targets, zero-throw public fallback. |
+| **Inbox Grid & WAI-ARIA Semantics** | `@[900px]:grid` container reflow, table/row ARIA semantics, custom luxury skeletons. |
+| **Adaptive Detail Drawer** | 480px slide-over / bottom sheet, dialog accessibility, immediate memory garbage collection. |
+| **Public Marketing Experience** | PublicLayout shell, auth-aware Navbar, ComparisonTable matrix, 3-state safety policies. |
 
 ---
 
@@ -308,25 +310,6 @@ node scripts/run-tests.js --test=1.12
   - Success: `{ "success": true, "message": "...", "data": { ... } }`
   - Failure: `{ "success": false, "message": "...", "errors": [ ... ] }`
   - Internal database IDs (`__v`, raw stack traces, foreign keys) are never leaked to public responses.
-
----
-
-## 🗺️ Roadmap & Current Status
-
-- [x] **Subphase 1.1**: Database Schema & Neon PostgreSQL Provisioning
-- [x] **Subphase 1.2**: Express 5 Core & Centralized Error Middleware
-- [x] **Subphase 1.3**: AES-256-GCM Token Encryption Vault
-- [x] **Subphase 1.4**: Google OAuth 2.0 Flow & Session Management
-- [x] **Subphase 1.5**: Gmail API Service & Silent Token Refresh Mechanism
-- [x] **Subphase 1.6**: Gmail Delta Sync Engine & History Cursor Architecture
-- [x] **Subphase 1.7**: Tier-1 Deterministic Classifier Engine & Sync Integration
-- [x] **Subphase 1.8**: Emails API Endpoints, Query Layer & Live Body Proxy
-- [x] **Subphase 1.9**: Client Foundation, "The Forge" Palette & 4-Layer index.css
-- [x] **Subphase 1.10**: Authenticated Shell, Session & Route Protection
-- [x] **Subphase 1.11**: Responsive Grid Rows & Dual-Layout Skeleton Loaders
-- [x] **Subphase 1.12**: Adaptive Detail Drawer, Live Sync Trigger & Luxury Skeletons
-- [ ] **Subphase 1.13**: Public Marketing Zone & Auth Entry
-- [ ] **Subphase 1.14**: Onboarding, Error & Reconnect States
 
 ---
 

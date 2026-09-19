@@ -13,6 +13,7 @@ const PHASE_1_TESTS = [
   { id: "1.10", name: "Authenticated Shell, Session & Route Protection", path: "./tests/phase1/test-1.10-shell.js" },
   { id: "1.11", name: "Responsive Grid Rows & Dual-Layout Skeletons", path: "./tests/phase1/test-1.11-inbox.js" },
   { id: "1.12", name: "Adaptive Detail Drawer & Live Sync Trigger", path: "./tests/phase1/test-1.12-drawer.js" },
+  { id: "1.13", name: "Public Marketing Zone & Auth Entry", path: "./tests/phase1/test-1.13-public.js" },
 ];
 
 async function main() {
