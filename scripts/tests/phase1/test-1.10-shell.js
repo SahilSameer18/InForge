@@ -134,8 +134,8 @@ export async function run() {
   );
   assert.match(
     protectedCode,
-    /skeleton-pulse/,
-    "ProtectedRoute must render zero-CLS skeleton-pulse while session is loading"
+    /skeleton-pulse|SkeletonShell/,
+    "ProtectedRoute must render zero-CLS skeleton while session is loading"
   );
   assert.match(
     protectedCode,

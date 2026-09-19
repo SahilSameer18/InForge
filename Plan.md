@@ -287,7 +287,7 @@ Phase 1 is executed across 14 disciplined, test-verified subphases:
 - [x] **1.8 Emails API Endpoints, Query Layer & Live Body Proxy** [COMPLETED ✅]: Paginated listing with cursor/search/category filters (defaulting to `req.account.id`) and live on-demand body proxying in memory (zero DB writes).
 - [x] **1.9 Client Foundation, "The Forge" Palette & 4-Layer `index.css`** [COMPLETED ✅]: Tailwind v4 4-layer design architecture, canonical Forge tokens (`--bg-primary`, `--ember`, `--steel`, `--brass`, `--rust`), typography, and inline anti-FOUC script.
 - [x] **1.11 Responsive Grid Rows & Dual-Layout Skeleton Loaders** [COMPLETED ✅]: High-density email list with CSS Grid 4-column to stacked card reflow, WAI-ARIA 1.2 table semantics, custom luxury multi-variant skeletons, and CategoryFilters.
-- **1.12 Adaptive Detail Drawer & Live Sync Trigger**: Slide-over panel (desktop) / bottom-sheet (mobile) streaming body proxy live, manual sync button, and extended E2E walkthrough.
+- [x] **1.12 Adaptive Detail Drawer & Live Sync Trigger** [COMPLETED ✅]: Adaptive 480px slide-over (desktop) and bottom sheet (mobile), live in-memory body proxying, live sync trigger, and custom luxury skeletons across mailbox and auth states.
 - **1.13 Public Marketing Zone & Auth Entry**: Dedicated `PublicLayout`, `Navbar`, `Footer`, `LandingPage` with `ComparisonTable` (zero fake testimonials), and `LoginPage` (no `/signup` route).
 - **1.14 Onboarding, Error & Reconnect States**: `FirstSyncProgress` for initial backfill, sticky `ReconnectBanner` with `--rust` styling for `DISCONNECTED` accounts, and calm OAuth cancel handling.
 

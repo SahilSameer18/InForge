@@ -532,7 +532,7 @@ flowchart TD
 
 ---
 
-### Subphase 1.12: Adaptive Detail Drawer, Live Sync Trigger & Extended End-to-End Walkthrough
+### Subphase 1.12: Adaptive Detail Drawer, Live Sync Trigger & Extended End-to-End Walkthrough [COMPLETED ✅]
 - **Objective**: Build the adaptive slide-over drawer and manual sync trigger, concluding with the extended full-lifecycle operational verification across both public and authenticated zones.
 - **Files Involved**:
   - `client/src/components/inbox/EmailDetailDrawer.jsx`
@@ -616,7 +616,7 @@ flowchart TD
 - [x] **1.9**: Client boots with "The Forge" dual-theme tokens, Fraunces + Hanken Grotesk typography, and 4-layer `index.css`.
 - [x] **1.10**: Layout shell renders container-query-aware main area, collapsible desktop sidebar, and iOS safe-area mobile nav.
 - [x] **1.11**: Email grid rows reflow cleanly between desktop 4-col and mobile stacked cards with dual-layout zero-CLS skeletons.
-- [ ] **1.12**: Email detail drawer adapts between desktop side-panel and mobile bottom-sheet; manual sync updates mailbox.
+- [x] **1.12**: Email detail drawer adapts between desktop side-panel and mobile bottom-sheet; manual sync updates mailbox.
 - [ ] **1.13**: Public marketing zone renders separate Navbar, comparison table, how-it-works, and login entry.
 - [ ] **1.14**: Onboarding progress, OAuth cancel retry, and disconnected reconnect banner functional.
 - [ ] **Cross-Device Responsiveness**: Zero horizontal overflow, $\ge$44px touch targets, and full layout integrity verified across 375px, 768px, 1024px, and 1440px viewports across both zones.

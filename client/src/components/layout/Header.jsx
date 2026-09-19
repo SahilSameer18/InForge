@@ -2,12 +2,16 @@ import { useState, useRef, useEffect } from "react";
 import { Sun, Moon, LogOut, ChevronDown, Mail } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth.js";
 import { useTheme } from "../../hooks/useTheme.js";
+import { useSync } from "../../hooks/useSync.js";
 import SyncIndicator from "./SyncIndicator.jsx";
+import { SkeletonAuth } from "../ui/Skeleton.jsx";
 
 export default function Header({ pageTitle = "Inbox" }) {
   const { user, account, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
+  const { isSyncing } = useSync();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const menuRef = useRef(null);
 
   // Close dropdown when clicking outside
@@ -38,8 +42,8 @@ export default function Header({ pageTitle = "Inbox" }) {
         {/* Mailbox Sync Indicator */}
         <div className="hidden sm:block">
           <SyncIndicator
-            status={account?.status === "CONNECTED" ? "safe" : "idle"}
-            label={account?.status === "CONNECTED" ? "Sync Active" : "Sync Idle"}
+            status={isSyncing ? "syncing" : account?.status === "CONNECTED" ? "safe" : "idle"}
+            label={isSyncing ? "Syncing Mailbox..." : account?.status === "CONNECTED" ? "Sync Active" : "Sync Idle"}
           />
         </div>
 
@@ -102,9 +106,14 @@ export default function Header({ pageTitle = "Inbox" }) {
               <div className="pt-1 border-t border-[var(--border-subtle)]">
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     setMenuOpen(false);
-                    logout();
+                    setIsLoggingOut(true);
+                    try {
+                      await logout();
+                    } finally {
+                      setIsLoggingOut(false);
+                    }
                   }}
                   className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-[var(--rust)] hover:bg-[var(--bg-secondary)] transition-colors cursor-pointer"
                 >
@@ -116,6 +125,15 @@ export default function Header({ pageTitle = "Inbox" }) {
           )}
         </div>
       </div>
+
+      {isLoggingOut && (
+        <div className="fixed inset-0 z-50">
+          <SkeletonAuth
+            message="Terminating session & clearing cryptographic state..."
+            subMessage="Invalidating JWT tokens and purging cached metadata"
+          />
+        </div>
+      )}
     </header>
   );
 }

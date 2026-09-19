@@ -1,12 +1,16 @@
-import { useState, useEffect } from "react";
-import { Search, X, ShieldAlert, Sparkles } from "lucide-react";
+import { useState, useEffect, useMemo } from "react";
+import { Search, X, ShieldAlert, Sparkles, RefreshCw } from "lucide-react";
 import { useEmails } from "../hooks/useEmails.js";
 import { useDebounce } from "../hooks/useDebounce.js";
+import { useSync } from "../hooks/useSync.js";
 import CategoryFilters from "../components/inbox/CategoryFilters.jsx";
 import EmailList from "../components/inbox/EmailList.jsx";
+import EmailDetailDrawer from "../components/inbox/EmailDetailDrawer.jsx";
+import Button from "../components/ui/Button.jsx";
 
 export default function InboxPage() {
   const [searchInput, setSearchInput] = useState("");
+  const [selectedEmail, setSelectedEmail] = useState(null);
   const debouncedSearch = useDebounce(searchInput, 300);
 
   const {
@@ -24,6 +28,8 @@ export default function InboxPage() {
     setSelectedEmailId,
   } = useEmails();
 
+  const { isSyncing, triggerSync, lastSyncedAt } = useSync();
+
   // Sync debounced search to query hook
   useEffect(() => {
     setSearch(debouncedSearch);
@@ -32,6 +38,42 @@ export default function InboxPage() {
   const handleClearSearch = () => {
     setSearchInput("");
     setSearch("");
+  };
+
+  const handleSyncClick = async () => {
+    try {
+      await triggerSync();
+      refresh();
+    } catch {
+      // Handled via useSync context
+    }
+  };
+
+  // Select contextual skeleton message based on active category
+  const customSkeletonMessage = useMemo(() => {
+    if (category === "PROTECTED") {
+      return "Filtering protected financial, security, and legal alerts...";
+    }
+    if (category === "RECEIPT") {
+      return "Extracting commercial invoices and payment receipts...";
+    }
+    if (category === "NEWSLETTER") {
+      return "Inspecting newsletter headers and unsubscribe signatures...";
+    }
+    if (category === "PERSONAL") {
+      return "Parsing personal human correspondence streams...";
+    }
+    return "Categorizing live mailbox headers with zero-persistence body proxy...";
+  }, [category]);
+
+  const handleSelectEmail = (email) => {
+    setSelectedEmail(email);
+    setSelectedEmailId(email.id);
+  };
+
+  const handleCloseDrawer = () => {
+    setSelectedEmail(null);
+    setSelectedEmailId(null);
   };
 
   return (
@@ -72,6 +114,18 @@ export default function InboxPage() {
             )}
           </div>
 
+          {/* Sync Trigger Button */}
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handleSyncClick}
+            disabled={isSyncing}
+            className="flex items-center gap-1.5"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin text-[var(--ember)]" : ""}`} />
+            <span>{isSyncing ? "Syncing..." : "Sync Now"}</span>
+          </Button>
+
           <div className="hidden xl:flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-mono bg-[var(--steel-subtle)] text-[var(--steel)] border border-[var(--border-subtle)]">
               <ShieldAlert className="w-3.5 h-3.5" />
@@ -81,7 +135,7 @@ export default function InboxPage() {
         </div>
       </div>
 
-      {/* Category Filter Pills */}
+      {/* Category Filter Pills & Last Synced Timestamp */}
       <div className="flex items-center justify-between gap-3">
         <CategoryFilters
           activeCategory={category}
@@ -89,9 +143,14 @@ export default function InboxPage() {
           className="flex-1"
         />
 
-        <div className="hidden sm:flex items-center gap-1.5 font-mono text-[11px] text-[var(--text-muted)] shrink-0">
-          <Sparkles className="w-3.5 h-3.5 text-[var(--ember)]" />
-          <span>Tier-1 Engine</span>
+        <div className="hidden sm:flex items-center gap-3 font-mono text-[11px] text-[var(--text-muted)] shrink-0">
+          {lastSyncedAt && (
+            <span>Updated {new Date(lastSyncedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+          )}
+          <div className="flex items-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5 text-[var(--ember)]" />
+            <span>Tier-1 Engine</span>
+          </div>
         </div>
       </div>
 
@@ -105,8 +164,19 @@ export default function InboxPage() {
         onLoadMore={loadMore}
         onRefresh={refresh}
         selectedEmailId={selectedEmailId}
-        onSelectEmail={(email) => setSelectedEmailId(email.id)}
-        customSkeletonMessage="Categorizing live mailbox headers..."
+        onSelectEmail={handleSelectEmail}
+        customSkeletonMessage={customSkeletonMessage}
+      />
+
+      {/* Adaptive Detail Drawer */}
+      <EmailDetailDrawer
+        email={selectedEmail}
+        isOpen={Boolean(selectedEmail)}
+        onClose={handleCloseDrawer}
+        onArchive={() => {
+          handleCloseDrawer();
+          refresh();
+        }}
       />
     </div>
   );

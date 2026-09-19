@@ -22,7 +22,8 @@
 - [Step 1.8: Emails API Endpoints, Query Layer & Live Body Proxy](#step-18-emails-api-endpoints-query-layer--live-body-proxy)
 - [Step 1.10: Authenticated Shell, Session & Route Protection](#step-110-authenticated-shell-session--route-protection)
 - [Step 1.11: Responsive Grid Rows, Luxury Custom Skeletons & Dual-Layout Inbox](#step-111-responsive-grid-rows-luxury-custom-skeletons--dual-layout-inbox)
-- *[Upcoming] Step 1.12: Adaptive Detail Drawer, Live Sync Trigger & Extended Walkthrough*
+- [Step 1.12: Adaptive Detail Drawer, Live Sync Trigger & Luxury Custom Skeletons](#step-112-adaptive-detail-drawer-live-sync-trigger--luxury-custom-skeletons)
+- *[Upcoming] Step 1.13: Public Marketing Zone & Auth Entry*
 
 ---
 
@@ -420,6 +421,39 @@
   - `node scripts/run-tests.js --test=1.11`: 7/7 assertions passed cleanly.
   - `node scripts/run-tests.js --phase=1`: All 9 test suites (1.3 to 1.11, 68 assertions total) passed with 0 regressions.
 - **Status:** Completed & Verified ✅
+
+---
+
+### [Step 1.12] Adaptive Detail Drawer, Live Sync Trigger & Luxury Custom Skeletons
+- **Date:** 2026-09-19
+- **Target Component:** `client/src/api/sync.api.js`, `client/src/context/SyncContext.jsx`, `client/src/hooks/useSync.js`, `client/src/components/ui/Button.jsx`, `client/src/components/ui/Skeleton.jsx`, `client/src/components/inbox/EmailDetailDrawer.jsx`, `client/src/pages/InboxPage.jsx`, `client/src/routes/ProtectedRoute.jsx`, `client/src/App.jsx`, `scripts/tests/phase1/test-1.12-drawer.js`
+- **What Was Built:**
+  - **Layer 4 Sync API Service**: Built pure async `sync.api.js` exporting `triggerManualSync(accountId)` and `getSyncStatus(accountId)` with parameter validation.
+  - **Layer 3 & 2 Sync State & Hook**: Developed `SyncContext.jsx` and `useSync.js` tracking `isSyncing`, `lastSyncedAt`, `syncStatus`, and optimistic sync progress with zero-throw fallbacks.
+  - **Luxury Custom Skeleton System (`Skeleton.jsx`)**:
+    - `SkeletonMessage`: Luxury status banner with animated Forge pulse dot, Engine badge, and custom messages.
+    - `SkeletonDrawer`: Tailored detail drawer skeleton with custom in-memory streaming messages (*"Streaming encrypted body in-memory..."*, *"Zero database persistence active"*).
+    - `SkeletonShell`: Full dashboard layout skeleton for `ProtectedRoute` session checks (*"Verifying cryptographic session..."*).
+    - `SkeletonAuth`: Centered card skeleton for login redirects, OAuth processing, and logout transitions.
+    - `SkeletonSync`: Compact live progress card for background sync.
+  - **Luxury Button Primitive (`Button.jsx`)**: Implemented reusable button supporting variants (`primary`, `secondary`, `outline`, `ghost`, `danger`), `.stamp-press` micro-interaction, $\ge$44px touch targets, and loading spinners.
+  - **Adaptive Email Detail Drawer (`EmailDetailDrawer.jsx`)**:
+    - Responsive layout reflowing between a 480px right-side slide-over panel on desktop ($\ge$1280px) and a bottom sheet on mobile (<1280px) with `var(--ease-drawer)` CSS transition.
+    - Full WAI-ARIA dialog semantics (`role="dialog"`, `aria-modal="true"`, `aria-labelledby`, keyboard `Escape` dismissal).
+    - Zero-persistence live in-memory body proxying via `emailsApi.getEmailBody(id)` with immediate memory purge on unmount.
+    - Sender identity, avatar, trust score badge (`--brass`), deterministic safety classification badge, and collapsible security inspection headers.
+  - **Inbox & Shell Integration**: Wired drawer to `InboxPage.jsx`, added live "Sync Now" button to page toolbar with dynamic timestamp, and connected `Header.jsx` `SyncIndicator`.
+  - **Automated Test Suite**: Built `scripts/tests/phase1/test-1.12-drawer.js` with 8 strict assertions passing cleanly.
+- **Architectural Decisions & Trade-offs:**
+  - *Decision (Separate Content Lifecycle Component for Email Bodies):* Nested `EmailDetailContent` inside `EmailDetailDrawer` so it unmounts immediately when the drawer is closed.
+  - *Consequence:* Guarantees that body HTML/text payloads are immediately garbage collected from browser memory upon drawer dismissal, enforcing zero client-side persistence alongside zero database persistence.
+- **Verification & Test Results:**
+  - `npm run lint`: Passed with 0 errors and 0 warnings.
+  - `npm run build`: Vite v8.3.0 compiled 1966 modules in 6.2s into `dist/`.
+  - `node scripts/run-tests.js --test=1.12`: 8/8 assertions passed cleanly in 0.40s.
+  - `node scripts/run-tests.js --phase=1`: All 10 registered test suites (1.3 to 1.12, 76 assertions total) passed with 0 regressions in 16.50s.
+- **Status:** Completed & Verified ✅
+
 
 
 

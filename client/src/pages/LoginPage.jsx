@@ -1,11 +1,13 @@
-import { useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Flame, ShieldCheck } from "lucide-react";
 import { useAuth } from "../hooks/useAuth.js";
 import { authApi } from "../api/auth.api.js";
+import { SkeletonAuth } from "../components/ui/Skeleton.jsx";
 
 export default function LoginPage() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, loading } = useAuth();
+  const [isRedirecting, setIsRedirecting] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -20,8 +22,27 @@ export default function LoginPage() {
   }, [isAuthenticated, navigate, from]);
 
   const handleGoogleLogin = () => {
+    setIsRedirecting(true);
     window.location.href = authApi.getGoogleAuthUrl();
   };
+
+  if (loading) {
+    return (
+      <SkeletonAuth
+        message="Verifying session credentials..."
+        subMessage="Checking active token vault"
+      />
+    );
+  }
+
+  if (isRedirecting) {
+    return (
+      <SkeletonAuth
+        message="Redirecting to Google OAuth..."
+        subMessage="Establishing AES-256-GCM encrypted session"
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)] flex items-center justify-center p-4 selection:bg-[var(--ember-subtle)]">
@@ -86,3 +107,5 @@ export default function LoginPage() {
     </div>
   );
 }
+
+
