@@ -25,6 +25,12 @@
   --brass-subtle: rgba(138, 110, 45, 0.10);
   --rust: #9E3024;
   --rust-subtle: rgba(158, 48, 36, 0.10);
+
+  /* Tinted shadows — keyed to bg hue, not generic black */
+  --shadow-sm: 0 1px 2px rgba(9,9,11,0.05);
+  --shadow-md: 0 2px 8px rgba(9,9,11,0.07), 0 1px 2px rgba(9,9,11,0.05);
+  --shadow-lg: 0 8px 24px rgba(9,9,11,0.09), 0 2px 6px rgba(9,9,11,0.06);
+  --shadow-xl: 0 16px 40px rgba(9,9,11,0.12), 0 4px 12px rgba(9,9,11,0.07);
 }
 
 [data-theme="dark"] {
@@ -48,6 +54,12 @@
   --brass-subtle: rgba(201, 173, 116, 0.14);
   --rust: #C0574A;
   --rust-subtle: rgba(192, 87, 74, 0.14);
+
+  /* Dark-mode tinted shadows */
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.25);
+  --shadow-md: 0 2px 8px rgba(0,0,0,0.30), 0 1px 2px rgba(0,0,0,0.20);
+  --shadow-lg: 0 8px 24px rgba(0,0,0,0.35), 0 2px 6px rgba(0,0,0,0.25);
+  --shadow-xl: 0 16px 40px rgba(0,0,0,0.40), 0 4px 12px rgba(0,0,0,0.30);
 }
 
 /* -------------------------------------------------------------
@@ -73,7 +85,7 @@
   --color-rust: var(--rust);
   --color-rust-subtle: var(--rust-subtle);
 
-  --font-display: 'Geist', sans-serif;
+  --font-display: 'Plus Jakarta Sans', sans-serif;
   --font-body: 'Hanken Grotesk', sans-serif;
   --font-mono: 'IBM Plex Mono', monospace;
 
@@ -83,7 +95,7 @@
 
   --text-display: clamp(1.5rem, 1.2rem + 1.5vw, 2.25rem);
   --text-heading: clamp(1.125rem, 1rem + 0.6vw, 1.375rem);
-  --text-body: 0.9375rem;
+  --text-body: 1rem;
   --text-caption: 0.8125rem;
 
   --container-table: 900px;
@@ -112,6 +124,7 @@
   body {
     font-family: var(--font-body);
     font-size: var(--text-body);
+    line-height: 1.6;
     background-color: var(--bg-primary);
     color: var(--text-primary);
     -webkit-tap-highlight-color: transparent;
@@ -120,22 +133,30 @@
   h1 {
     font-family: var(--font-display);
     font-size: var(--text-display);
-    line-height: 1.15;
-    letter-spacing: -0.02em;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
   }
   h2 {
     font-family: var(--font-display);
     font-size: var(--text-heading);
     line-height: 1.25;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.015em;
   }
-  h3, h4, h5, h6 {
+  /* H3 gets display font — card titles need presence */
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 1.0625rem;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    color: var(--text-primary);
+  }
+  h4, h5, h6 {
     font-family: var(--font-body);
     font-weight: 600;
     line-height: 1.35;
     color: var(--text-primary);
   }
-  h3 { font-size: 1.0625rem; }
   h4 { font-size: var(--text-body); }
   h5, h6 { font-size: var(--text-caption); }
   small, .caption {
@@ -157,15 +178,17 @@
     border-radius: var(--radius-sm);
     padding: 0.5rem 1rem;
     font-weight: 500;
-    transition: background-color var(--ease-fade), transform var(--ease-fade);
+    transition: background-color var(--ease-fade), transform var(--ease-fade), box-shadow var(--ease-fade);
     background: var(--ember);
     color: white;
+    box-shadow: var(--shadow-sm);
   }
   .btn-primary:active {
     transform: scale(0.98);
   }
   .btn-primary:hover {
     background: var(--ember-hover);
+    box-shadow: var(--shadow-md);
   }
 
   .status-dot {
@@ -178,21 +201,45 @@
   .status-dot--safe { background: var(--steel); }
   .status-dot--denied { background: var(--rust); }
 
+  /* Email list row — 5-signal hover response, all GPU transitions */
   .row-hairline {
     border-bottom-width: 1px;
     cursor: pointer;
     border-color: var(--border-subtle);
-    transition: background-color var(--ease-fade), border-color var(--ease-fade);
+    border-left: 2px solid transparent;
+    transition:
+      background-color var(--ease-fade),
+      border-color var(--ease-fade),
+      box-shadow 150ms ease-out;
   }
   .row-hairline:hover {
     background: var(--bg-secondary);
+    border-left-color: var(--ember);
+    box-shadow: inset 4px 0 8px -4px var(--ember-subtle);
   }
 
+  /* Base panel — subtle elevation above page surface */
   .panel {
     border-radius: var(--radius-md);
     border-width: 1px;
     background: var(--bg-primary);
     border-color: var(--border-subtle);
+    box-shadow: var(--shadow-sm);
+  }
+
+  /* Raised panel — for cards that need more visual presence */
+  .panel-raised {
+    border-radius: var(--radius-md);
+    border-width: 1px;
+    background: var(--bg-primary);
+    border-color: var(--border-subtle);
+    box-shadow: var(--shadow-md);
+    transition: box-shadow var(--ease-fade), transform var(--ease-fade), border-color var(--ease-fade);
+  }
+  .panel-raised:hover {
+    box-shadow: var(--shadow-lg);
+    transform: translateY(-1px);
+    border-color: var(--border-strong);
   }
 
   .drawer-panel {
@@ -231,3 +278,4 @@
     min-width: 44px;
   }
 }
+

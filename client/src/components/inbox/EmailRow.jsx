@@ -70,7 +70,7 @@ export default function EmailRow({ email, isSelected = false, onSelect }) {
 
       {/* Cell 2: Subject & Snippet */}
       <div role="cell" className="flex flex-col truncate min-w-0 pr-2">
-        <span className="font-body text-sm font-medium text-[var(--text-primary)] truncate">
+        <span className="font-body text-sm font-medium text-[var(--text-primary)] truncate transition-[font-weight] duration-150 group-hover:font-semibold">
           {email.subject || "(No Subject)"}
         </span>
         <span className="font-body text-xs text-[var(--text-secondary)] truncate opacity-80">
@@ -91,7 +91,7 @@ export default function EmailRow({ email, isSelected = false, onSelect }) {
       {/* Cell 4: Received Timestamp */}
       <div
         role="cell"
-        className="flex items-center @[900px]:justify-end text-[11px] font-mono text-[var(--text-muted)] shrink-0"
+        className="flex items-center @[900px]:justify-end text-[11px] font-mono text-[var(--text-muted)] shrink-0 transition-colors duration-150 group-hover:text-[var(--text-secondary)]"
       >
         <time dateTime={email.receivedAt}>{dateFormatted}</time>
       </div>

@@ -45,8 +45,14 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)] flex items-center justify-center p-4 selection:bg-[var(--ember-subtle)]">
-      <div className="w-full max-w-md panel p-8 flex flex-col items-center text-center space-y-6 border border-[var(--border-subtle)] shadow-md">
+    <div className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)] flex items-center justify-center p-4 selection:bg-[var(--ember-subtle)] relative overflow-hidden">
+      {/* Ambient ember warmth — decorative, barely-visible radial behind card */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{ background: 'radial-gradient(ellipse 70% 50% at 50% 65%, var(--ember-subtle), transparent)' }}
+      />
+      <div className="relative z-10 w-full max-w-md panel-raised p-8 flex flex-col items-center text-center space-y-6 border border-[var(--border-subtle)]">
         {/* Brand Header */}
         <div className="w-12 h-12 rounded-xl bg-[var(--ember)] flex items-center justify-center text-white shadow-sm">
           <Flame className="w-7 h-7" />
