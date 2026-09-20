@@ -17,7 +17,7 @@ export function Button({
   ...props
 }) {
   const baseClasses =
-    "inline-flex items-center justify-center gap-2 font-medium font-body rounded-lg transition-colors cursor-pointer select-none touch-target stamp-press disabled:opacity-50 disabled:pointer-events-none disabled:cursor-not-allowed";
+    "btn-notch inline-flex items-center justify-center gap-2 font-medium font-body transition-colors cursor-pointer select-none touch-target stamp-press disabled:opacity-50 disabled:pointer-events-none disabled:cursor-not-allowed";
 
   let variantClasses = "btn-primary";
   if (variant === "secondary") {

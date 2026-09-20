@@ -203,7 +203,7 @@ server/
 │   ├── middlewares/                   # Request Interceptors
 │   │   ├── auth.middleware.js         # JWT session verification & req.user attachment
 │   │   ├── validate.middleware.js     # Zod payload & query param validation
-│   │   ├── rateLimiter.middleware.js  # Tiered route rate limiters
+│   │   ├── rateLimit.middleware.js    # Tiered route rate limiters (authLimiter, syncLimiter)
 │   │   └── errorHandler.middleware.js # Centralized error handler { success: false, errors: [] }
 │   │
 │   ├── validators/                    # Zod Request Schemas

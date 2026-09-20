@@ -34,6 +34,9 @@
   --shadow-md: 0 2px 10px rgba(20,24,34,0.07), 0 1px 3px rgba(20,24,34,0.05);
   --shadow-lg: 0 12px 30px rgba(42,59,92,0.12), 0 3px 10px rgba(20,24,34,0.07);
   --shadow-xl: 0 20px 48px rgba(42,59,92,0.16), 0 6px 16px rgba(20,24,34,0.08);
+
+  /* Specular top-edge highlight for machined panel depth */
+  --specular: rgba(255, 255, 255, 0.65);
 }
 
 [data-theme="dark"] {
@@ -66,6 +69,9 @@
   --shadow-md: 0 3px 12px rgba(0,0,0,0.34), 0 1px 3px rgba(0,0,0,0.22);
   --shadow-lg: 0 14px 36px rgba(76,95,168,0.16), 0 3px 10px rgba(0,0,0,0.32);
   --shadow-xl: 0 22px 54px rgba(76,95,168,0.20), 0 6px 18px rgba(0,0,0,0.36);
+
+  /* Dark-mode specular highlight — chamfered aluminum edge */
+  --specular: rgba(255, 255, 255, 0.08);
 }
 
 /* -------------------------------------------------------------
@@ -183,20 +189,39 @@
  * LAYER 3: COMPONENT DESIGN SYSTEM & MOTION TOKENS
  * ------------------------------------------------------------- */
 @layer components {
+  /* Notched-corner shape — stamped-tag silhouette shared by buttons and tags,
+     replaces the generic rounded-rectangle everywhere it's used. */
+  .btn-notch {
+    --notch: 8px;
+    border-radius: 0 !important;
+    clip-path: polygon(var(--notch) 0, 100% 0, 100% calc(100% - var(--notch)), calc(100% - var(--notch)) 100%, 0 100%, 0 var(--notch));
+  }
+
   .btn-primary {
-    border-radius: var(--radius-sm);
-    padding: 0.5rem 1rem;
-    font-weight: 500;
-    transition: background-color var(--ease-fade), transform var(--ease-fade), box-shadow var(--ease-fade);
-    background: var(--ember);
+    --notch: 8px;
+    position: relative;
+    padding: 0.6rem 1.1rem;
+    font-weight: 600;
+    border-radius: 0 !important;
+    clip-path: polygon(var(--notch) 0, 100% 0, 100% calc(100% - var(--notch)), calc(100% - var(--notch)) 100%, 0 100%, 0 var(--notch));
+    background-color: var(--ember);
     color: white;
     box-shadow: var(--shadow-sm);
+    transition: background-color var(--ease-fade), transform var(--ease-fade), box-shadow var(--ease-fade);
+  }
+  .btn-primary::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.12) 0%, rgba(0,0,0,0.06) 100%);
+    pointer-events: none;
+    transition: opacity var(--ease-fade);
   }
   .btn-primary:active {
     transform: scale(0.98);
   }
   .btn-primary:hover {
-    background: var(--ember-hover);
+    background-color: var(--ember-hover);
     box-shadow: var(--shadow-md);
   }
 
@@ -209,6 +234,21 @@
   .status-dot--pending { background: var(--ember); }
   .status-dot--safe { background: var(--steel); }
   .status-dot--denied { background: var(--rust); }
+
+  /* Stamped tag — replaces the generic rounded-full pill-with-dot badge shape */
+  .tag-notch {
+    --notch: 4px;
+    border-radius: 0 !important;
+    clip-path: polygon(var(--notch) 0, 100% 0, 100% 100%, 0 100%, 0 var(--notch));
+  }
+  .tag-dot {
+    display: inline-block;
+    width: 5px;
+    height: 5px;
+    background: currentColor;
+    border-radius: 0;
+    flex-shrink: 0;
+  }
 
   /* Email list row — 5-signal hover response, all GPU transitions */
   .row-hairline {
@@ -233,7 +273,7 @@
     border-width: 1px;
     background: linear-gradient(160deg, var(--bg-secondary) 0%, var(--bg-primary) 70%);
     border-color: var(--border-subtle);
-    box-shadow: var(--shadow-sm);
+    box-shadow: var(--shadow-sm), inset 0 1px 0 var(--specular);
   }
 
   /* Raised panel — for cards that need more visual presence */
@@ -242,11 +282,11 @@
     border-width: 1px;
     background: linear-gradient(160deg, var(--bg-secondary) 0%, var(--bg-primary) 70%);
     border-color: var(--border-subtle);
-    box-shadow: var(--shadow-md);
+    box-shadow: var(--shadow-md), inset 0 1px 0 var(--specular);
     transition: box-shadow var(--ease-fade), transform var(--ease-fade), border-color var(--ease-fade);
   }
   .panel-raised:hover {
-    box-shadow: var(--shadow-lg);
+    box-shadow: var(--shadow-lg), inset 0 1px 0 var(--specular);
     transform: translateY(-1px);
     border-color: var(--border-strong);
   }
@@ -258,12 +298,52 @@
     border-radius: var(--radius-md);
     border: 1px solid color-mix(in srgb, var(--steel) 32%, transparent);
     background: linear-gradient(160deg, var(--bg-tertiary) 0%, var(--bg-secondary) 100%);
-    box-shadow: var(--shadow-lg);
+    box-shadow: var(--shadow-lg), inset 0 1px 0 var(--specular);
     transition: box-shadow var(--ease-fade), transform var(--ease-fade);
   }
   .panel-featured:hover {
-    box-shadow: var(--shadow-xl);
+    box-shadow: var(--shadow-xl), inset 0 1px 0 var(--specular);
   }
+
+  /* Interactive triage card — rich resting depth, dramatic pop-up & glow on hover */
+  .triage-card {
+    position: relative;
+    border-radius: 1rem;
+    border: 1px solid var(--border-subtle);
+    background: linear-gradient(160deg, var(--bg-secondary) 0%, var(--bg-primary) 70%);
+    box-shadow: var(--shadow-md), inset 0 1px 0 var(--specular);
+    transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1),
+                box-shadow 280ms cubic-bezier(0.16, 1, 0.3, 1),
+                border-color 280ms ease;
+    cursor: default;
+  }
+  .triage-card:hover {
+    transform: translateY(-8px) scale(1.015);
+    border-color: var(--ember);
+    box-shadow: 0 20px 48px -8px rgba(76, 95, 168, 0.35),
+                0 0 32px var(--ember-subtle),
+                inset 0 1px 0 var(--specular);
+    z-index: 10;
+  }
+
+  /* Entrance reveal animations with 60fps GPU acceleration */
+  @keyframes revealUp {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .reveal-enter {
+    animation: revealUp 500ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .reveal-delay-1 { animation-delay: 80ms; }
+  .reveal-delay-2 { animation-delay: 160ms; }
+  .reveal-delay-3 { animation-delay: 240ms; }
 
   .drawer-panel {
     transition: transform var(--ease-drawer);
@@ -277,12 +357,10 @@
   }
 
   .stamp-press {
-    animation: stamp 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    transition: transform var(--ease-fade);
   }
-  @keyframes stamp {
-    0% { transform: scale(1); }
-    40% { transform: scale(0.94); }
-    100% { transform: scale(1); }
+  .stamp-press:active {
+    transform: scale(0.96);
   }
 }
 

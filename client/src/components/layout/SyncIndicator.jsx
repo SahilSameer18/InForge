@@ -20,7 +20,7 @@ export default function SyncIndicator({ status = "idle", label = null, className
 
   return (
     <div
-      className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-mono bg-[var(--bg-secondary)] border border-[var(--border-subtle)] text-[var(--text-secondary)] ${className}`}
+      className={`tag-notch inline-flex items-center gap-2 px-2.5 py-1 text-xs font-mono bg-[var(--bg-secondary)] border border-[var(--border-subtle)] text-[var(--text-secondary)] ${className}`}
       role="status"
       aria-live="polite"
     >

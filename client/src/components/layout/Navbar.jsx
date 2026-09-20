@@ -53,13 +53,13 @@ export function Navbar() {
           className="flex items-center gap-2.5 touch-target stamp-press focus-visible:outline-none"
           aria-label="InForge Home"
         >
-          <div className="w-8 h-8 rounded-lg bg-[var(--ember)] flex items-center justify-center text-white shadow-sm">
+          <div className="btn-notch w-8 h-8 bg-[var(--ember)] flex items-center justify-center text-white shadow-sm">
             <Flame className="w-5 h-5" />
           </div>
           <span className="font-display font-bold text-xl tracking-tight text-[var(--text-primary)]">
             InForge
           </span>
-          <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full text-[10px] font-mono bg-[var(--steel-subtle)] text-[var(--steel)] border border-[var(--border-subtle)]">
+          <span className="tag-notch hidden sm:inline-flex px-2 py-0.5 text-[10px] font-mono bg-[var(--steel-subtle)] text-[var(--steel)] border border-[var(--border-subtle)]">
             v1.0
           </span>
         </Link>

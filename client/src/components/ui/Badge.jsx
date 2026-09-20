@@ -66,7 +66,7 @@ export default function Badge({
 
   return (
     <span
-      className={`inline-flex items-center font-mono font-medium rounded-full border transition-colors select-none ${config.bg} ${config.text} ${config.border} ${sizeClasses} ${className}`}
+      className={`tag-notch inline-flex items-center font-mono font-medium border transition-colors select-none ${config.bg} ${config.text} ${config.border} ${sizeClasses} ${className}`}
     >
       <Icon className="w-3 h-3 shrink-0" />
       <span className="truncate max-w-[100px] uppercase tracking-wider">{displayLabel}</span>

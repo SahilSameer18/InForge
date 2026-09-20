@@ -4,7 +4,6 @@ import {
   Zap,
   RotateCcw,
   ArrowRight,
-  Flame,
   CheckCircle2,
   Lock,
   Layers,
@@ -27,19 +26,21 @@ export function LandingPage() {
        * SPLIT HERO SECTION
        * ------------------------------------------------------------- */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
+        <div className="grid grid-cols-1 lg:grid-cols-[1.3fr_1px_1fr] gap-12 lg:gap-10 items-start">
           {/* Left Column: Text & Actions */}
-          <div className="lg:col-span-7 space-y-8 text-left">
-            {/* Core Invariant Badge */}
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-mono bg-[var(--ember-subtle)] text-[var(--ember)] border border-[var(--border-subtle)] shadow-xs">
-              <Flame className="w-3.5 h-3.5 animate-pulse" />
-              <span>The Core Invariant: Deterministic Safety Precedence</span>
+          <div className="space-y-8 text-left reveal-enter">
+            {/* Core Invariant — small nameplate mark, not a kicker pill */}
+            <div className="flex items-center gap-3">
+              <span className="font-display italic text-5xl leading-none text-[var(--ember)]/25 select-none" aria-hidden="true">§1</span>
+              <span className="font-mono text-[11px] tracking-[0.15em] uppercase text-[var(--text-muted)]">
+                Deterministic Safety Precedence
+              </span>
             </div>
 
             {/* Display Headline in Fraunces */}
-            <h1 className="font-display text-4xl sm:text-6xl lg:text-7xl font-bold text-[var(--text-primary)] tracking-tight leading-[1.08]">
-              The AI Proposes. <br className="hidden sm:inline" />
-              <span className="text-[var(--ember)]">The Safety Engine Disposes.</span>
+            <h1 className="font-display text-4xl sm:text-6xl lg:text-7xl font-medium text-[var(--text-primary)] tracking-tight leading-[1.08]">
+              The AI proposes. <br className="hidden sm:inline" />
+              <em className="font-display italic text-[var(--ember)] font-normal">The Safety Engine</em> disposes.
             </h1>
 
             {/* Subtitle */}
@@ -70,46 +71,74 @@ export function LandingPage() {
 
               <Link
                 to="/how-it-works"
-                className="w-full sm:w-auto bg-[var(--bg-secondary)] hover:bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-subtle)] touch-target stamp-press flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-medium text-sm transition-colors"
+                className="btn-notch w-full sm:w-auto bg-[var(--bg-secondary)] hover:bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-subtle)] touch-target stamp-press flex items-center justify-center gap-2 px-6 py-3.5 font-medium text-sm transition-colors"
               >
                 <span>Explore Safety Architecture</span>
               </Link>
             </div>
 
-            {/* Security Invariants Bar */}
-            <div className="pt-4 flex flex-wrap items-center gap-6 text-xs font-mono text-[var(--text-muted)]">
-              <div className="flex items-center gap-1.5">
-                <Lock className="w-3.5 h-3.5 text-[var(--steel)]" />
-                <span>Zero-Persistence Bodies</span>
-              </div>
-              <span className="hidden sm:inline" aria-hidden="true">•</span>
-              <div className="flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-[var(--steel)]" />
-                <span>Least-Privilege (gmail.readonly)</span>
-              </div>
-              <span className="hidden sm:inline" aria-hidden="true">•</span>
-              <div className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[var(--steel)]" />
-                <span>AES-256-GCM Vault</span>
-              </div>
+            {/* Security Invariants — stamped tags, not a plain dot-separated text row */}
+            <div className="pt-4 flex flex-wrap items-center gap-2.5">
+              <span className="tag-notch inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono border border-[var(--steel)]/30 bg-[var(--steel-subtle)] text-[var(--steel)]">
+                <Lock className="w-3 h-3" />
+                Zero-Persistence Bodies
+              </span>
+              <span className="tag-notch inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono border border-[var(--steel)]/30 bg-[var(--steel-subtle)] text-[var(--steel)]">
+                <ShieldCheck className="w-3 h-3" />
+                gmail.readonly
+              </span>
+              <span className="tag-notch inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono border border-[var(--steel)]/30 bg-[var(--steel-subtle)] text-[var(--steel)]">
+                <CheckCircle2 className="w-3 h-3" />
+                AES-256-GCM
+              </span>
             </div>
           </div>
 
-          {/* Right Column: Product Preview Visual with tinted shadow */}
-          <div className="lg:col-span-5">
-            <div className="relative mx-auto max-w-lg lg:max-w-none">
-              <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-[var(--ember)]/30 to-[var(--steel)]/30 blur-xl opacity-70"></div>
-              <div className="relative w-full rounded-2xl overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-secondary)] shadow-2xl shadow-[var(--ember)]/10">
-                <img
-                  src="/inbox-preview.jpg"
-                  alt="InForge inbox showing classified emails — Protected, Receipt, and Newsletter categories with a detail drawer open"
-                  className="w-full h-auto block"
-                  loading="eager"
-                  width="1280"
-                  height="720"
-                />
+          {/* Divider — hidden below lg, stretches to match the taller column */}
+          <div className="hidden lg:block self-stretch bg-[var(--border-subtle)]" aria-hidden="true"></div>
+
+          {/* Right Column: Safety Spec Nameplate — replaces the generic product screenshot */}
+          <div className="pt-10 lg:pt-1 mt-10 lg:mt-0 border-t lg:border-t-0 border-[var(--border-subtle)] reveal-enter reveal-delay-1">
+            <span className="font-mono text-[10.5px] tracking-[0.15em] uppercase text-[var(--text-muted)] block mb-4">
+              Nameplate — Safety Spec
+            </span>
+            <div className="divide-y divide-[var(--border-subtle)]">
+              <div className="flex items-center justify-between py-3.5 text-sm">
+                <span className="text-[var(--text-muted)]">01 — Vault</span>
+                <span className="font-mono text-xs text-[var(--text-primary)]">AES-256-GCM</span>
+              </div>
+              <div className="flex items-center justify-between py-3.5 text-sm">
+                <span className="text-[var(--text-muted)]">02 — Storage</span>
+                <span className="font-mono text-xs text-[var(--text-primary)]">Zero Persistence</span>
+              </div>
+              <div className="flex items-center justify-between py-3.5 text-sm">
+                <span className="text-[var(--text-muted)]">03 — Scope</span>
+                <span className="font-mono text-xs text-[var(--text-primary)]">gmail.readonly</span>
+              </div>
+              <div className="flex items-center justify-between py-3.5 text-sm">
+                <span className="text-[var(--text-muted)]">04 — Status</span>
+                <span className="font-mono text-xs text-[var(--ember)]">Guaranteed</span>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* -------------------------------------------------------------
+       * PRODUCT PREVIEW — moved out of the hero, shown as its own beat
+       * ------------------------------------------------------------- */}
+      <section className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 reveal-enter reveal-delay-2">
+        <div className="relative">
+          <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-[var(--ember)]/30 to-[var(--steel)]/30 blur-xl opacity-70"></div>
+          <div className="relative w-full rounded-2xl overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-secondary)] shadow-2xl shadow-[var(--ember)]/10">
+            <img
+              src="/inbox-preview.jpg"
+              alt="InForge inbox showing classified emails — Protected, Receipt, and Newsletter categories with a detail drawer open"
+              className="w-full h-auto block"
+              loading="eager"
+              width="1280"
+              height="720"
+            />
           </div>
         </div>
       </section>
@@ -128,8 +157,8 @@ export function LandingPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {/* Card 1: Protected — featured, breaks the uniform grid (Rule 1 is the headline invariant) */}
-          <div className="panel-featured p-6 rounded-2xl space-y-4 md:-translate-y-2">
+          {/* Card 1: Protected */}
+          <div className="triage-card p-6 space-y-4 reveal-enter">
             <span className="font-mono text-[10px] tracking-wider uppercase text-[var(--steel)]">Rule 1 — Absolute</span>
             <div className="flex items-center justify-between">
               <span className="font-mono text-xs text-[var(--text-secondary)]">Chase Bank</span>
@@ -144,7 +173,8 @@ export function LandingPage() {
           </div>
 
           {/* Card 2: Receipt */}
-          <div className="panel p-6 rounded-2xl border border-[var(--border-subtle)] space-y-4 shadow-lg shadow-[var(--steel)]/5 hover:border-[var(--border-strong)] transition-all">
+          <div className="triage-card p-6 space-y-4 reveal-enter reveal-delay-1">
+            <span className="font-mono text-[10px] tracking-wider uppercase text-[var(--text-muted)]">Rule 2 — Auto-Tag</span>
             <div className="flex items-center justify-between">
               <span className="font-mono text-xs text-[var(--text-muted)]">Stripe Billing</span>
               <Badge category="RECEIPT" />
@@ -158,7 +188,8 @@ export function LandingPage() {
           </div>
 
           {/* Card 3: Newsletter */}
-          <div className="panel p-6 rounded-2xl border border-[var(--border-subtle)] space-y-4 shadow-lg shadow-[var(--steel)]/5 hover:border-[var(--border-strong)] transition-all">
+          <div className="triage-card p-6 space-y-4 reveal-enter reveal-delay-2">
+            <span className="font-mono text-[10px] tracking-wider uppercase text-[var(--text-muted)]">Rule 3 — Triage Candidate</span>
             <div className="flex items-center justify-between">
               <span className="font-mono text-xs text-[var(--text-muted)]">Substack Dispatch</span>
               <Badge category="NEWSLETTER" />

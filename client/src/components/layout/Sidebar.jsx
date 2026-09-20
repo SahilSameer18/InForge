@@ -52,7 +52,7 @@ export default function Sidebar() {
       {/* Brand Header */}
       <div className="h-16 flex items-center justify-between px-4 border-b border-[var(--border-subtle)]">
         <div className="flex items-center gap-3 overflow-hidden">
-          <div className="w-8 h-8 rounded-lg bg-[var(--ember)] flex items-center justify-center text-white shrink-0 shadow-sm">
+          <div className="btn-notch w-8 h-8 bg-[var(--ember)] flex items-center justify-center text-white shrink-0 shadow-sm">
             <Flame className="w-5 h-5" />
           </div>
           {!collapsed && (
@@ -88,7 +88,7 @@ export default function Sidebar() {
               to={item.path}
               title={collapsed ? item.label : undefined}
               className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                `btn-notch flex items-center gap-3 px-3 py-2.5 text-sm font-medium transition-colors ${
                   isActive
                     ? "bg-[var(--ember-subtle)] text-[var(--ember)] font-semibold"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]"
@@ -105,7 +105,7 @@ export default function Sidebar() {
       {/* System Status Footer */}
       <div className="p-3 border-t border-[var(--border-subtle)]">
         {!collapsed ? (
-          <div className="flex items-center gap-2 px-2 py-1.5 rounded bg-[var(--bg-secondary)] text-xs text-[var(--text-muted)]">
+          <div className="tag-notch flex items-center gap-2 px-2 py-1.5 bg-[var(--bg-secondary)] text-xs text-[var(--text-muted)]">
             <span className="status-dot status-dot--safe" />
             <span className="truncate font-mono">Guards Active</span>
           </div>

@@ -27,7 +27,7 @@ export function NotFoundPage() {
         <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
           <Link
             to="/"
-            className="w-full sm:w-auto bg-[var(--bg-secondary)] hover:bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-subtle)] px-4 py-2.5 rounded-lg text-xs font-medium transition-colors flex items-center justify-center gap-2 touch-target stamp-press"
+            className="btn-notch w-full sm:w-auto bg-[var(--bg-secondary)] hover:bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-subtle)] px-4 py-2.5 text-xs font-medium transition-colors flex items-center justify-center gap-2 touch-target stamp-press"
           >
             <Home className="w-4 h-4" />
             <span>Return to Home</span>

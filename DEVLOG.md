@@ -26,6 +26,8 @@
 - [Step 1.13: Public Marketing Zone, Comparison Matrix & Auth Entry](#step-113-public-marketing-zone-comparison-matrix--auth-entry)
 - [Step 1.14: Onboarding, Error & Reconnect States](#step-114-onboarding-error--reconnect-states)
 - **Phase 1 Complete (Subphases 1.1 to 1.14 Verified ✅)**
+- [Post-1.14 Hardening: Missing Account Endpoints, Dead Refresh Call & Rate Limiting](#post-114-hardening-missing-account-endpoints-dead-refresh-call--rate-limiting)
+- [Post-1.14 Design Revision: Navy/Platinum Palette, Notched Identity System & Hero/Login Restructure](#post-114-design-revision-navyplatinum-palette-notched-identity-system--herologin-restructure)
 
 ---
 
@@ -539,7 +541,45 @@
   - `node scripts/run-tests.js --phase=1`: All 12 test suites (1.3 to 1.14, 92 assertions total) passed with 0 regressions in 22.63s.
 - **Status:** Completed & Verified ✅
 
+---
 
+### [Post-1.14 Hardening] Missing Account Endpoints, Dead Refresh Call & Rate Limiting
+- **Date:** 2026-09-20
+- **Target Component:** `server/src/controllers/accounts.controller.js`, `server/src/routes/accounts.routes.js`, `server/src/app.js`, `server/src/middlewares/rateLimit.middleware.js`, `client/src/api/client.js`, `Plan.md`
+- **What Was Built:**
+  - **`GET /api/accounts`, `GET /api/accounts/:id`, `DELETE /api/accounts/:id`**: full CRUD surface for connected Gmail accounts was missing entirely despite being specified in `REQUIREMENTS.md`'s endpoint table. `DELETE` is ownership-checked (`findFirst` scoped to `req.user.id` before delete) and relies on the existing `onDelete: Cascade` relations (`EmailRecord`, `SyncState`, `SenderProfile`, `InboxHealthReport`) to clean up dependent rows — no background workers exist yet in this phase, so removing the row is sufficient to halt future syncs.
+  - **`rateLimit.middleware.js`**: `authLimiter` and `syncLimiter` wired onto `/api/auth` and `/api/sync` in `app.js`. `express-rate-limit` had been installed since Phase 1 scaffolding but never mounted anywhere.
+  - **Dead `/auth/refresh` call removed** from `client/src/api/client.js`'s 401 interceptor — the queueing/retry machinery called an endpoint that was never implemented server-side; every 401 silently fell through to logout regardless. Interceptor now calls `logoutCallback()` directly.
+  - Backfilled `Plan.md`'s subphase checkboxes (1.7–1.14) to `[x] ... [COMPLETED ✅]` — several were done in code and verified in the phase-1 test run but never marked complete in the tracker.
+- **Verification & Test Results:**
+  - `node scripts/tests/phase1/test-hardening.js` run directly: 6/6 assertions passed against the live Neon DB, including the `DELETE /api/accounts/:id` disconnect flow and cross-user 404 isolation.
+  - `test-hardening.js` registered in `scripts/run-tests.js`'s `PHASE_1_TESTS` registry (`id: "hardening"`).
+- **Status:** Completed & Verified ✅
+
+---
+
+### [Post-1.14 Design Revision] Navy/Platinum Palette, Notched Identity System & Hero/Login Restructure
+- **Date:** 2026-09-20
+- **Target Component:** `client/src/index.css`, `client/src/components/ui/Button.jsx`, `client/src/components/ui/Badge.jsx`, `client/src/components/ui/Skeleton.jsx`, `client/src/components/layout/*` (Navbar, Sidebar, MobileNav, Footer, Header, SyncIndicator), `client/src/components/inbox/CategoryFilters.jsx`, `client/src/components/marketing/ComparisonTable.jsx`, `client/src/pages/LandingPage.jsx`, `client/src/pages/LoginPage.jsx`, `client/src/pages/HowItWorksPage.jsx`, `client/src/pages/NotFoundPage.jsx`
+- **What Was Built:**
+  - **Token repaint, not a rename:** `--ember` (orange → navy/indigo), `--steel` (blue → platinum/silver), `--brass` (gold → muted slate) had their *values* replaced in both theme blocks; every consumer across ~27 files picked up the new palette automatically since token names and semantic roles (needs-approval / protected / trust) were left unchanged.
+  - **Real elevation:** `.panel` / `.panel-raised` moved from flat `background: var(--bg-primary)` to a gradient (`linear-gradient(160deg, var(--bg-secondary) 0%, var(--bg-primary) 70%)`); shadow tokens re-tinted toward the navy accent instead of flat black. New `.panel-featured` class for one-per-row emphasis (used on the landing "Protected Immunity" card) instead of every card sharing identical treatment.
+  - **Notched-corner identity system:** new `.btn-notch` / `.tag-notch` CSS classes (clip-path hexagonal corner cut) replace the generic `rounded-full` pill / `rounded-xl` rectangle used for every button, badge, brand mark, and nav active-state app-wide — landing/login/how-it-works kicker badges, `Badge.jsx` category tags, `CategoryFilters` tabs, `ComparisonTable`'s outer frame (larger 20px notch via a `--notch` CSS var override), and all four brand-mark instances (Navbar, Sidebar, Footer, LoginPage).
+  - **Landing hero restructure:** removed the rounded-pill "kicker" formula (`The Core Invariant: ...` badge) in favor of a small italic "§1" nameplate mark; replaced the flat colored headline span with an italic accent phrase; moved the product screenshot out of the hero into its own section below (previously competing with the headline); security-invariant row converted from plain icon+text to stamped tags.
+  - **Login page redesign (two iterations):** first pass split the page into two columns but duplicated the homepage's spec-sheet content immediately above the global footer's near-identical "Safety Invariants" list — correctly called out as bad design and reverted. Second pass kept the two-column structure but replaced the right column with "What Happens When You Connect," three new points (read-only scope, deterministic first-pass, human-gated automation) that exist nowhere else on the page.
+  - **Real bugs found and fixed during implementation, not just visual changes:**
+    - `EmailDetailDrawer.jsx` passed `{ signal: controller.signal }` instead of `controller.signal` to `emailsApi.getEmailBody`, so the second positional argument was itself an object rather than the `AbortSignal` — every email-body fetch crashed with `_config.signal.addEventListener is not a function` before reaching the network.
+    - Same component read `email.senderName` / `email.senderEmail`, fields that don't exist in the API response (`EmailRecord.sender` is a combined string) — every email in the drawer showed "Unknown Sender" regardless of real data.
+    - `.safe-bottom` (`padding-bottom: env(safe-area-inset-bottom)`) was silently overriding `py-12`/`p-4` on the footer and drawer action bar whenever combined on the same element, because Tailwind's `utilities` cascade layer always wins over the custom `components` layer regardless of source order — collapsing intended bottom padding to 0 on non-notched screens. The same layer-precedence issue also blocked `border-radius: 0` on `.btn-notch`/`.btn-primary` until `!important` was added.
+    - `Navbar.jsx`'s "Overview"/"How It Works" links had `touch-target` (which only sets `min-height`) without `flex`/`items-center` of their own, so their text sat top-aligned in the 44px box while the adjacent "GitHub" link (which already had `flex items-center`) rendered correctly — visible as vertical misalignment.
+- **Architectural Decisions & Trade-offs:**
+  - *Decision (repaint tokens, don't rename):* kept `--ember`/`--steel`/`--brass` as the variable names despite the colors no longer matching their names, so the fix is a two-block token-value change instead of touching every consumer file individually.
+  - *Decision (not every surface gets notched):* `HowItWorksPage`'s content cards and `ComparisonTable`'s row styling were left `rounded-2xl` on purpose — buttons/tags/brand marks carry the new identity, dense content areas stay visually calm rather than competing for attention.
+- **Verification & Test Results:**
+  - Verified live via the dev server (not just read as code) across all 10 client routes, both themes, and five breakpoints (320/375/768/1024/1440px), using `getBoundingClientRect()`/`getComputedStyle()` DOM measurement as the source of truth wherever the embedded browser tool's screenshot rendering was unreliable at non-native widths.
+  - Confirmed zero uncaught exceptions / React warnings in the console across the full sweep; only network noise from repeated local backend restarts during the session.
+  - No automated test coverage added for this pass — `scripts/tests/phase1/` covers functional/API behavior, not visual/CSS regressions, and none of the phase-1 assertions exercise class names or computed styles.
+- **Status:** Completed & Verified ✅ (manual/live verification only — no automated visual regression coverage exists in this repo)
 
 
 

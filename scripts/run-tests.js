@@ -15,6 +15,7 @@ const PHASE_1_TESTS = [
   { id: "1.12", name: "Adaptive Detail Drawer & Live Sync Trigger", path: "./tests/phase1/test-1.12-drawer.js" },
   { id: "1.13", name: "Public Marketing Zone & Auth Entry", path: "./tests/phase1/test-1.13-public.js" },
   { id: "1.14", name: "Onboarding, Error & Reconnect States", path: "./tests/phase1/test-1.14-states.js" },
+  { id: "hardening", name: "Post-1.14 Hardening & Accounts CRUD", path: "./tests/phase1/test-hardening.js" },
 ];
 
 async function main() {

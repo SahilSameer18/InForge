@@ -61,7 +61,7 @@ export function SkeletonMessage({
         </div>
       </div>
 
-      <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-[10px] font-mono text-[var(--ember)] shrink-0">
+      <div className="tag-notch hidden sm:flex items-center gap-1.5 px-2.5 py-1 bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-[10px] font-mono text-[var(--ember)] shrink-0">
         <IconComponent className="w-3 h-3 text-[var(--ember)] animate-pulse" />
         <span>{badgeText}</span>
       </div>
@@ -97,7 +97,7 @@ export function SkeletonRow({ index = 0 }) {
 
       {/* Badge / Category Column */}
       <div className="flex items-center">
-        <Skeleton className="h-6 w-24 rounded-full" />
+        <Skeleton className="h-6 w-24 tag-notch" />
       </div>
 
       {/* Date Column */}
@@ -176,13 +176,13 @@ export function SkeletonDrawer({
             <Skeleton className="h-3 w-48 opacity-60" />
           </div>
         </div>
-        <Skeleton className="h-6 w-20 rounded-full" />
+        <Skeleton className="h-6 w-20 tag-notch" />
       </div>
 
       {/* Security Classification Pills */}
       <div className="flex items-center gap-2">
-        <Skeleton className="h-6 w-28 rounded-full" />
-        <Skeleton className="h-6 w-32 rounded-full" />
+        <Skeleton className="h-6 w-28 tag-notch" />
+        <Skeleton className="h-6 w-32 tag-notch" />
       </div>
 
       {/* Subject Placeholder */}

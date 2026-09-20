@@ -65,7 +65,7 @@ export function HowItWorksPage() {
     <div className="space-y-20 py-12 md:py-20 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
       {/* Page Header */}
       <section className="text-center space-y-4 max-w-3xl mx-auto">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono bg-[var(--steel-subtle)] text-[var(--steel)] border border-[var(--border-subtle)]">
+        <div className="tag-notch inline-flex items-center gap-1.5 px-3 py-1 text-xs font-mono bg-[var(--steel-subtle)] text-[var(--steel)] border border-[var(--border-subtle)]">
           <ShieldCheck className="w-3.5 h-3.5" />
           <span>Safety Engine Architecture</span>
         </div>
@@ -132,7 +132,7 @@ export function HowItWorksPage() {
                 className="panel p-6 rounded-2xl border border-[var(--border-subtle)] space-y-4 flex flex-col justify-between shadow-sm"
               >
                 <div className="space-y-3">
-                  <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono border font-semibold ${item.badgeClass}`}>
+                  <div className={`tag-notch inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono border font-semibold ${item.badgeClass}`}>
                     <Icon className="w-3.5 h-3.5" />
                     <span>{item.state}</span>
                   </div>

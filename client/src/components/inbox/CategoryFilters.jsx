@@ -30,7 +30,7 @@ export default function CategoryFilters({
             role="tab"
             aria-selected={isActive}
             onClick={() => onSelectCategory(cat.id)}
-            className={`touch-target flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium transition-all duration-150 cursor-pointer shrink-0 border ${
+            className={`btn-notch touch-target flex items-center gap-2 px-3.5 py-2 text-xs font-medium transition-all duration-150 cursor-pointer shrink-0 border ${
               isActive
                 ? "bg-[var(--ember-subtle)] text-[var(--ember)] border-[var(--ember)] font-semibold shadow-xs"
                 : "bg-[var(--bg-primary)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]"

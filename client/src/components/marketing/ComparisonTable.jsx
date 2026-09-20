@@ -41,7 +41,7 @@ export function ComparisonTable() {
   return (
     <div className="w-full space-y-4">
       <div className="text-center max-w-2xl mx-auto space-y-2 pb-2">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono bg-[var(--ember-subtle)] text-[var(--ember)] border border-[var(--border-subtle)]">
+        <div className="tag-notch inline-flex items-center gap-1.5 px-3 py-1 text-xs font-mono bg-[var(--ember-subtle)] text-[var(--ember)] border border-[var(--border-subtle)]">
           <Shield className="w-3.5 h-3.5" />
           <span>Architectural Integrity</span>
         </div>
@@ -53,7 +53,7 @@ export function ComparisonTable() {
         </p>
       </div>
 
-      <div className="panel rounded-2xl border border-[var(--border-subtle)] overflow-hidden shadow-lg">
+      <div className="btn-notch panel border border-[var(--border-subtle)] overflow-hidden shadow-lg" style={{ "--notch": "20px" }}>
         {/* Table Header */}
         <div className="grid grid-cols-1 md:grid-cols-12 border-b border-[var(--border-subtle)] bg-[var(--bg-secondary)] text-xs font-mono uppercase tracking-wider text-[var(--text-muted)]">
           <div className="p-4 md:col-span-4 font-semibold text-[var(--text-primary)]">
@@ -82,14 +82,20 @@ export function ComparisonTable() {
               </div>
 
               {/* Traditional AI Column */}
-              <div className="p-4 md:col-span-4 border-t md:border-t-0 md:border-l border-[var(--border-subtle)] text-[var(--text-secondary)] flex items-start gap-2.5">
-                <X className="w-4 h-4 text-[var(--rust)] shrink-0 mt-0.5" />
+              <div className="p-4 md:col-span-4 border-t md:border-t-0 md:border-l border-[var(--border-subtle)] text-[var(--text-secondary)] flex flex-col sm:flex-row items-start gap-2.5">
+                <span className="tag-notch inline-flex items-center gap-1 px-1.5 py-0.5 text-[9.5px] font-mono uppercase bg-[var(--rust-subtle)] text-[var(--rust)] border border-[var(--rust)]/30 shrink-0">
+                  <X className="w-3 h-3" />
+                  <span>Risk</span>
+                </span>
                 <span className="leading-relaxed">{item.opaqueAi}</span>
               </div>
 
               {/* InForge Column */}
-              <div className="p-4 md:col-span-4 border-t md:border-t-0 md:border-l border-[var(--border-subtle)] text-[var(--text-primary)] bg-[var(--steel-subtle)]/15 font-medium flex items-start gap-2.5">
-                <Check className="w-4 h-4 text-[var(--steel)] shrink-0 mt-0.5" />
+              <div className="p-4 md:col-span-4 border-t md:border-t-0 md:border-l border-[var(--border-subtle)] text-[var(--text-primary)] bg-[var(--steel-subtle)]/15 font-medium flex flex-col sm:flex-row items-start gap-2.5">
+                <span className="tag-notch inline-flex items-center gap-1 px-1.5 py-0.5 text-[9.5px] font-mono uppercase bg-[var(--steel-subtle)] text-[var(--steel)] border border-[var(--steel)]/30 shrink-0">
+                  <Check className="w-3 h-3" />
+                  <span>Guaranteed</span>
+                </span>
                 <span className="leading-relaxed">{item.inforge}</span>
               </div>
             </div>

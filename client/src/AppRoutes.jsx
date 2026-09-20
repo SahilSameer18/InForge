@@ -15,13 +15,15 @@ import SettingsPage from "./pages/SettingsPage.jsx";
 export default function AppRoutes() {
   return (
     <Routes>
-      {/* Public Marketing & Auth Zone */}
+      {/* Public Marketing Zone */}
       <Route element={<PublicLayout />}>
         <Route path="/" element={<LandingPage />} />
         <Route path="/how-it-works" element={<HowItWorksPage />} />
-        <Route path="/login" element={<LoginPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
+
+      {/* Standalone Authentication Screen (50/50 Split Page) */}
+      <Route path="/login" element={<LoginPage />} />
 
       {/* Authenticated Application Zone */}
       <Route element={<ProtectedRoute />}>
