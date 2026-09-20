@@ -22,7 +22,7 @@ This document is the **authoritative technical execution specification** for **P
 
 4. **Fail-Closed Principle**:
    - Any API timeout, rate limit (HTTP 429), parse failure, or missing signal defaults to `REQUIRE_APPROVAL` or `UNCATEGORIZED`, never `ALLOW_AUTO`.
-   - Confidence boundary: Scores strictly `< 0.85` are forced to `REQUIRE_APPROVAL`.
+   - Confidence boundary: Scores strictly `< policy.minConfidence` (default `< 0.9`) are forced to `REQUIRE_APPROVAL`.
 
 5. **Rule 1 Absolute Immunity**:
    - Protected categories (`FINANCIAL`, `SECURITY_ALERT`, `LEGAL`, `EMPLOYMENT`, `GOVERNMENT`) are mechanically immune to auto-archive or auto-trash.
@@ -41,10 +41,11 @@ All Gemini model invocations must use JSON Schema enforcement (Structured Output
 ### 2.1 Gemini Response JSON Schema
 ```json
 {
-  "category": "NEWSLETTER | RECEIPT | PERSONAL | PROMOTIONAL | SPAM | OTHER",
+  "category": "NEWSLETTER | RECEIPT | PERSONAL | PROTECTED | UNCATEGORIZED",
+  "protectedCategory": "FINANCIAL | SECURITY_ALERT | LEGAL | EMPLOYMENT | GOVERNMENT | null",
   "priority": "HIGH | MEDIUM | LOW",
   "confidence": 0.95,
-  "riskLevel": "LOW | MEDIUM | HIGH",
+  "riskLevel": "SAFE | LOW | MEDIUM | CRITICAL",
   "requiresReply": false,
   "suggestedActions": ["LABEL", "ARCHIVE"],
   "reason": "Clear, concise human-readable explanation for the proposed action."
@@ -56,10 +57,11 @@ All Gemini model invocations must use JSON Schema enforcement (Structured Output
 import { z } from "zod";
 
 export const GeminiClassificationSchema = z.object({
-  category: z.enum(["NEWSLETTER", "RECEIPT", "PERSONAL", "PROMOTIONAL", "SPAM", "OTHER"]),
+  category: z.enum(["NEWSLETTER", "RECEIPT", "PERSONAL", "PROTECTED", "UNCATEGORIZED"]),
+  protectedCategory: z.enum(["FINANCIAL", "SECURITY_ALERT", "LEGAL", "EMPLOYMENT", "GOVERNMENT"]).nullable().optional(),
   priority: z.enum(["HIGH", "MEDIUM", "LOW"]),
   confidence: z.number().min(0).max(1),
-  riskLevel: z.enum(["LOW", "MEDIUM", "HIGH"]),
+  riskLevel: z.enum(["SAFE", "LOW", "MEDIUM", "CRITICAL"]),
   requiresReply: z.boolean(),
   suggestedActions: z.array(z.enum(["LABEL", "ARCHIVE", "MARK_READ", "TRASH"])),
   reason: z.string().min(5).max(300),
@@ -72,15 +74,16 @@ export const GeminiClassificationSchema = z.object({
 
 The Safety Engine is a pure, isolated function (`evaluateSafetyDecision`) located in `server/src/services/safetyEngine.service.js`.
 
-### 3.1 Decision Matrix
+### 3.1 Decision Matrix (REQUIREMENTS.md Invariants)
 | Condition / Signal | Action | Safety Engine Decision |
 | :--- | :--- | :--- |
-| `email.isProtected === true` or Protected Category | Any mutation (Archive, Trash) | **`DENY`** |
-| Permanent deletion requested (`TRASH` / Delete) | Delete | **`DENY`** (Out of scope for V1) |
-| Confidence `< policy.minConfidence` (e.g. `< 0.85`) | Any mutation | **`REQUIRE_APPROVAL`** |
-| High Confidence Newsletters / Promotional | `LABEL` + `ARCHIVE` | **`ALLOW_AUTO`** (if user policy allows) |
-| High Confidence Receipts | `LABEL` | **`ALLOW_AUTO`** |
-| Ambiguous / Unrecognized signal | Any | **`REQUIRE_APPROVAL`** (Fail-closed) |
+| `email.isProtected === true` or Protected Category | Any mutation (Archive, Trash, etc.) | **`DENY`** (Rule 1: Protected Immunity) |
+| Permanent deletion requested (`TRASH` / Delete) | Delete | **`DENY`** (Rule 2: Out of scope for V1) |
+| `aiProposal.riskLevel === 'CRITICAL'` | Any mutation | **`DENY`** (Rule 3: Critical Risk Hard Deny) |
+| Confidence `< policy.minConfidence` (default `< 0.9`) | Any mutation | **`REQUIRE_APPROVAL`** (Rule 4: Confidence Gating) |
+| Any action not in `policy.allowedActions` | Any mutation | **`REQUIRE_APPROVAL`** (Rule 5: Action Allowlist) |
+| Confidence `>= policy.minConfidence` on Allowed Actions | `LABEL` / `ARCHIVE` | **`ALLOW_AUTO`** (Rule 6: High-Confidence Automation) |
+| Ambiguous / Unrecognized signal or evaluation error | Any | **`REQUIRE_APPROVAL`** (Fail-Closed Fallback) |
 
 ### 3.2 Double-Approval Race Condition Guard
 When a user approves an `ActionProposal`, multiple concurrent requests (e.g. two open browser tabs) must not double-execute mutations:
@@ -204,7 +207,7 @@ If 0 rows are updated, return HTTP 409 Conflict (*"Proposal has already been pro
   - `scripts/tests/phase2/test-2.7-safety-center.js`
 - **Key Deliverables**:
   - Policy toggle cards for the 5 core protected categories (`FINANCIAL`, `SECURITY_ALERT`, `LEGAL`, `EMPLOYMENT`, `GOVERNMENT`).
-  - Interactive confidence threshold slider (default 0.85).
+  - Interactive confidence threshold slider (default 0.90).
   - Visual invariant callouts explaining why Rule 1 cannot be disabled.
 - **Verification**: Run `node scripts/run-tests.js --test=2.7` testing policy updates, boundary checks, and touch-slider accessibility.
 

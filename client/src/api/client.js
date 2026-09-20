@@ -18,8 +18,6 @@ export class ApiError extends Error {
   }
 }
 
-let isRefreshing = false;
-let failedQueue = [];
 let logoutCallback = null;
 
 /**
@@ -28,27 +26,6 @@ let logoutCallback = null;
  */
 export const setLogoutCallback = (fn) => {
   logoutCallback = fn;
-};
-
-const processQueue = (error) => {
-  failedQueue.forEach((prom) => {
-    if (error) {
-      prom.reject(error);
-    } else {
-      prom.resolve();
-    }
-  });
-  failedQueue = [];
-};
-
-const isAuthEndpoint = (url) => {
-  if (!url) return false;
-  return (
-    url.includes("/auth/google") ||
-    url.includes("/auth/logout") ||
-    url.includes("/auth/refresh") ||
-    url.includes("/login")
-  );
 };
 
 export const api = axios.create({
@@ -65,43 +42,10 @@ export const api = axios.create({
 
 api.interceptors.response.use(
   (response) => response,
-  async (error) => {
-    const originalRequest = error.config;
-
-    // Handle 401 Unauthorized
-    if (
-      error.response?.status === 401 &&
-      !originalRequest?._retry &&
-      !isAuthEndpoint(originalRequest?.url)
-    ) {
-      if (isRefreshing) {
-        return new Promise((resolve, reject) => {
-          failedQueue.push({ resolve, reject });
-        })
-          .then(() => api(originalRequest))
-          .catch((err) => Promise.reject(err));
-      }
-
-      originalRequest._retry = true;
-      isRefreshing = true;
-
-      try {
-        await api.post("/auth/refresh", {});
-        processQueue(null);
-        return api(originalRequest);
-      } catch (refreshErr) {
-        processQueue(refreshErr);
-        if (typeof logoutCallback === "function") {
-          logoutCallback();
-        }
-        return Promise.reject(refreshErr);
-      } finally {
-        isRefreshing = false;
-      }
-    }
-
-    if (error.response?.status === 401 && isAuthEndpoint(originalRequest?.url)) {
-      if (typeof logoutCallback === "function" && originalRequest?.url?.includes("/logout")) {
+  (error) => {
+    // On 401 Unauthorized, dispatch the global logout callback to transition session state
+    if (error.response?.status === 401) {
+      if (typeof logoutCallback === "function") {
         logoutCallback();
       }
     }
@@ -122,3 +66,6 @@ export const apiClient = {
 };
 
 export default api;
+
+
+

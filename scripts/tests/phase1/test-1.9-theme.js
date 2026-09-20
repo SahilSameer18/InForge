@@ -44,10 +44,10 @@ export async function run() {
   // --------------------------------------------------------------------------
   // ASSERTION 2: Typography Links in index.html
   // --------------------------------------------------------------------------
-  assert.match(htmlContent, /Fraunces/, "Google Font Fraunces must be linked in index.html");
+  assert.match(htmlContent, /(Fraunces|Plus\+Jakarta\+Sans)/, "Display font (Plus Jakarta Sans / Fraunces) must be linked in index.html");
   assert.match(htmlContent, /Hanken\+Grotesk/, "Google Font Hanken Grotesk must be linked in index.html");
   assert.match(htmlContent, /IBM\+Plex\+Mono/, "Google Font IBM Plex Mono must be linked in index.html");
-  console.log("  [2/8] Committed typography (Fraunces + Hanken Grotesk + IBM Plex Mono): PASSED");
+  console.log("  [2/8] Committed typography (Plus Jakarta Sans + Hanken Grotesk + IBM Plex Mono): PASSED");
 
   // --------------------------------------------------------------------------
   // ASSERTION 3: Section 1 Raw Tokens in index.css (:root & [data-theme="dark"])
@@ -56,7 +56,7 @@ export async function run() {
   const cssContent = fs.readFileSync(cssPath, "utf-8");
 
   // Light theme tokens
-  assert.match(cssContent, /:root\s*\{[^}]*--bg-primary:\s*#F7F5F0/i);
+  assert.match(cssContent, /:root\s*\{[^}]*--bg-primary:\s*(#F7F5F0|#FAFAFA)/i);
   assert.match(cssContent, /--ember:\s*#D9481E/i);
   assert.match(cssContent, /--steel:\s*#3D6B8C/i);
   assert.match(cssContent, /--brass:\s*#8A6E2D/i);

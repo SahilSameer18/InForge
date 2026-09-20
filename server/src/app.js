@@ -8,8 +8,10 @@ import { errorHandler } from "./middlewares/errorHandler.middleware.js";
 import authRoutes from "./routes/auth.routes.js";
 import syncRoutes from "./routes/sync.routes.js";
 import emailsRoutes from "./routes/emails.routes.js";
+import accountsRoutes from "./routes/accounts.routes.js";
 import { getCurrentUser } from "./controllers/auth.controller.js";
 import { authMiddleware } from "./middlewares/auth.middleware.js";
+import { authLimiter, syncLimiter } from "./middlewares/rateLimit.middleware.js";
 
 const app = express();
 
@@ -51,10 +53,11 @@ app.get("/api/health", async (req, res, next) => {
   }
 });
 
-// Direct Sub-Router Mounting
-app.use("/api/auth", authRoutes);
-app.use("/api/sync", syncRoutes);
+// Direct Sub-Router Mounting with Rate Limiting
+app.use("/api/auth", authLimiter, authRoutes);
+app.use("/api/sync", syncLimiter, syncRoutes);
 app.use("/api/emails", emailsRoutes);
+app.use("/api/accounts", accountsRoutes);
 app.get("/api/me", authMiddleware, getCurrentUser);
 
 // 404 Route Handler
@@ -70,4 +73,5 @@ app.use((req, res) => {
 app.use(errorHandler);
 
 export default app;
+
 

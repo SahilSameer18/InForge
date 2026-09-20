@@ -272,24 +272,25 @@ The core algorithm behind both the initial full sync and every scheduled increme
 | GET | /api/emails/:id | Single email metadata and classification details |
 | GET | /api/emails/:id/body | Live on-demand Gmail body proxy in memory (zero DB writes) |
 
-## 1.7 — Phase 1 Granular Subphases (1.1 → 1.14)
+## 1.7 — Phase 1 Granular Subphases (1.1 → 1.14) [ALL COMPLETED ✅]
 
 Phase 1 is executed across 14 disciplined, test-verified subphases:
 
-- **1.1 Database Schema & Prisma Setup**: Provision Neon PostgreSQL with 10 tables, compound indexes, and native PostgreSQL status enums.
-- **1.2 Express 5 Server Core & Error Handling**: Application boot, Zod environment validation, centralized error middleware, and unified `{ success, message, data }` response envelope.
-- **1.3 AES-256-GCM Token Encryption Vault**: Cryptographic service generating 16-byte random IVs and GCM auth tags for credential storage.
-- **1.4 Google OAuth 2.0 & Session Management**: Offline consent URL generation, token exchange, user and account upsert, default `SafetyPolicy` seeding, and signed JWT session cookies.
-- **1.5 Gmail API Service & Silent Token Refresh**: RFC 2047 MIME decoding, exponential backoff for HTTP 429/503, revocation detection (`invalid_grant`), and transparent token renewal.
-- **1.6 Gmail Delta Sync Engine & History Cursor**: Initial 250-message backfill, incremental sync via `historyId`, stale lock breakout, and cursor invalidation fallback.
-- **Step 0 Prerequisite Schema Migration**: Add `protectedCategory ProtectedCategory?` directly to `EmailRecord` in PostgreSQL before Subphase 1.7 begins.
+- [x] **1.1 Database Schema & Prisma Setup** [COMPLETED ✅]: Provision Neon PostgreSQL with 10 tables, compound indexes, and native PostgreSQL status enums.
+- [x] **1.2 Express 5 Server Core & Error Handling** [COMPLETED ✅]: Application boot, Zod environment validation, centralized error middleware, and unified `{ success, message, data }` response envelope.
+- [x] **1.3 AES-256-GCM Token Encryption Vault** [COMPLETED ✅]: Cryptographic service generating 16-byte random IVs and GCM auth tags for credential storage.
+- [x] **1.4 Google OAuth 2.0 & Session Management** [COMPLETED ✅]: Offline consent URL generation, token exchange, user and account upsert, default `SafetyPolicy` seeding, and signed JWT session cookies.
+- [x] **1.5 Gmail API Service & Silent Token Refresh** [COMPLETED ✅]: RFC 2047 MIME decoding, exponential backoff for HTTP 429/503, revocation detection (`invalid_grant`), and transparent token renewal.
+- [x] **1.6 Gmail Delta Sync Engine & History Cursor** [COMPLETED ✅]: Initial 250-message backfill, incremental sync via `historyId`, stale lock breakout, and cursor invalidation fallback.
+- [x] **Step 0 Prerequisite Schema Migration** [COMPLETED ✅]: Add `protectedCategory ProtectedCategory?` directly to `EmailRecord` in PostgreSQL before Subphase 1.7 begins.
 - [x] **1.7 Tier-1 Deterministic Classifier Engine** [COMPLETED ✅]: Zero-cost regex/header classification with Rule 1 `PROTECTED` precedence, persisting `category`, `isProtected`, and `protectedCategory` directly to `EmailRecord`.
 - [x] **1.8 Emails API Endpoints, Query Layer & Live Body Proxy** [COMPLETED ✅]: Paginated listing with cursor/search/category filters (defaulting to `req.account.id`) and live on-demand body proxying in memory (zero DB writes).
 - [x] **1.9 Client Foundation, "The Forge" Palette & 4-Layer `index.css`** [COMPLETED ✅]: Tailwind v4 4-layer design architecture, canonical Forge tokens (`--bg-primary`, `--ember`, `--steel`, `--brass`, `--rust`), typography, and inline anti-FOUC script.
+- [x] **1.10 Authenticated Shell, Session & Route Protection** [COMPLETED ✅]: Root provider hierarchy, `@container` main workspace, collapsible sidebar, iOS safe-area mobile nav, and zero-CLS skeleton.
 - [x] **1.11 Responsive Grid Rows & Dual-Layout Skeleton Loaders** [COMPLETED ✅]: High-density email list with CSS Grid 4-column to stacked card reflow, WAI-ARIA 1.2 table semantics, custom luxury multi-variant skeletons, and CategoryFilters.
 - [x] **1.12 Adaptive Detail Drawer & Live Sync Trigger** [COMPLETED ✅]: Adaptive 480px slide-over (desktop) and bottom sheet (mobile), live in-memory body proxying, live sync trigger, and custom luxury skeletons across mailbox and auth states.
-- **1.13 Public Marketing Zone & Auth Entry**: Dedicated `PublicLayout`, `Navbar`, `Footer`, `LandingPage` with `ComparisonTable` (zero fake testimonials), and `LoginPage` (no `/signup` route).
-- **1.14 Onboarding, Error & Reconnect States**: `FirstSyncProgress` for initial backfill, sticky `ReconnectBanner` with `--rust` styling for `DISCONNECTED` accounts, and calm OAuth cancel handling.
+- [x] **1.13 Public Marketing Zone & Auth Entry** [COMPLETED ✅]: Dedicated `PublicLayout`, `Navbar`, `Footer`, `LandingPage` with `ComparisonTable` (zero fake testimonials), and `LoginPage` (no `/signup` route).
+- [x] **1.14 Onboarding, Error & Reconnect States** [COMPLETED ✅]: `FirstSyncProgress` for initial backfill, sticky `ReconnectBanner` with `--rust` styling for `DISCONNECTED` accounts, and calm OAuth cancel handling.
 
 ## 1.8 — Edge Cases This Part Must Handle
 
