@@ -71,7 +71,7 @@ export function Navbar() {
               key={link.path}
               to={link.path}
               aria-current={isActive(link.path) ? "page" : undefined}
-              className={`px-3.5 py-1.5 rounded-lg text-sm font-medium font-body transition-colors touch-target ${
+              className={`inline-flex items-center px-3.5 py-1.5 rounded-lg text-sm font-medium font-body transition-colors touch-target ${
                 isActive(link.path)
                   ? "bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-subtle)]"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]"
@@ -154,7 +154,7 @@ export function Navbar() {
                 key={link.path}
                 to={link.path}
                 onClick={() => setMobileMenuOpen(false)}
-                className={`px-3 py-2.5 rounded-lg text-sm font-medium font-body touch-target ${
+                className={`flex items-center px-3 py-2.5 rounded-lg text-sm font-medium font-body touch-target ${
                   isActive(link.path)
                     ? "bg-[var(--bg-secondary)] text-[var(--text-primary)]"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]"

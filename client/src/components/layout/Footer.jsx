@@ -16,7 +16,7 @@ function GithubIcon({ className = "w-3.5 h-3.5" }) {
  */
 export function Footer() {
   return (
-    <footer className="w-full border-t border-[var(--border-subtle)] bg-[var(--bg-secondary)]/50 text-[var(--text-secondary)] py-12 px-4 sm:px-6 lg:px-8 safe-bottom">
+    <footer className="w-full border-t border-[var(--border-subtle)] bg-[var(--bg-secondary)]/50 text-[var(--text-secondary)] pt-12 pb-[calc(3rem+env(safe-area-inset-bottom))] px-4 sm:px-6 lg:px-8">
       <div className="max-w-7xl mx-auto space-y-8">
         {/* Top Grid: Brand & Security Certifications */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
@@ -96,9 +96,9 @@ export function Footer() {
         {/* Bottom Hairline & Copyright */}
         <div className="pt-6 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-mono text-[var(--text-muted)]">
           <p>© {new Date().getFullYear()} InForge. Built with React 19, Tailwind v4 & Express 5.</p>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-center">
             <span>Least-Privilege OAuth (gmail.readonly)</span>
-            <span>•</span>
+            <span className="hidden sm:inline" aria-hidden="true">•</span>
             <span>Fail-Closed Security</span>
           </div>
         </div>

@@ -82,12 +82,12 @@ export function LandingPage() {
                 <Lock className="w-3.5 h-3.5 text-[var(--steel)]" />
                 <span>Zero-Persistence Bodies</span>
               </div>
-              <span>•</span>
+              <span className="hidden sm:inline" aria-hidden="true">•</span>
               <div className="flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-[var(--steel)]" />
                 <span>Least-Privilege (gmail.readonly)</span>
               </div>
-              <span>•</span>
+              <span className="hidden sm:inline" aria-hidden="true">•</span>
               <div className="flex items-center gap-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5 text-[var(--steel)]" />
                 <span>AES-256-GCM Vault</span>

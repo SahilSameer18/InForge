@@ -62,7 +62,7 @@ function EmailDetailContent({
     let isMounted = true;
     const controller = new AbortController();
 
-    emailsApi.getEmailBody(email.id, { signal: controller.signal })
+    emailsApi.getEmailBody(email.id, controller.signal)
       .then((res) => {
         if (!isMounted) return;
         setBodyData(res);
@@ -138,15 +138,15 @@ function EmailDetailContent({
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-10 h-10 rounded-xl bg-[var(--bg-tertiary)] border border-[var(--border-subtle)] flex items-center justify-center font-display font-bold text-sm text-[var(--text-primary)] shrink-0">
-                {getInitials(email.senderName, email.senderEmail)}
+                {getInitials(email.sender, email.senderDomain)}
               </div>
 
               <div className="min-w-0">
                 <h3 className="font-display font-medium text-sm text-[var(--text-primary)] truncate">
-                  {email.senderName || email.senderEmail || "Unknown Sender"}
+                  {email.sender || "Unknown Sender"}
                 </h3>
                 <p className="font-mono text-xs text-[var(--text-muted)] truncate">
-                  {email.senderEmail}
+                  {email.senderDomain ? `@${email.senderDomain}` : ""}
                 </p>
               </div>
             </div>
@@ -268,7 +268,7 @@ function EmailDetailContent({
       </div>
 
       {/* Quick Action Footer Bar */}
-      <div className="p-4 border-t border-[var(--border-subtle)] bg-[var(--bg-secondary)] flex items-center justify-between gap-3 safe-bottom">
+      <div className="p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] border-t border-[var(--border-subtle)] bg-[var(--bg-secondary)] flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Button
             variant="secondary"
