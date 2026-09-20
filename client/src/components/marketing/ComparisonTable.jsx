@@ -53,7 +53,7 @@ export function ComparisonTable() {
         </p>
       </div>
 
-      <div className="panel rounded-2xl border border-[var(--border-subtle)] overflow-hidden shadow-lg bg-[var(--bg-primary)]">
+      <div className="panel rounded-2xl border border-[var(--border-subtle)] overflow-hidden shadow-lg">
         {/* Table Header */}
         <div className="grid grid-cols-1 md:grid-cols-12 border-b border-[var(--border-subtle)] bg-[var(--bg-secondary)] text-xs font-mono uppercase tracking-wider text-[var(--text-muted)]">
           <div className="p-4 md:col-span-4 font-semibold text-[var(--text-primary)]">

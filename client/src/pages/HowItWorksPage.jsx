@@ -89,7 +89,7 @@ export function HowItWorksPage() {
             return (
               <div
                 key={step.number}
-                className="panel p-6 sm:p-8 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] flex flex-col sm:flex-row items-start gap-6 shadow-sm"
+                className="panel p-6 sm:p-8 rounded-2xl border border-[var(--border-subtle)] flex flex-col sm:flex-row items-start gap-6 shadow-sm"
               >
                 <div className="w-12 h-12 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--ember)] shrink-0 font-mono font-bold text-sm">
                   {step.number}
@@ -129,7 +129,7 @@ export function HowItWorksPage() {
             return (
               <div
                 key={item.state}
-                className="panel p-6 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] space-y-4 flex flex-col justify-between shadow-sm"
+                className="panel p-6 rounded-2xl border border-[var(--border-subtle)] space-y-4 flex flex-col justify-between shadow-sm"
               >
                 <div className="space-y-3">
                   <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono border font-semibold ${item.badgeClass}`}>

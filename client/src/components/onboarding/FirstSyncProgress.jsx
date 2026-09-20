@@ -15,7 +15,7 @@ export default function FirstSyncProgress({ onRefresh }) {
       role="status"
       aria-live="polite"
       aria-label="Initial mailbox sync in progress"
-      className="panel p-8 sm:p-12 max-w-2xl mx-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] shadow-sm space-y-8"
+      className="panel p-8 sm:p-12 max-w-2xl mx-auto rounded-2xl border border-[var(--border-subtle)] shadow-sm space-y-8"
     >
       {/* Visual Indicator Hero */}
       <div className="flex flex-col items-center text-center space-y-4">

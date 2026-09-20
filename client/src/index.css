@@ -14,23 +14,26 @@
   --text-secondary: #52525B;
   --text-muted:    #71717A;
 
-  --ember: #D9481E;
-  --ember-hover: #C03E18;
-  --ember-subtle: rgba(217, 72, 30, 0.10);
+  /* Primary accent — deep navy (was ember/orange) */
+  --ember: #4C5FA0;
+  --ember-hover: #3B4D82;
+  --ember-subtle: rgba(76, 95, 168, 0.10);
 
-  --steel: #3D6B8C;
-  --steel-subtle: rgba(61, 107, 140, 0.10);
+  /* Protected/trust accent — platinum (was steel/blue) */
+  --steel: #5B5E68;
+  --steel-subtle: rgba(91, 94, 104, 0.08);
 
-  --brass: #8A6E2D;
-  --brass-subtle: rgba(138, 110, 45, 0.10);
+  /* Neutral tertiary accent — muted slate (was brass/gold) */
+  --brass: #6B7280;
+  --brass-subtle: rgba(107, 114, 128, 0.08);
   --rust: #9E3024;
   --rust-subtle: rgba(158, 48, 36, 0.10);
 
-  /* Tinted shadows — keyed to bg hue, not generic black */
-  --shadow-sm: 0 1px 2px rgba(9,9,11,0.05);
-  --shadow-md: 0 2px 8px rgba(9,9,11,0.07), 0 1px 2px rgba(9,9,11,0.05);
-  --shadow-lg: 0 8px 24px rgba(9,9,11,0.09), 0 2px 6px rgba(9,9,11,0.06);
-  --shadow-xl: 0 16px 40px rgba(9,9,11,0.12), 0 4px 12px rgba(9,9,11,0.07);
+  /* Tinted shadows — keyed to the navy accent, not generic black */
+  --shadow-sm: 0 1px 2px rgba(20,24,34,0.06);
+  --shadow-md: 0 2px 10px rgba(20,24,34,0.07), 0 1px 3px rgba(20,24,34,0.05);
+  --shadow-lg: 0 12px 30px rgba(42,59,92,0.12), 0 3px 10px rgba(20,24,34,0.07);
+  --shadow-xl: 0 20px 48px rgba(42,59,92,0.16), 0 6px 16px rgba(20,24,34,0.08);
 }
 
 [data-theme="dark"] {
@@ -43,23 +46,26 @@
   --text-secondary: #9C9488;
   --text-muted: #615B52;
 
-  --ember: #FF6B3D;
-  --ember-hover: #FF8659;
-  --ember-subtle: rgba(255, 107, 61, 0.14);
+  /* Primary accent — navy/indigo (was ember/orange) */
+  --ember: #7286BE;
+  --ember-hover: #8B9CCB;
+  --ember-subtle: rgba(91, 111, 168, 0.16);
 
-  --steel: #6E93B0;
-  --steel-subtle: rgba(110, 147, 176, 0.14);
+  /* Protected/trust accent — platinum (was steel/blue) */
+  --steel: #B8BCC4;
+  --steel-subtle: rgba(184, 188, 196, 0.12);
 
-  --brass: #C9AD74;
-  --brass-subtle: rgba(201, 173, 116, 0.14);
+  /* Neutral tertiary accent — muted slate (was brass/gold) */
+  --brass: #9AA1AD;
+  --brass-subtle: rgba(154, 161, 173, 0.12);
   --rust: #C0574A;
   --rust-subtle: rgba(192, 87, 74, 0.14);
 
-  /* Dark-mode tinted shadows */
-  --shadow-sm: 0 1px 2px rgba(0,0,0,0.25);
-  --shadow-md: 0 2px 8px rgba(0,0,0,0.30), 0 1px 2px rgba(0,0,0,0.20);
-  --shadow-lg: 0 8px 24px rgba(0,0,0,0.35), 0 2px 6px rgba(0,0,0,0.25);
-  --shadow-xl: 0 16px 40px rgba(0,0,0,0.40), 0 4px 12px rgba(0,0,0,0.30);
+  /* Dark-mode tinted shadows — keyed to the navy accent, not flat black */
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.30);
+  --shadow-md: 0 3px 12px rgba(0,0,0,0.34), 0 1px 3px rgba(0,0,0,0.22);
+  --shadow-lg: 0 14px 36px rgba(76,95,168,0.16), 0 3px 10px rgba(0,0,0,0.32);
+  --shadow-xl: 0 22px 54px rgba(76,95,168,0.20), 0 6px 18px rgba(0,0,0,0.36);
 }
 
 /* -------------------------------------------------------------
@@ -126,6 +132,9 @@
     font-size: var(--text-body);
     line-height: 1.6;
     background-color: var(--bg-primary);
+    background-image: radial-gradient(ellipse 900px 500px at 78% -4%, var(--ember-subtle) 0%, transparent 60%);
+    background-repeat: no-repeat;
+    background-attachment: fixed;
     color: var(--text-primary);
     -webkit-tap-highlight-color: transparent;
     overflow-x: hidden;
@@ -218,11 +227,11 @@
     box-shadow: inset 4px 0 8px -4px var(--ember-subtle);
   }
 
-  /* Base panel — subtle elevation above page surface */
+  /* Base panel — subtle elevation above page surface, gradient not flat fill */
   .panel {
     border-radius: var(--radius-md);
     border-width: 1px;
-    background: var(--bg-primary);
+    background: linear-gradient(160deg, var(--bg-secondary) 0%, var(--bg-primary) 70%);
     border-color: var(--border-subtle);
     box-shadow: var(--shadow-sm);
   }
@@ -231,7 +240,7 @@
   .panel-raised {
     border-radius: var(--radius-md);
     border-width: 1px;
-    background: var(--bg-primary);
+    background: linear-gradient(160deg, var(--bg-secondary) 0%, var(--bg-primary) 70%);
     border-color: var(--border-subtle);
     box-shadow: var(--shadow-md);
     transition: box-shadow var(--ease-fade), transform var(--ease-fade), border-color var(--ease-fade);
@@ -240,6 +249,20 @@
     box-shadow: var(--shadow-lg);
     transform: translateY(-1px);
     border-color: var(--border-strong);
+  }
+
+  /* Featured panel — breaks the uniform card grid on purpose: one
+     deliberately raised, platinum-bordered surface per group, not a
+     repeated box. Use sparingly (one per row/section). */
+  .panel-featured {
+    border-radius: var(--radius-md);
+    border: 1px solid color-mix(in srgb, var(--steel) 32%, transparent);
+    background: linear-gradient(160deg, var(--bg-tertiary) 0%, var(--bg-secondary) 100%);
+    box-shadow: var(--shadow-lg);
+    transition: box-shadow var(--ease-fade), transform var(--ease-fade);
+  }
+  .panel-featured:hover {
+    box-shadow: var(--shadow-xl);
   }
 
   .drawer-panel {

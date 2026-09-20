@@ -128,10 +128,11 @@ export function LandingPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {/* Card 1: Protected */}
-          <div className="panel p-6 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] space-y-4 shadow-lg shadow-[var(--steel)]/5 hover:border-[var(--border-strong)] transition-all">
+          {/* Card 1: Protected — featured, breaks the uniform grid (Rule 1 is the headline invariant) */}
+          <div className="panel-featured p-6 rounded-2xl space-y-4 md:-translate-y-2">
+            <span className="font-mono text-[10px] tracking-wider uppercase text-[var(--steel)]">Rule 1 — Absolute</span>
             <div className="flex items-center justify-between">
-              <span className="font-mono text-xs text-[var(--text-muted)]">Chase Bank</span>
+              <span className="font-mono text-xs text-[var(--text-secondary)]">Chase Bank</span>
               <Badge category="PROTECTED" protectedCategory="FINANCIAL" isProtected={true} />
             </div>
             <h3 className="font-display font-medium text-sm text-[var(--text-primary)]">
@@ -143,7 +144,7 @@ export function LandingPage() {
           </div>
 
           {/* Card 2: Receipt */}
-          <div className="panel p-6 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] space-y-4 shadow-lg shadow-[var(--steel)]/5 hover:border-[var(--border-strong)] transition-all">
+          <div className="panel p-6 rounded-2xl border border-[var(--border-subtle)] space-y-4 shadow-lg shadow-[var(--steel)]/5 hover:border-[var(--border-strong)] transition-all">
             <div className="flex items-center justify-between">
               <span className="font-mono text-xs text-[var(--text-muted)]">Stripe Billing</span>
               <Badge category="RECEIPT" />
@@ -157,7 +158,7 @@ export function LandingPage() {
           </div>
 
           {/* Card 3: Newsletter */}
-          <div className="panel p-6 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] space-y-4 shadow-lg shadow-[var(--steel)]/5 hover:border-[var(--border-strong)] transition-all">
+          <div className="panel p-6 rounded-2xl border border-[var(--border-subtle)] space-y-4 shadow-lg shadow-[var(--steel)]/5 hover:border-[var(--border-strong)] transition-all">
             <div className="flex items-center justify-between">
               <span className="font-mono text-xs text-[var(--text-muted)]">Substack Dispatch</span>
               <Badge category="NEWSLETTER" />

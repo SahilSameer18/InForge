@@ -108,7 +108,7 @@ export default function EmailList({
     <div
       role="table"
       aria-label="Inbox Messages"
-      className="panel rounded-xl overflow-hidden border border-[var(--border-subtle)] shadow-xs bg-[var(--bg-primary)]"
+      className="panel rounded-xl overflow-hidden border border-[var(--border-subtle)] shadow-xs"
     >
       {/* Table Column Header (Visible on Desktop / Compact Grid) */}
       <div

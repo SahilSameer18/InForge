@@ -43,7 +43,7 @@ export function SkeletonMessage({
     <div
       role="status"
       aria-live="polite"
-      className={`panel p-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] flex items-center justify-between gap-4 shadow-sm ${className}`}
+      className={`panel p-4 rounded-xl border border-[var(--border-subtle)] flex items-center justify-between gap-4 shadow-sm ${className}`}
     >
       <div className="flex items-center gap-3 min-w-0">
         <div className="relative flex items-center justify-center shrink-0">
@@ -124,7 +124,7 @@ export function SkeletonTable({
         <SkeletonMessage message={message} subMessage={subMessage} />
       )}
 
-      <div className="panel rounded-xl overflow-hidden border border-[var(--border-subtle)] shadow-sm bg-[var(--bg-primary)]">
+      <div className="panel rounded-xl overflow-hidden border border-[var(--border-subtle)] shadow-sm">
         {showHeader && (
           <div className="hidden @[900px]:grid @[900px]:grid-cols-[200px_1fr_130px_110px] gap-3 px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-secondary)]">
             <Skeleton className="h-3 w-16" />

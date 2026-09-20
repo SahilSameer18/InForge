@@ -19,7 +19,7 @@ export default function EmptyState({
     <div
       role="status"
       aria-label={title}
-      className={`panel p-10 sm:p-14 text-center space-y-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] ${className}`}
+      className={`panel p-10 sm:p-14 text-center space-y-4 rounded-xl border border-[var(--border-subtle)] ${className}`}
     >
       {/* Icon Capsule */}
       <div className="w-14 h-14 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-subtle)] text-[var(--steel)] flex items-center justify-center mx-auto shadow-xs">

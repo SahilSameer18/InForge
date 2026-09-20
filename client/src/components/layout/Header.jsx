@@ -82,7 +82,7 @@ export default function Header({ pageTitle = "Inbox" }) {
 
           {/* Account Dropdown Menu */}
           {menuOpen && (
-            <div className="absolute right-0 mt-2 w-64 rounded-xl panel p-2 shadow-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] z-50 animate-in fade-in-50 duration-100">
+            <div className="absolute right-0 mt-2 w-64 rounded-xl panel p-2 shadow-lg border border-[var(--border-subtle)] z-50 animate-in fade-in-50 duration-100">
               <div className="px-3 py-2 border-b border-[var(--border-subtle)]">
                 <p className="text-xs font-medium text-[var(--text-primary)] truncate">
                   {user?.email}

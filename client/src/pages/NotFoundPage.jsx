@@ -11,7 +11,7 @@ export function NotFoundPage() {
 
   return (
     <div className="min-h-[70vh] flex items-center justify-center p-4">
-      <div className="w-full max-w-md panel p-8 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] text-center space-y-6 shadow-lg">
+      <div className="w-full max-w-md panel p-8 rounded-2xl border border-[var(--border-subtle)] text-center space-y-6 shadow-lg">
         <div className="space-y-2">
           <span className="font-mono text-5xl font-bold text-[var(--ember)]">
             404
