@@ -9,7 +9,7 @@
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon_Serverless-4169E1?style=flat&logo=postgresql&logoColor=white)](https://neon.tech/)
 [![Prisma](https://img.shields.io/badge/Prisma-7.x-2D3748?style=flat&logo=prisma&logoColor=white)](https://www.prisma.io/)
 [![Redis](https://img.shields.io/badge/Redis-Upstash-DC382D?style=flat&logo=redis&logoColor=white)](https://upstash.com/)
-[![Security](https://img.shields.io/badge/Security-AES--256--GCM-D9481E?style=flat&logo=shield&logoColor=white)](https://en.wikipedia.org/wiki/Galois/Counter_Mode)
+[![Security](https://img.shields.io/badge/Security-AES--256--GCM-4C5FA0?style=flat&logo=shield&logoColor=white)](https://en.wikipedia.org/wiki/Galois/Counter_Mode)
 [![Tests](https://img.shields.io/badge/Tests-12%2F12_Suites_Passing-success?style=flat)](scripts/run-tests.js)
 
 ---
@@ -136,7 +136,7 @@ graph TD
     end
 
     subgraph Layer5["Layer 5: Transport Layer"]
-        clientJs["client.js (Axios Instance, withCredentials, 401 Refresh Queue)"]
+        clientJs["client.js (Axios Instance, withCredentials, 401 Logout Interceptor)"]
     end
 
     Layer1 --> Layer2
@@ -148,9 +148,9 @@ graph TD
 ```
 
 ### 4. "The Forge" Visual Identity & 60 FPS Micro-Interactions
-Replaces generic slate/sky templates with a bespoke, purposeful design language:
-- **Tempered Steel & Ember Palette:** Cool tones (`--steel`) indicate automated or protected items; heat tones (`--ember`) signal items requiring human review; `--brass` signals sender trust.
-- **Committed Typography:** `Fraunces` (authoritative slab-serif headlines), `Hanken Grotesk` (clean grotesque UI body), and `IBM Plex Mono` (data metrics, timestamps, and IDs).
+Replaces generic slate/sky templates with a bespoke, purposeful industrial design language:
+- **Slate Navy & Tempered Steel Palette:** Cool tones (`--steel`) indicate automated or protected items; deep slate navy (`--accent-primary`) represents primary interactions and active controls; `--brass` signals sender trust.
+- **Committed Typography:** `Plus Jakarta Sans` (authoritative display headlines), `Hanken Grotesk` (clean grotesque UI body), and `IBM Plex Mono` (data metrics, timestamps, and IDs).
 - **Container-Query Reflow:** Inbox rows reflow dynamically based on container slot width (`@[900px]:grid`), reflowing seamlessly between 4-column desktop tables and mobile stacked cards regardless of sidebar state.
 - **Touch Ergonomics:** Strictly enforced $\ge$44px touch targets (`.touch-target`) and iOS notch safe areas (`.safe-bottom`).
 - **GPU Compositing:** All transitions animate strictly on `opacity` and `transform` (`var(--ease-fade)`, `var(--ease-drawer)`), maintaining 60 FPS on budget hardware.
@@ -171,19 +171,19 @@ Provides tailored, elegant loading states with dynamic status banners and contex
 InForge/
 ├── client/                     # Frontend Application (React 19 + Tailwind v4 + Vite)
 │   ├── src/
-│   │   ├── api/                # Layer 5 (client.js) & Layer 4 API services
+│   │   ├── api/                # client.js, accounts.api.js, auth.api.js, emails.api.js
 │   │   ├── components/
 │   │   │   ├── inbox/          # EmailList, EmailRow, EmailDetailDrawer, CategoryFilters
-│   │   │   ├── layout/         # Sidebar, Header, MobileNav, Navbar, Footer, SyncIndicator
+│   │   │   ├── layout/         # Sidebar, Header, MobileNav, Navbar, Footer, ScrollToTop, SyncIndicator
 │   │   │   ├── marketing/      # ComparisonTable (AI vs InForge Matrix)
-│   │   │   └── ui/             # Skeleton, Badge, Button
+│   │   │   └── ui/             # Skeleton, Badge, Button, Modal, Card
 │   │   ├── context/            # Layer 3 Context providers (Auth, Sync, Theme)
 │   │   ├── hooks/              # Layer 2 Custom hooks (useAuth, useEmails, useSync, useTheme)
-│   │   ├── pages/              # LandingPage, HowItWorksPage, LoginPage, InboxPage, NotFoundPage
+│   │   ├── pages/              # LandingPage, HowItWorksPage, TermsPage, PrivacyPage, LoginPage, InboxPage, SettingsPage, TriagePage, HistoryPage, SafetyPage, NotFoundPage
 │   │   ├── routes/             # ProtectedRoute, PublicLayout, AppRoutes
 │   │   ├── utils/              # Single source of truth constants (NAV_ITEMS)
-│   │   ├── App.jsx             # Root provider hierarchy
-│   │   └── index.css           # 4-Layer Tailwind v4 architecture
+│   │   ├── App.jsx             # Root provider hierarchy with ScrollToTop
+│   │   └── index.css           # 4-Layer Tailwind v4 architecture with --accent-primary tokens
 │   └── vite.config.js          # Proxy and build configuration
 ├── server/                     # Backend API & Worker Engine (Express 5 + Prisma)
 │   ├── prisma/

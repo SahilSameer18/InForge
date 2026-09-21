@@ -25,7 +25,7 @@ const envSchema = z.object({
 
   // Security
   TOKEN_ENCRYPTION_KEY: z.string().optional().default(""),
-  JWT_SECRET: z.string().min(16, "JWT_SECRET must be at least 16 characters").default("dev_jwt_secret_inforge_local_change_in_prod"),
+  JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters. Generate one via 'openssl rand -hex 32'."),
 
   // External APIs & Queues (Parts 2 & 3)
   GEMINI_API_KEY: z.string().optional(),

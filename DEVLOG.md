@@ -581,6 +581,42 @@
   - No automated test coverage added for this pass — `scripts/tests/phase1/` covers functional/API behavior, not visual/CSS regressions, and none of the phase-1 assertions exercise class names or computed styles.
 - **Status:** Completed & Verified ✅ (manual/live verification only — no automated visual regression coverage exists in this repo)
 
+---
+
+### [Anti-Vibe-Coding Audit Remediation] Frontend Intentionality, Semantics & Legal Compliance
+- **Date:** 2026-09-21
+- **Target Component:** `client/src/pages/TermsPage.jsx`, `client/src/pages/PrivacyPage.jsx`, `client/src/pages/LoginPage.jsx`, `client/src/pages/InboxPage.jsx`, `client/src/pages/SettingsPage.jsx`, `client/src/pages/TriagePage.jsx`, `client/src/pages/HistoryPage.jsx`, `client/src/pages/SafetyPage.jsx`, `client/src/pages/NotFoundPage.jsx`, `client/src/pages/HowItWorksPage.jsx`, `client/src/components/inbox/EmailDetailDrawer.jsx`, `client/src/components/inbox/EmailRow.jsx`, `client/src/components/layout/Footer.jsx`, `client/src/api/accounts.api.js`, `client/src/AppRoutes.jsx`, `client/src/index.css`
+- **What Was Remediated:**
+  - **Legal Invariants & OAuth Consent:** Built and mounted `/terms` and `/privacy` routes adhering to Google API Services User Data Policy (least-privilege `gmail.readonly`, zero email body persistence, cascading account token erasure). Linked across Login and Footer surfaces.
+  - **False Claims & Jargon Purged:** Removed unauthorized `"SOC2 Architectural Bounds"` claim from login footer (replaced with factual OAuth & Zero-Persistence copy). Replaced internal architecture jargon `"ENCLAVE v1.0 • ONLINE"` with user-facing `"Read-only token scope"`. Stripped `"to preserve system invariants"` from 404 text.
+  - **False Signals & Motion De-Slop:** Removed misleading `animate-pulse` dots from simulated marketing cards, drawer toolbar, and static badges. Removed the self-naming `"Inspection Drawer"` label.
+  - **Semantic HTML & Bug Fixes:** Fixed duplicate `<h1>` by downgrading email subject in `EmailDetailDrawer.jsx` to `<h2>`. Removed broken `transition-[font-weight]` from `EmailRow.jsx`. Guarded unhandled `onProtect` button in drawer. Made `InboxPage` H2 title dynamic (`"${categoryLabel} Stream"`). Removed `Sparkles` icon and `"Tier-1 Engine"` from toolbar.
+  - **Actionable Settings Surface:** Replaced dead-end stub with connected Gmail account status, AES-256-GCM token encryption state, and a working **Disconnect Mailbox** action wired to `DELETE /api/accounts/:id` via `accounts.api.js` with cascading DB purge.
+  - **Design Token Discipline:** Replaced hardcoded `emerald-*` colors with canonical `--steel` and `--steel-subtle` tokens. Formally defined `.btn-notch` in `index.css`.
+- **Verification & Test Results:**
+  - `npm run build` compiled 1,979 modules with 0 errors in 12.9s.
+  - Live client navigation verified across `/`, `/login`, `/terms`, `/privacy`, `/inbox`, `/settings`, `/triage`, `/history`, `/safety`, `/how-it-works`, `/404`.
+- **Status:** Completed & Verified ✅
+
+---
+
+### [ADR-007] Semantic Token Standardization, Scroll Restoration & Audit Polish
+- **Date:** 2026-09-21
+- **Target Component:** `client/src/index.css`, `client/src/components/layout/ScrollToTop.jsx`, `client/src/components/layout/Sidebar.jsx`, `client/src/components/ui/Skeleton.jsx`, `client/src/components/inbox/EmailDetailDrawer.jsx`, `client/src/App.jsx`, `FOLDER_STRUCTURE.md`
+- **What Was Built & Refactored:**
+  - **Semantic Token Alignment (ADR-007):** Replaced legacy `--ember` naming across `index.css` and all 24 consuming component/page files with semantic tokens: `--accent-primary` (`#4C5FA0`), `--accent-primary-hover` (`#3B4D82`), and `--accent-primary-subtle` (`rgba(76, 95, 168, 0.10)`). Eliminates cognitive mismatch between the slate-navy visual theme and token naming.
+  - **SPA Route Scroll Restoration:** Built [`ScrollToTop.jsx`](file:///c:/Users/HP/Desktop/InForge/client/src/components/layout/ScrollToTop.jsx) and mounted inside `<BrowserRouter>` in [`App.jsx`](file:///c:/Users/HP/Desktop/InForge/client/src/App.jsx). Automatically resets both window scroll (`(0, 0)`) and authenticated dashboard `<main>` scroll container on every route transition.
+  - **Sidebar Collapsed Accessibility:** Added explicit `aria-label={item.label}` on [`Sidebar.jsx`](file:///c:/Users/HP/Desktop/InForge/client/src/components/layout/Sidebar.jsx) `<NavLink>` elements so screen readers announce link targets when the text span is omitted in collapsed mode.
+  - **Motion & Decorative De-Slop:** Removed decorative `animate-pulse` from [`Skeleton.jsx`](file:///c:/Users/HP/Desktop/InForge/client/src/components/ui/Skeleton.jsx) (`SkeletonMessage` icon and `SkeletonAuth` brand flame).
+  - **Drawer Clutter Elimination:** In [`EmailDetailDrawer.jsx`](file:///c:/Users/HP/Desktop/InForge/client/src/components/inbox/EmailDetailDrawer.jsx), moved "Copy Message ID" from top toolbar into the expandable Security Inspection & Headers section. Removed the repetitive, unconditional Zero-Persistence callout box from the email scroll container.
+  - **Documentation Parity:** Synchronized [`FOLDER_STRUCTURE.md`](file:///c:/Users/HP/Desktop/InForge/FOLDER_STRUCTURE.md) with active filesystem (`accounts.api.js`, `ScrollToTop.jsx`, `TermsPage.jsx`, `PrivacyPage.jsx`, `SettingsPage.jsx`).
+- **Verification & Test Results:**
+  - `npm run lint` passed with 0 errors and 0 warnings.
+  - `npm run build` compiled 1,980 modules cleanly in 8.78s with 0 errors.
+- **Status:** Completed & Verified ✅
+
+
+
 
 
 

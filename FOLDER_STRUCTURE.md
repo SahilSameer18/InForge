@@ -16,7 +16,8 @@ client/
 ├── src/
 │   ├── api/                           # Centralized HTTP services & API clients
 │   │   ├── client.js                  # Axios instance (baseURL, withCredentials, 401 interceptor)
-│   │   ├── auth.api.js                # /api/me, /api/accounts, /api/auth/logout
+│   │   ├── auth.api.js                # /api/me, /api/auth/logout
+│   │   ├── accounts.api.js            # /api/accounts (listing, disconnect /api/accounts/:id)
 │   │   ├── emails.api.js              # /api/emails (listing, filters), manual sync trigger
 │   │   ├── proposals.api.js           # /api/recommendations (approve, reject, bulk batch)
 │   │   ├── actions.api.js             # /api/actions, /api/actions/:id/undo (Audit log & rollback)
@@ -42,6 +43,7 @@ client/
 │   │   │   ├── Sidebar.jsx            # Desktop collapsible navigation sidebar (Authenticated)
 │   │   │   ├── Header.jsx             # App bar with user avatar, sync status & account switcher
 │   │   │   ├── MobileNav.jsx          # Mobile bottom navigation bar (responsive mobile-first)
+│   │   │   ├── ScrollToTop.jsx        # Route transition scroll restoration helper
 │   │   │   └── SyncIndicator.jsx      # Live background sync indicator with pulse status
 │   │   │
 │   │   ├── marketing/                 # Public Marketing Components (Subphase 1.13)
@@ -102,11 +104,14 @@ client/
 │   │   ├── LandingPage.jsx            # Public landing & "Connect with Google" OAuth CTA
 │   │   ├── LoginPage.jsx              # Dedicated auth entry & OAuth error/cancel handling
 │   │   ├── HowItWorksPage.jsx         # In-depth Safety Engine walkthrough & reference
+│   │   ├── TermsPage.jsx              # Legal terms of service & read-only OAuth invariants
+│   │   ├── PrivacyPage.jsx            # Data privacy & Google Limited Use policy disclosure
 │   │   ├── NotFoundPage.jsx           # Accessible 404 error page
 │   │   ├── InboxPage.jsx              # Main categorized mailbox view
 │   │   ├── TriagePage.jsx             # AI proposals & review center
 │   │   ├── HistoryPage.jsx            # Audit logs & 1-click undo history
 │   │   ├── SafetyPage.jsx             # Safety guardrails & threshold settings
+│   │   ├── SettingsPage.jsx           # Account management & 1-click mailbox disconnect
 │   │   ├── RepliesPage.jsx            # Reply Radar prioritized drafts
 │   │   └── AnalyticsPage.jsx          # Weekly inbox health report
 │   │

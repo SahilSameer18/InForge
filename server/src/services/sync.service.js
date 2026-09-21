@@ -179,14 +179,27 @@ async function runIncrementalSync(account, client, startHistoryId) {
     `[Sync Engine] Starting incremental sync for account ${account.id} from historyId ${startHistoryId}...`
   );
 
-  let historyData;
+  // Gmail's history.list is itself paginated — a single page (maxResults: 200)
+  // is not guaranteed to cover all pending events. Follow nextPageToken until
+  // exhausted before processing or advancing the cursor, so a busy/inactive
+  // mailbox never silently drops events past the first page.
+  const history = [];
+  let nextHistoryId = null;
+  let pageToken = null;
 
   try {
-    historyData = await listHistory(client, {
-      startHistoryId,
-      maxResults: 200,
-      accountId: account.id,
-    });
+    do {
+      const historyData = await listHistory(client, {
+        startHistoryId,
+        maxResults: 200,
+        pageToken,
+        accountId: account.id,
+      });
+
+      history.push(...(historyData.history || []));
+      nextHistoryId = historyData.historyId || nextHistoryId;
+      pageToken = historyData.nextPageToken || null;
+    } while (pageToken);
   } catch (error) {
     const errorMsg = String(error?.message || "");
     const isHistoryExpired =
@@ -204,8 +217,6 @@ async function runIncrementalSync(account, client, startHistoryId) {
     }
     throw error;
   }
-
-  const { history = [], historyId: nextHistoryId } = historyData;
 
   // Extract newly arrived message IDs and label change sets
   const newArrivalIds = [];
