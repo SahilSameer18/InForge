@@ -20,12 +20,12 @@ export default function FirstSyncProgress({ onRefresh }) {
       {/* Visual Indicator Hero */}
       <div className="flex flex-col items-center text-center space-y-4">
         <div className="relative">
-          <div className="w-16 h-16 rounded-2xl bg-[var(--ember-subtle)] text-[var(--ember)] flex items-center justify-center border border-[var(--ember)]/30 shadow-sm">
+          <div className="w-16 h-16 rounded-2xl bg-[var(--accent-primary-subtle)] text-[var(--accent-primary)] flex items-center justify-center border border-[var(--accent-primary)]/30 shadow-sm">
             <Flame className="w-8 h-8 animate-pulse" />
           </div>
           <span className="absolute -bottom-1 -right-1 flex h-4 w-4">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[var(--ember)] opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-4 w-4 bg-[var(--ember)]"></span>
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[var(--accent-primary)] opacity-75"></span>
+            <span className="relative inline-flex rounded-full h-4 w-4 bg-[var(--accent-primary)]"></span>
           </span>
         </div>
 
@@ -58,7 +58,7 @@ export default function FirstSyncProgress({ onRefresh }) {
 
         {/* Step 2: Delta Sync Backfill */}
         <div className="flex items-center gap-3.5 text-xs">
-          <div className="w-6 h-6 rounded-full bg-[var(--ember-subtle)] text-[var(--ember)] flex items-center justify-center shrink-0">
+          <div className="w-6 h-6 rounded-full bg-[var(--accent-primary-subtle)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
             <RefreshCw className="w-3.5 h-3.5 animate-spin" />
           </div>
           <div className="flex-1 min-w-0">
@@ -67,7 +67,7 @@ export default function FirstSyncProgress({ onRefresh }) {
               {isSyncing ? "Ingesting initial 250 message headers from Gmail..." : "Synchronizing stream..."}
             </p>
           </div>
-          <span className="font-mono text-[10px] text-[var(--ember)] uppercase font-semibold">Active</span>
+          <span className="font-mono text-[10px] text-[var(--accent-primary)] uppercase font-semibold">Active</span>
         </div>
 
         {/* Step 3: Rule 1 Classification */}
@@ -96,7 +96,7 @@ export default function FirstSyncProgress({ onRefresh }) {
         </div>
 
         <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-subtle)] flex items-start gap-3">
-          <ShieldCheck className="w-4 h-4 text-[var(--ember)] shrink-0 mt-0.5" />
+          <ShieldCheck className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
           <div className="space-y-0.5">
             <div className="text-xs font-medium text-[var(--text-primary)]">Rule 1 Invariant Guarantee</div>
             <div className="text-[11px] text-[var(--text-secondary)]">Financial, security, & legal alerts are protected unconditionally.</div>

@@ -47,7 +47,7 @@ export function HowItWorksPage() {
     },
     {
       state: "REQUIRE_APPROVAL",
-      badgeClass: "bg-[var(--ember-subtle)] text-[var(--ember)] border-[var(--border-subtle)]",
+      badgeClass: "bg-[var(--accent-primary-subtle)] text-[var(--accent-primary)] border-[var(--border-subtle)]",
       title: "Human-in-the-Loop Triage",
       desc: "Generated as an ActionProposal in the Triage queue. The user must review the proposed action and explicitly click Approve before anything touches the mailbox.",
       icon: HelpCircle,
@@ -89,9 +89,9 @@ export function HowItWorksPage() {
             return (
               <div
                 key={step.number}
-                className="panel p-6 sm:p-8 rounded-2xl border border-[var(--border-subtle)] flex flex-col sm:flex-row items-start gap-6 shadow-sm"
+                className="panel-raised p-6 sm:p-8 rounded-2xl border border-[var(--border-subtle)] flex flex-col sm:flex-row items-start gap-6 shadow-sm"
               >
-                <div className="w-12 h-12 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--ember)] shrink-0 font-mono font-bold text-sm">
+                <div className="w-12 h-12 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--accent-primary)] shrink-0 font-mono font-bold text-sm">
                   {step.number}
                 </div>
 
@@ -129,7 +129,7 @@ export function HowItWorksPage() {
             return (
               <div
                 key={item.state}
-                className="panel p-6 rounded-2xl border border-[var(--border-subtle)] space-y-4 flex flex-col justify-between shadow-sm"
+                className="panel-raised p-6 rounded-2xl border border-[var(--border-subtle)] space-y-4 flex flex-col justify-between shadow-sm"
               >
                 <div className="space-y-3">
                   <div className={`tag-notch inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono border font-semibold ${item.badgeClass}`}>

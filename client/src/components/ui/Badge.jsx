@@ -20,9 +20,9 @@ const CATEGORY_CONFIG = {
   NEWSLETTER: {
     label: "Newsletter",
     icon: Newspaper,
-    bg: "bg-[var(--ember-subtle)]",
-    text: "text-[var(--ember)]",
-    border: "border-[var(--ember)]/30",
+    bg: "bg-[var(--accent-primary-subtle)]",
+    text: "text-[var(--accent-primary)]",
+    border: "border-[var(--accent-primary)]/30",
     dot: "status-dot--pending",
   },
   PERSONAL: {

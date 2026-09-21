@@ -146,7 +146,7 @@ export default function EmailList({
           >
             {loadingMore ? (
               <>
-                <RefreshCw className="w-3.5 h-3.5 animate-spin text-[var(--ember)]" />
+                <RefreshCw className="w-3.5 h-3.5 animate-spin text-[var(--accent-primary)]" />
                 <span>Loading more messages...</span>
               </>
             ) : (

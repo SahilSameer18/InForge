@@ -15,9 +15,9 @@
   --text-muted:    #71717A;
 
   /* Primary accent — deep navy (was ember/orange) */
-  --ember: #4C5FA0;
-  --ember-hover: #3B4D82;
-  --ember-subtle: rgba(76, 95, 168, 0.10);
+  --accent-primary: #4C5FA0;
+  --accent-primary-hover: #3B4D82;
+  --accent-primary-subtle: rgba(76, 95, 168, 0.10);
 
   /* Protected/trust accent — platinum (was steel/blue) */
   --steel: #5B5E68;
@@ -50,9 +50,9 @@
   --text-muted: #615B52;
 
   /* Primary accent — navy/indigo (was ember/orange) */
-  --ember: #7286BE;
-  --ember-hover: #8B9CCB;
-  --ember-subtle: rgba(91, 111, 168, 0.16);
+  --accent-primary: #7286BE;
+  --accent-primary-hover: #8B9CCB;
+  --accent-primary-subtle: rgba(91, 111, 168, 0.16);
 
   /* Protected/trust accent — platinum (was steel/blue) */
   --steel: #B8BCC4;
@@ -87,9 +87,9 @@
   --color-text-secondary: var(--text-secondary);
   --color-text-muted: var(--text-muted);
 
-  --color-ember: var(--ember);
-  --color-ember-hover: var(--ember-hover);
-  --color-ember-subtle: var(--ember-subtle);
+  --color-accent-primary: var(--accent-primary);
+  --color-accent-primary-hover: var(--accent-primary-hover);
+  --color-accent-primary-subtle: var(--accent-primary-subtle);
   --color-steel: var(--steel);
   --color-steel-subtle: var(--steel-subtle);
   --color-brass: var(--brass);
@@ -123,11 +123,11 @@
  * ------------------------------------------------------------- */
 @layer base {
   *:focus-visible {
-    outline: 2px solid var(--ember);
+    outline: 2px solid var(--accent-primary);
     outline-offset: 2px;
   }
   ::selection {
-    background: var(--ember-subtle);
+    background: var(--accent-primary-subtle);
   }
   * {
     scrollbar-width: thin;
@@ -138,7 +138,7 @@
     font-size: var(--text-body);
     line-height: 1.6;
     background-color: var(--bg-primary);
-    background-image: radial-gradient(ellipse 900px 500px at 78% -4%, var(--ember-subtle) 0%, transparent 60%);
+    background-image: radial-gradient(ellipse 900px 500px at 78% -4%, var(--accent-primary-subtle) 0%, transparent 60%);
     background-repeat: no-repeat;
     background-attachment: fixed;
     color: var(--text-primary);
@@ -204,7 +204,7 @@
     font-weight: 600;
     border-radius: 0 !important;
     clip-path: polygon(var(--notch) 0, 100% 0, 100% calc(100% - var(--notch)), calc(100% - var(--notch)) 100%, 0 100%, 0 var(--notch));
-    background-color: var(--ember);
+    background-color: var(--accent-primary);
     color: white;
     box-shadow: var(--shadow-sm);
     transition: background-color var(--ease-fade), transform var(--ease-fade), box-shadow var(--ease-fade);
@@ -221,7 +221,7 @@
     transform: scale(0.98);
   }
   .btn-primary:hover {
-    background-color: var(--ember-hover);
+    background-color: var(--accent-primary-hover);
     box-shadow: var(--shadow-md);
   }
 
@@ -231,9 +231,17 @@
     width: 0.5rem;
     border-radius: 9999px;
   }
-  .status-dot--pending { background: var(--ember); }
+  .status-dot--pending { background: var(--accent-primary); }
   .status-dot--safe { background: var(--steel); }
   .status-dot--denied { background: var(--rust); }
+
+  /* Notched button / container — signature machined chamfer corners */
+  .btn-notch {
+    --notch: 6px;
+    position: relative;
+    border-radius: 0 !important;
+    clip-path: polygon(var(--notch) 0, 100% 0, 100% calc(100% - var(--notch)), calc(100% - var(--notch)) 100%, 0 100%, 0 var(--notch));
+  }
 
   /* Stamped tag — replaces the generic rounded-full pill-with-dot badge shape */
   .tag-notch {
@@ -263,8 +271,8 @@
   }
   .row-hairline:hover {
     background: var(--bg-secondary);
-    border-left-color: var(--ember);
-    box-shadow: inset 4px 0 8px -4px var(--ember-subtle);
+    border-left-color: var(--accent-primary);
+    box-shadow: inset 4px 0 8px -4px var(--accent-primary-subtle);
   }
 
   /* Base panel — subtle elevation above page surface, gradient not flat fill */
@@ -319,9 +327,9 @@
   }
   .triage-card:hover {
     transform: translateY(-8px) scale(1.015);
-    border-color: var(--ember);
+    border-color: var(--accent-primary);
     box-shadow: 0 20px 48px -8px rgba(76, 95, 168, 0.35),
-                0 0 32px var(--ember-subtle),
+                0 0 32px var(--accent-primary-subtle),
                 inset 0 1px 0 var(--specular);
     z-index: 10;
   }

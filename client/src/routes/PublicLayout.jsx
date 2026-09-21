@@ -9,7 +9,7 @@ import Footer from "../components/layout/Footer.jsx";
  */
 export function PublicLayout() {
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)] transition-colors selection:bg-[var(--ember-subtle)] selection:text-[var(--ember)]">
+    <div className="min-h-screen flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)] transition-colors selection:bg-[var(--accent-primary-subtle)] selection:text-[var(--accent-primary)]">
       <Navbar />
       <main className="flex-1 w-full">
         <Outlet />

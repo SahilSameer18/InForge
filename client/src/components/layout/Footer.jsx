@@ -23,7 +23,7 @@ export function Footer() {
           {/* Brand Column */}
           <div className="md:col-span-2 space-y-3">
             <div className="flex items-center gap-2.5">
-              <div className="btn-notch w-7 h-7 bg-[var(--ember)] flex items-center justify-center text-white shadow-sm">
+              <div className="btn-notch w-7 h-7 bg-[var(--accent-primary)] flex items-center justify-center text-white shadow-sm">
                 <Flame className="w-4 h-4" />
               </div>
               <span className="font-display font-bold text-lg text-[var(--text-primary)]">
@@ -71,6 +71,16 @@ export function Footer() {
               <li>
                 <Link to="/how-it-works" className="hover:text-[var(--text-primary)] transition-colors">
                   How It Works
+                </Link>
+              </li>
+              <li>
+                <Link to="/terms" className="hover:text-[var(--text-primary)] transition-colors">
+                  Terms of Service
+                </Link>
+              </li>
+              <li>
+                <Link to="/privacy" className="hover:text-[var(--text-primary)] transition-colors">
+                  Privacy Policy
                 </Link>
               </li>
               <li>

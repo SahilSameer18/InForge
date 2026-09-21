@@ -61,8 +61,8 @@ export function SkeletonMessage({
         </div>
       </div>
 
-      <div className="tag-notch hidden sm:flex items-center gap-1.5 px-2.5 py-1 bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-[10px] font-mono text-[var(--ember)] shrink-0">
-        <IconComponent className="w-3 h-3 text-[var(--ember)] animate-pulse" />
+      <div className="tag-notch hidden sm:flex items-center gap-1.5 px-2.5 py-1 bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-[10px] font-mono text-[var(--accent-primary)] shrink-0">
+        <IconComponent className="w-3 h-3 text-[var(--accent-primary)]" />
         <span>{badgeText}</span>
       </div>
     </div>
@@ -227,7 +227,7 @@ export function SkeletonShell({
       {/* Sidebar Skeleton (desktop) */}
       <div className="hidden md:flex flex-col w-64 border-r border-[var(--border-subtle)] p-4 space-y-6 bg-[var(--bg-secondary)]">
         <div className="flex items-center gap-2">
-          <Skeleton variant="circular" className="w-8 h-8 bg-[var(--ember)] opacity-80" />
+          <Skeleton variant="circular" className="w-8 h-8 bg-[var(--accent-primary)] opacity-80" />
           <Skeleton className="h-5 w-24" />
         </div>
         <div className="space-y-3 pt-4">
@@ -271,13 +271,13 @@ export function SkeletonAuth({
 }) {
   return (
     <div
-      className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)] flex items-center justify-center p-4 selection:bg-[var(--ember-subtle)]"
+      className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)] flex items-center justify-center p-4 selection:bg-[var(--accent-primary-subtle)]"
       aria-busy="true"
       aria-live="polite"
     >
       <div className="w-full max-w-md panel p-8 flex flex-col items-center text-center space-y-6 border border-[var(--border-subtle)] shadow-xl bg-[var(--bg-primary)]/90 backdrop-blur-md rounded-2xl">
-        {/* Animated Brand Flame */}
-        <div className="w-14 h-14 rounded-2xl bg-[var(--ember)] flex items-center justify-center text-white shadow-lg animate-pulse">
+        {/* Brand Flame */}
+        <div className="w-14 h-14 rounded-2xl bg-[var(--accent-primary)] flex items-center justify-center text-white shadow-lg">
           <Flame className="w-8 h-8" />
         </div>
 
@@ -321,7 +321,7 @@ export function SkeletonSync({
       aria-busy="true"
       aria-live="polite"
     >
-      <RefreshCw className="w-4 h-4 text-[var(--ember)] animate-spin shrink-0" />
+      <RefreshCw className="w-4 h-4 text-[var(--accent-primary)] animate-spin shrink-0" />
       <div className="flex flex-col min-w-0">
         <span className="font-display font-medium text-xs text-[var(--text-primary)] truncate">
           {message}

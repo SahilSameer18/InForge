@@ -15,7 +15,7 @@ export default function AppLayout() {
   const pageTitle = getPageTitle(location.pathname);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[var(--bg-primary)] text-[var(--text-primary)] antialiased selection:bg-[var(--ember-subtle)]">
+    <div className="flex h-screen overflow-hidden bg-[var(--bg-primary)] text-[var(--text-primary)] antialiased selection:bg-[var(--accent-primary-subtle)]">
       {/* Desktop Collapsible Navigation */}
       <Sidebar />
 

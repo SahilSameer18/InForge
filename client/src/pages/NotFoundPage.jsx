@@ -13,14 +13,14 @@ export function NotFoundPage() {
     <div className="min-h-[70vh] flex items-center justify-center p-4">
       <div className="w-full max-w-md panel p-8 rounded-2xl border border-[var(--border-subtle)] text-center space-y-6 shadow-lg">
         <div className="space-y-2">
-          <span className="font-mono text-5xl font-bold text-[var(--ember)]">
+          <span className="font-mono text-5xl font-bold text-[var(--accent-primary)]">
             404
           </span>
           <h1 className="font-display text-2xl font-bold text-[var(--text-primary)] tracking-tight">
             Route Not Found
           </h1>
           <p className="font-body text-xs text-[var(--text-secondary)] leading-relaxed">
-            The page you requested does not exist or has been relocated to preserve system invariants.
+            The page you're looking for doesn't exist.
           </p>
         </div>
 

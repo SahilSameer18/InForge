@@ -41,7 +41,7 @@ export function ComparisonTable() {
   return (
     <div className="w-full space-y-4">
       <div className="text-center max-w-2xl mx-auto space-y-2 pb-2">
-        <div className="tag-notch inline-flex items-center gap-1.5 px-3 py-1 text-xs font-mono bg-[var(--ember-subtle)] text-[var(--ember)] border border-[var(--border-subtle)]">
+        <div className="tag-notch inline-flex items-center gap-1.5 px-3 py-1 text-xs font-mono bg-[var(--accent-primary-subtle)] text-[var(--accent-primary)] border border-[var(--border-subtle)]">
           <Shield className="w-3.5 h-3.5" />
           <span>Architectural Integrity</span>
         </div>

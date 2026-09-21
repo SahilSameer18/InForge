@@ -5,6 +5,8 @@ import AppLayout from "./AppLayout.jsx";
 import LandingPage from "./pages/LandingPage.jsx";
 import HowItWorksPage from "./pages/HowItWorksPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
+import TermsPage from "./pages/TermsPage.jsx";
+import PrivacyPage from "./pages/PrivacyPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
 import InboxPage from "./pages/InboxPage.jsx";
 import TriagePage from "./pages/TriagePage.jsx";
@@ -19,6 +21,8 @@ export default function AppRoutes() {
       <Route element={<PublicLayout />}>
         <Route path="/" element={<LandingPage />} />
         <Route path="/how-it-works" element={<HowItWorksPage />} />
+        <Route path="/terms" element={<TermsPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
 

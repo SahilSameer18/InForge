@@ -28,7 +28,7 @@ export default function MobileNav() {
               className={({ isActive }) =>
                 `touch-target flex flex-col items-center justify-center text-[10px] font-medium transition-colors ${
                   isActive
-                    ? "text-[var(--ember)] font-semibold"
+                    ? "text-[var(--accent-primary)] font-semibold"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 }`
               }

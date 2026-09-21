@@ -93,33 +93,21 @@ function EmailDetailContent({
   return (
     <>
       {/* Mobile Drag Indicator */}
-      <div className="xl:hidden w-full flex justify-center pt-3 pb-1">
+      <div className="xl:hidden w-full flex justify-center pt-3 pb-1" aria-hidden="true">
         <div className="w-12 h-1.5 rounded-full bg-[var(--border-strong)] opacity-60" />
       </div>
 
       {/* Drawer Header Toolbar */}
       <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-subtle)] bg-[var(--bg-secondary)]/70">
         <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-[var(--ember)] animate-pulse" />
-          <span className="font-mono text-xs uppercase tracking-wider text-[var(--text-muted)]">
-            Inspection Drawer
-          </span>
+          <Badge
+            category={email.category}
+            protectedCategory={email.protectedCategory}
+            isProtected={email.isProtected}
+          />
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleCopyId}
-            title="Copy Message ID"
-            className="p-2 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)] transition-colors touch-target stamp-press"
-          >
-            {copiedId ? (
-              <Check className="w-4 h-4 text-[var(--steel)]" />
-            ) : (
-              <Copy className="w-4 h-4" />
-            )}
-          </button>
-
           <button
             type="button"
             onClick={onClose}
@@ -177,12 +165,12 @@ function EmailDetailContent({
 
         {/* Subject Line Headline */}
         <div className="space-y-1">
-          <h1
+          <h2
             id={titleId}
             className="font-display text-xl font-semibold text-[var(--text-primary)] leading-tight tracking-tight"
           >
             {email.subject || "(No Subject)"}
-          </h1>
+          </h2>
           <p className="font-mono text-[10px] text-[var(--text-muted)] truncate">
             ID: {email.id}
           </p>
@@ -203,10 +191,21 @@ function EmailDetailContent({
           </button>
 
           {showHeaders && (
-            <div className="p-3 bg-[var(--bg-primary)] space-y-1.5 font-mono text-[10px] text-[var(--text-secondary)] border-t border-[var(--border-subtle)] break-all">
+            <div className="p-3 bg-[var(--bg-primary)] space-y-2 font-mono text-[10px] text-[var(--text-secondary)] border-t border-[var(--border-subtle)] break-all">
               <div><strong className="text-[var(--text-primary)]">Sender Domain:</strong> {email.senderDomain || "N/A"}</div>
               <div><strong className="text-[var(--text-primary)]">Protection Invariant:</strong> {email.isProtected ? "ACTIVE (Deterministic Rule 1)" : "STANDARD"}</div>
               <div><strong className="text-[var(--text-primary)]">Subcategory:</strong> {email.protectedCategory || "NONE"}</div>
+              <div className="flex items-center justify-between gap-2">
+                <div><strong className="text-[var(--text-primary)]">Message ID:</strong> {email.id}</div>
+                <button
+                  type="button"
+                  onClick={handleCopyId}
+                  className="px-2 py-0.5 rounded text-[10px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] border border-[var(--border-subtle)] inline-flex items-center gap-1 cursor-pointer transition-colors"
+                >
+                  {copiedId ? <Check className="w-3 h-3 text-[var(--steel)]" /> : <Copy className="w-3 h-3" />}
+                  <span>{copiedId ? "Copied" : "Copy"}</span>
+                </button>
+              </div>
               <div><strong className="text-[var(--text-primary)]">Gmail Thread ID:</strong> {email.threadId || "N/A"}</div>
             </div>
           )}
@@ -259,12 +258,6 @@ function EmailDetailContent({
             </div>
           )}
         </div>
-
-        {/* Zero-Persistence Invariant Callout */}
-        <div className="p-3 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-subtle)] flex items-center gap-2 text-[10px] font-mono text-[var(--text-muted)]">
-          <ShieldCheck className="w-3.5 h-3.5 text-[var(--steel)] shrink-0" />
-          <span>Zero-Persistence: Email body proxied in-memory and never written to database.</span>
-        </div>
       </div>
 
       {/* Quick Action Footer Bar */}
@@ -279,7 +272,7 @@ function EmailDetailContent({
             <span>Archive</span>
           </Button>
 
-          {!email.isProtected && (
+          {onProtect && !email.isProtected && (
             <Button
               variant="outline"
               size="sm"

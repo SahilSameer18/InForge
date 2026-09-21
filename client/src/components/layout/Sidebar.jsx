@@ -52,7 +52,7 @@ export default function Sidebar() {
       {/* Brand Header */}
       <div className="h-16 flex items-center justify-between px-4 border-b border-[var(--border-subtle)]">
         <div className="flex items-center gap-3 overflow-hidden">
-          <div className="btn-notch w-8 h-8 bg-[var(--ember)] flex items-center justify-center text-white shrink-0 shadow-sm">
+          <div className="btn-notch w-8 h-8 bg-[var(--accent-primary)] flex items-center justify-center text-white shrink-0 shadow-sm">
             <Flame className="w-5 h-5" />
           </div>
           {!collapsed && (
@@ -86,11 +86,12 @@ export default function Sidebar() {
             <NavLink
               key={item.id}
               to={item.path}
+              aria-label={item.label}
               title={collapsed ? item.label : undefined}
               className={({ isActive }) =>
                 `btn-notch flex items-center gap-3 px-3 py-2.5 text-sm font-medium transition-colors ${
                   isActive
-                    ? "bg-[var(--ember-subtle)] text-[var(--ember)] font-semibold"
+                    ? "bg-[var(--accent-primary-subtle)] text-[var(--accent-primary)] font-semibold"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]"
                 } ${collapsed ? "justify-center" : ""}`
               }

@@ -55,7 +55,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen w-full bg-[var(--bg-primary)] text-[var(--text-primary)] flex flex-col lg:grid lg:grid-cols-2 relative selection:bg-[var(--ember-subtle)]">
+    <div className="min-h-screen w-full bg-[var(--bg-primary)] text-[var(--text-primary)] flex flex-col lg:grid lg:grid-cols-2 relative selection:bg-[var(--accent-primary-subtle)]">
       {/* =========================================================================
           LEFT SECTION: PRODUCT PROOF & ENCLAVE ARCHITECTURE STAGE
           ========================================================================= */}
@@ -67,7 +67,7 @@ export default function LoginPage() {
             className="group flex items-center gap-3 transition-opacity hover:opacity-90"
             aria-label="InForge Home"
           >
-            <div className="btn-notch w-10 h-10 bg-[var(--ember)] flex items-center justify-center text-white shadow-xs transition-transform group-hover:scale-105">
+            <div className="btn-notch w-10 h-10 bg-[var(--accent-primary)] flex items-center justify-center text-white shadow-xs transition-transform group-hover:scale-105">
               <Flame className="w-5 h-5 text-white" />
             </div>
             <div className="flex flex-col">
@@ -81,8 +81,8 @@ export default function LoginPage() {
           </Link>
 
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[11px] font-mono text-[var(--text-secondary)]">
-            <span className="w-2 h-2 rounded-full bg-emerald-500" />
-            <span>ENCLAVE v1.0 • ONLINE</span>
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--steel)]" />
+            <span>Read-only token scope</span>
           </div>
         </div>
 
@@ -93,7 +93,7 @@ export default function LoginPage() {
             <h2 className="font-display text-3xl xl:text-4xl font-semibold tracking-tight text-[var(--text-primary)] leading-[1.2]">
               The AI proposes.
               <br />
-              <span className="text-[var(--ember)]">The deterministic engine</span> disposes.
+              <span className="text-[var(--accent-primary)]">The deterministic engine</span> disposes.
             </h2>
             <p className="font-body text-sm text-[var(--text-secondary)] leading-relaxed">
               InForge isolates your Gmail stream with read-only tokens. Neural models categorize
@@ -105,8 +105,8 @@ export default function LoginPage() {
           <div className="panel-raised rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-5 space-y-4 shadow-sm">
             <div className="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)] text-xs font-mono">
               <span className="flex items-center gap-2 text-[var(--text-primary)] font-medium">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                STREAM TRIAGE SIMULATION
+                <span className="w-2 h-2 rounded-full bg-[var(--steel)]" />
+                STREAM TRIAGE PREVIEW
               </span>
               <span className="px-2 py-0.5 rounded bg-[var(--bg-secondary)] border border-[var(--border-subtle)] text-[10.5px] text-[var(--text-muted)]">
                 gmail.readonly
@@ -117,7 +117,7 @@ export default function LoginPage() {
             <div className="p-3 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-subtle)] space-y-2 text-xs">
               <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
                 <span className="flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
-                  <Mail className="w-3.5 h-3.5 text-[var(--ember)]" />
+                  <Mail className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
                   Stripe &lt;notifications@stripe.com&gt;
                 </span>
                 <span className="font-mono">10:42 AM</span>
@@ -126,7 +126,7 @@ export default function LoginPage() {
                 Monthly Payout & Statement Available (#INV-8492)
               </div>
               <div className="flex items-center gap-2 pt-1 font-mono text-[10.5px]">
-                <span className="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold">
+                <span className="px-1.5 py-0.5 rounded bg-[var(--steel-subtle)] text-[var(--steel)] font-semibold">
                   RECEIPT (98.2%)
                 </span>
                 <span className="text-[var(--text-muted)]">DKIM: PASS</span>
@@ -144,12 +144,12 @@ export default function LoginPage() {
               </div>
               <div className="p-2.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-subtle)] space-y-1">
                 <div className="text-[10px] uppercase text-[var(--text-muted)]">Step 2</div>
-                <div className="text-xs font-bold text-[var(--ember)]">Evaluate</div>
+                <div className="text-xs font-bold text-[var(--accent-primary)]">Evaluate</div>
                 <div className="text-[10.5px] text-[var(--text-secondary)]">Rule Matrix</div>
               </div>
               <div className="p-2.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-subtle)] space-y-1">
                 <div className="text-[10px] uppercase text-[var(--text-muted)]">Step 3</div>
-                <div className="text-xs font-bold text-emerald-500">Dispose</div>
+                <div className="text-xs font-bold text-[var(--steel)]">Dispose</div>
                 <div className="text-[10.5px] text-[var(--text-secondary)]">0 Bytes saved</div>
               </div>
             </div>
@@ -158,7 +158,7 @@ export default function LoginPage() {
           {/* Three Trust Guarantees */}
           <div className="grid grid-cols-3 gap-3 pt-1">
             <div className="p-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] space-y-1.5">
-              <div className="w-7 h-7 rounded-lg bg-[var(--ember-subtle)] flex items-center justify-center text-[var(--ember)]">
+              <div className="w-7 h-7 rounded-lg bg-[var(--accent-primary-subtle)] flex items-center justify-center text-[var(--accent-primary)]">
                 <Lock className="w-3.5 h-3.5" />
               </div>
               <div className="text-xs font-semibold text-[var(--text-primary)]">Read-Only Scope</div>
@@ -168,7 +168,7 @@ export default function LoginPage() {
             </div>
 
             <div className="p-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] space-y-1.5">
-              <div className="w-7 h-7 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-500">
+              <div className="w-7 h-7 rounded-lg bg-[var(--steel-subtle)] flex items-center justify-center text-[var(--steel)]">
                 <ShieldCheck className="w-3.5 h-3.5" />
               </div>
               <div className="text-xs font-semibold text-[var(--text-primary)]">Zero Storage</div>
@@ -191,7 +191,7 @@ export default function LoginPage() {
 
         {/* Bottom: Verified Architecture Footnote */}
         <div className="border-t border-[var(--border-subtle)] pt-4 flex items-center justify-between text-xs text-[var(--text-muted)] font-mono">
-          <span>AES-256 GCM TOKEN VAULT</span>
+          <span>CREDENTIALS ENCRYPTED</span>
           <span>GOOGLE API POLICY COMPLIANT</span>
         </div>
       </section>
@@ -212,7 +212,7 @@ export default function LoginPage() {
 
           {/* Mobile-only InForge Logo */}
           <div className="lg:hidden flex items-center gap-2">
-            <div className="btn-notch w-7 h-7 bg-[var(--ember)] flex items-center justify-center text-white">
+            <div className="btn-notch w-7 h-7 bg-[var(--accent-primary)] flex items-center justify-center text-white">
               <Flame className="w-4 h-4" />
             </div>
             <span className="font-display font-semibold text-sm">InForge</span>
@@ -224,7 +224,7 @@ export default function LoginPage() {
           <div className="panel-raised p-8 sm:p-10 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] shadow-sm space-y-6">
             {/* Brand Header */}
             <div className="space-y-2 text-center">
-              <div className="inline-flex btn-notch w-11 h-11 bg-[var(--ember)] items-center justify-center text-white shadow-xs mx-auto">
+              <div className="inline-flex btn-notch w-11 h-11 bg-[var(--accent-primary)] items-center justify-center text-white shadow-xs mx-auto">
                 <Flame className="w-5 h-5 text-white" />
               </div>
 
@@ -297,7 +297,7 @@ export default function LoginPage() {
               </button>
 
               <div className="flex items-center justify-center gap-1.5 text-[11px] font-mono text-[var(--text-muted)] pt-1">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
+                <ShieldCheck className="w-3.5 h-3.5 text-[var(--steel)]" />
                 <span>Zero-Persistence Architecture • In-Memory Processing</span>
               </div>
             </div>
@@ -310,7 +310,7 @@ export default function LoginPage() {
 
               <div className="space-y-2.5 text-xs text-[var(--text-secondary)] font-body">
                 <div className="flex items-start gap-2.5">
-                  <div className="w-5 h-5 rounded bg-[var(--bg-secondary)] border border-[var(--border-subtle)] flex items-center justify-center text-[10px] font-mono font-bold text-[var(--ember)] shrink-0 mt-0.5">
+                  <div className="w-5 h-5 rounded bg-[var(--bg-secondary)] border border-[var(--border-subtle)] flex items-center justify-center text-[10px] font-mono font-bold text-[var(--accent-primary)] shrink-0 mt-0.5">
                     1
                   </div>
                   <div>
@@ -319,7 +319,7 @@ export default function LoginPage() {
                 </div>
 
                 <div className="flex items-start gap-2.5">
-                  <div className="w-5 h-5 rounded bg-[var(--bg-secondary)] border border-[var(--border-subtle)] flex items-center justify-center text-[10px] font-mono font-bold text-[var(--ember)] shrink-0 mt-0.5">
+                  <div className="w-5 h-5 rounded bg-[var(--bg-secondary)] border border-[var(--border-subtle)] flex items-center justify-center text-[10px] font-mono font-bold text-[var(--accent-primary)] shrink-0 mt-0.5">
                     2
                   </div>
                   <div>
@@ -328,7 +328,7 @@ export default function LoginPage() {
                 </div>
 
                 <div className="flex items-start gap-2.5">
-                  <div className="w-5 h-5 rounded bg-[var(--bg-secondary)] border border-[var(--border-subtle)] flex items-center justify-center text-[10px] font-mono font-bold text-[var(--ember)] shrink-0 mt-0.5">
+                  <div className="w-5 h-5 rounded bg-[var(--bg-secondary)] border border-[var(--border-subtle)] flex items-center justify-center text-[10px] font-mono font-bold text-[var(--accent-primary)] shrink-0 mt-0.5">
                     3
                   </div>
                   <div>
@@ -343,13 +343,21 @@ export default function LoginPage() {
         {/* Bottom: Subdued Footer */}
         <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[var(--text-muted)] border-t border-[var(--border-subtle)] pt-4">
           <div className="flex items-center gap-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-            <span className="font-mono text-[11px]">System Ready • SOC2 Architectural Bounds</span>
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--steel)]" />
+            <span className="font-mono text-[11px]">Google OAuth 2.0 Compliant • Zero-Persistence</span>
           </div>
 
           <div className="flex items-center gap-4 text-[11.5px]">
             <Link to="/how-it-works" className="hover:text-[var(--text-primary)] transition-colors">
               How It Works
+            </Link>
+            <span>•</span>
+            <Link to="/terms" className="hover:text-[var(--text-primary)] transition-colors">
+              Terms
+            </Link>
+            <span>•</span>
+            <Link to="/privacy" className="hover:text-[var(--text-primary)] transition-colors">
+              Privacy
             </Link>
             <span>•</span>
             <span className="text-[var(--text-muted)]">© 2026 InForge Inc.</span>

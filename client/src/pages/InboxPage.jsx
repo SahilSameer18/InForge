@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { Search, X, ShieldAlert, Sparkles, RefreshCw } from "lucide-react";
+import { Search, X, ShieldAlert, RefreshCw } from "lucide-react";
 import { useEmails } from "../hooks/useEmails.js";
 import { useDebounce } from "../hooks/useDebounce.js";
 import { useSync } from "../hooks/useSync.js";
@@ -82,11 +82,10 @@ export default function InboxPage() {
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
         <div>
           <h2 className="font-display text-2xl font-semibold text-[var(--text-primary)] tracking-tight">
-            Protected Mailbox Stream
+            {category
+              ? `${category.charAt(0) + category.slice(1).toLowerCase()} Stream`
+              : "Mailbox Stream"}
           </h2>
-          <p className="font-body text-xs text-[var(--text-secondary)] mt-0.5">
-            Deterministic header & regex categorization with zero persistent body footprint.
-          </p>
         </div>
 
         {/* Search Bar & Action Badges */}
@@ -100,7 +99,7 @@ export default function InboxPage() {
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Search sender, subject..."
               aria-label="Search emails"
-              className="w-full bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-subtle)] focus:border-[var(--ember)] rounded-xl pl-9 pr-8 py-2 text-xs font-body focus:outline-none transition-colors placeholder:text-[var(--text-muted)]"
+              className="w-full bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-subtle)] focus:border-[var(--accent-primary)] rounded-xl pl-9 pr-8 py-2 text-xs font-body focus:outline-none transition-colors placeholder:text-[var(--text-muted)]"
             />
             {searchInput && (
               <button
@@ -122,7 +121,7 @@ export default function InboxPage() {
             disabled={isSyncing}
             className="flex items-center gap-1.5"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin text-[var(--ember)]" : ""}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin text-[var(--accent-primary)]" : ""}`} />
             <span>{isSyncing ? "Syncing..." : "Sync Now"}</span>
           </Button>
 
@@ -143,15 +142,11 @@ export default function InboxPage() {
           className="flex-1"
         />
 
-        <div className="hidden sm:flex items-center gap-3 font-mono text-[11px] text-[var(--text-muted)] shrink-0">
-          {lastSyncedAt && (
+        {lastSyncedAt && (
+          <div className="hidden sm:flex items-center gap-1.5 font-mono text-[11px] text-[var(--text-muted)] shrink-0">
             <span>Updated {new Date(lastSyncedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
-          )}
-          <div className="flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-[var(--ember)]" />
-            <span>Tier-1 Engine</span>
           </div>
-        </div>
+        )}
       </div>
 
       {/* Main Email Table List with Dual Skeletons & Empty States */}

@@ -98,7 +98,7 @@ export default function Header({ pageTitle = "Inbox" }) {
                   Active Mailbox
                 </div>
                 <div className="flex items-center gap-2 px-3 py-2 text-xs rounded-lg bg-[var(--bg-secondary)] text-[var(--text-primary)]">
-                  <Mail className="w-4 h-4 text-[var(--ember)] shrink-0" />
+                  <Mail className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
                   <span className="truncate">{user?.email || "Primary Mailbox"}</span>
                 </div>
               </div>

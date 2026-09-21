@@ -31,7 +31,7 @@ export function LandingPage() {
           <div className="space-y-8 text-left reveal-enter">
             {/* Core Invariant — small nameplate mark, not a kicker pill */}
             <div className="flex items-center gap-3">
-              <span className="font-display italic text-5xl leading-none text-[var(--ember)]/25 select-none" aria-hidden="true">§1</span>
+              <span className="font-display italic text-5xl leading-none text-[var(--accent-primary)]/25 select-none" aria-hidden="true">§1</span>
               <span className="font-mono text-[11px] tracking-[0.15em] uppercase text-[var(--text-muted)]">
                 Deterministic Safety Precedence
               </span>
@@ -40,7 +40,7 @@ export function LandingPage() {
             {/* Display Headline in Fraunces */}
             <h1 className="font-display text-4xl sm:text-6xl lg:text-7xl font-medium text-[var(--text-primary)] tracking-tight leading-[1.08]">
               The AI proposes. <br className="hidden sm:inline" />
-              <em className="font-display italic text-[var(--ember)] font-normal">The Safety Engine</em> disposes.
+              <em className="font-display italic text-[var(--accent-primary)] font-normal">The Safety Engine</em> disposes.
             </h1>
 
             {/* Subtitle */}
@@ -53,7 +53,7 @@ export function LandingPage() {
               {isAuthenticated ? (
                 <Link
                   to="/inbox"
-                  className="w-full sm:w-auto btn-primary touch-target stamp-press flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-xl font-medium text-sm shadow-md shadow-[var(--ember)]/20"
+                  className="w-full sm:w-auto btn-primary touch-target stamp-press flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-xl font-medium text-sm shadow-md shadow-[var(--accent-primary)]/20"
                 >
                   <span>Go to Your Mailbox</span>
                   <ArrowRight className="w-4 h-4" />
@@ -61,7 +61,7 @@ export function LandingPage() {
               ) : (
                 <Link
                   to="/login"
-                  className="w-full sm:w-auto btn-primary touch-target stamp-press flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-xl font-medium text-sm shadow-md shadow-[var(--ember)]/20"
+                  className="w-full sm:w-auto btn-primary touch-target stamp-press flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-xl font-medium text-sm shadow-md shadow-[var(--accent-primary)]/20"
                 >
                   <ShieldCheck className="w-4 h-4" />
                   <span>Connect with Google</span>
@@ -117,7 +117,7 @@ export function LandingPage() {
               </div>
               <div className="flex items-center justify-between py-3.5 text-sm">
                 <span className="text-[var(--text-muted)]">04 — Status</span>
-                <span className="font-mono text-xs text-[var(--ember)]">Guaranteed</span>
+                <span className="font-mono text-xs text-[var(--accent-primary)]">Guaranteed</span>
               </div>
             </div>
           </div>
@@ -129,8 +129,8 @@ export function LandingPage() {
        * ------------------------------------------------------------- */}
       <section className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 reveal-enter reveal-delay-2">
         <div className="relative">
-          <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-[var(--ember)]/30 to-[var(--steel)]/30 blur-xl opacity-70"></div>
-          <div className="relative w-full rounded-2xl overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-secondary)] shadow-2xl shadow-[var(--ember)]/10">
+          <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-[var(--accent-primary)]/30 to-[var(--steel)]/30 blur-xl opacity-70"></div>
+          <div className="relative w-full rounded-2xl overflow-hidden border border-[var(--border-subtle)] bg-[var(--bg-secondary)] shadow-2xl shadow-[var(--accent-primary)]/10">
             <img
               src="/inbox-preview.jpg"
               alt="InForge inbox showing classified emails — Protected, Receipt, and Newsletter categories with a detail drawer open"
@@ -241,7 +241,7 @@ export function LandingPage() {
             <span className="font-mono text-4xl font-bold text-[var(--border-strong)] leading-none shrink-0 select-none">02</span>
             <div className="space-y-1.5 pt-1">
               <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-[var(--ember-subtle)] text-[var(--ember)] flex items-center justify-center shrink-0">
+                <div className="w-7 h-7 rounded-lg bg-[var(--accent-primary-subtle)] text-[var(--accent-primary)] flex items-center justify-center shrink-0">
                   <Zap className="w-4 h-4" />
                 </div>
                 <h3 className="font-display font-bold text-base text-[var(--text-primary)]">
@@ -286,7 +286,7 @@ export function LandingPage() {
        * ------------------------------------------------------------- */}
       <section className="w-full bg-gradient-to-b from-[var(--bg-secondary)]/40 via-[var(--bg-secondary)] to-[var(--bg-primary)] py-16 sm:py-24 border-y border-[var(--border-subtle)]">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-6">
-          <div className="w-12 h-12 rounded-2xl bg-[var(--ember)] flex items-center justify-center text-white mx-auto shadow-lg shadow-[var(--ember)]/30">
+          <div className="w-12 h-12 rounded-2xl bg-[var(--accent-primary)] flex items-center justify-center text-white mx-auto shadow-lg shadow-[var(--accent-primary)]/30">
             <Layers className="w-6 h-6" />
           </div>
 
@@ -303,7 +303,7 @@ export function LandingPage() {
             {isAuthenticated ? (
               <Link
                 to="/inbox"
-                className="btn-primary touch-target stamp-press inline-flex items-center gap-2.5 px-8 py-3.5 rounded-xl font-medium text-sm shadow-md shadow-[var(--ember)]/20"
+                className="btn-primary touch-target stamp-press inline-flex items-center gap-2.5 px-8 py-3.5 rounded-xl font-medium text-sm shadow-md shadow-[var(--accent-primary)]/20"
               >
                 <span>Return to Mailbox</span>
                 <ArrowRight className="w-4 h-4" />
@@ -311,7 +311,7 @@ export function LandingPage() {
             ) : (
               <Link
                 to="/login"
-                className="btn-primary touch-target stamp-press inline-flex items-center gap-2.5 px-8 py-3.5 rounded-xl font-medium text-sm shadow-md shadow-[var(--ember)]/20"
+                className="btn-primary touch-target stamp-press inline-flex items-center gap-2.5 px-8 py-3.5 rounded-xl font-medium text-sm shadow-md shadow-[var(--accent-primary)]/20"
               >
                 <ShieldCheck className="w-4 h-4" />
                 <span>Connect with Google</span>

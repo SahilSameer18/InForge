@@ -47,15 +47,15 @@ export default function EmailRow({ email, isSelected = false, onSelect }) {
       onClick={handleClick}
       onKeyDown={handleKeyDown}
       aria-selected={isSelected}
-      className={`row-hairline group p-4 border-b border-[var(--border-subtle)] transition-all duration-150 cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ember)] focus-visible:z-10 flex flex-col @[900px]:grid @[900px]:grid-cols-[200px_1fr_130px_110px] gap-2.5 @[900px]:items-center ${
+      className={`row-hairline group p-4 border-b border-[var(--border-subtle)] transition-all duration-150 cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] focus-visible:z-10 flex flex-col @[900px]:grid @[900px]:grid-cols-[200px_1fr_130px_110px] gap-2.5 @[900px]:items-center ${
         isSelected
-          ? "bg-[var(--ember-subtle)]/40 border-l-2 border-l-[var(--ember)]"
+          ? "bg-[var(--accent-primary-subtle)]/40 border-l-2 border-l-[var(--accent-primary)]"
           : "bg-[var(--bg-primary)] hover:bg-[var(--bg-secondary)]"
       }`}
     >
       {/* Cell 1: Sender Profile */}
       <div role="cell" className="flex items-center gap-3 min-w-0">
-        <div className="w-8 h-8 rounded-full bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-subtle)] flex items-center justify-center font-mono text-xs font-semibold shrink-0 group-hover:border-[var(--ember)] transition-colors">
+        <div className="w-8 h-8 rounded-full bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-subtle)] flex items-center justify-center font-mono text-xs font-semibold shrink-0 group-hover:border-[var(--accent-primary)] transition-colors">
           {initial}
         </div>
         <div className="flex flex-col truncate min-w-0">
@@ -70,7 +70,7 @@ export default function EmailRow({ email, isSelected = false, onSelect }) {
 
       {/* Cell 2: Subject & Snippet */}
       <div role="cell" className="flex flex-col truncate min-w-0 pr-2">
-        <span className="font-body text-sm font-medium text-[var(--text-primary)] truncate transition-[font-weight] duration-150 group-hover:font-semibold">
+        <span className="font-body text-sm font-medium text-[var(--text-primary)] truncate group-hover:font-semibold">
           {email.subject || "(No Subject)"}
         </span>
         <span className="font-body text-xs text-[var(--text-secondary)] truncate opacity-80">
