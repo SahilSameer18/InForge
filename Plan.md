@@ -375,12 +375,10 @@ This function is the single most important piece of code in the whole project �
 - [x] 1 Structured Output Validator & Gemini AI Service
 Validate all AI output against a strict schema (allowed categories, valid action types, confidence bounds) so malformed AI output never proceeds.
 
-- 2 Tier-2 Classification Pipeline
-
+- [x] 2 Tier-2 Classification Pipeline
 Route only emails that Tier-1 left as UNCATEGORIZED to Gemini — this keeps AI usage low and demonstrates a deliberate cost/latency optimization.
 
-- 3 Safety Engine Core
-
+- [x] 3 Safety Engine Core
 Build the evaluate() function above as a fully unit-testable module, isolated from Gemini and from Express — it should be pure logic taking data in and a decision out.
 
 - 4 Recommendations & Approval Flow

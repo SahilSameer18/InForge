@@ -1,11 +1,17 @@
+import prisma from "../lib/prisma.js";
+import { classifyEmailWithAI } from "./gemini.service.js";
+import {
+  evaluateSafetyDecision,
+  evaluateProposalActions,
+  DECISIONS,
+} from "./safetyEngine.service.js";
+
 /**
- * InForge Tier-1 Deterministic Regex & Rule Classifier Engine
+ * InForge Tier-1 & Tier-2 Hybrid Email Classifier & Safety Engine Bridge
  *
- * Categorizes incoming emails into deterministic categories (PROTECTED, RECEIPT,
- * NEWSLETTER, PERSONAL, UNCATEGORIZED) with zero AI quota consumption.
- *
- * PRECEDENCE INVARIANT:
- * PROTECTED (Rule 1, always wins) > RECEIPT (Rule 2) > NEWSLETTER (Rule 3) > PERSONAL (Rule 4) > UNCATEGORIZED (Rule 5)
+ * Tier-1 Deterministic Regex runs first at $0 token cost.
+ * Tier-2 Gemini AI is invoked strictly for UNCATEGORIZED emails.
+ * Safety Engine deterministically evaluates proposed actions against hard invariants.
  */
 
 // ============================================================================
@@ -294,4 +300,165 @@ export function classifyEmail(email = {}) {
     confidence: 0.50,
     reason: "Ambiguous pattern; deferred to Tier-2 AI classification",
   };
+}
+
+// ============================================================================
+// TIER-2 AI BRIDGE & SAFETY EVALUATION
+// ============================================================================
+
+/**
+ * Full Two-Tier Email Classification Pipeline:
+ * 1. Runs Tier-1 deterministic classifier at 0 token cost.
+ * 2. If UNCATEGORIZED, invokes Tier-2 Gemini AI service.
+ * 3. Enforces that Tier-1 protected flags override any AI claims.
+ * 4. Runs deterministic Safety Engine to produce action decisions.
+ *
+ * @param {Object} params
+ * @param {Object} params.email - { subject, snippet, sender, senderDomain, hasUnsubscribe, precedence }
+ * @param {Array|Object} [params.policies] - User safety policies
+ * @param {Object} [params.options] - Options passed to Gemini service (e.g. mockClient)
+ * @returns {Promise<{
+ *   classification: Object,
+ *   evaluations: Array<Object>,
+ *   isAiTierUsed: boolean
+ * }>}
+ */
+export async function classifyAndTriageEmail({ email, policies = null, options = {} }) {
+  const tier1 = classifyEmail(email);
+
+  // If Tier-1 resolved to a concrete category (Protected, Receipt, Newsletter, Personal),
+  // skip LLM completely (0 tokens, 0 latency)
+  if (tier1.category !== "UNCATEGORIZED") {
+    const suggestedActions = tier1.isProtected
+      ? ["LABEL"]
+      : tier1.category === "NEWSLETTER"
+      ? ["LABEL", "ARCHIVE"]
+      : ["LABEL"];
+
+    const classification = {
+      category: tier1.category,
+      protectedCategory: tier1.protectedCategory,
+      priority: tier1.isProtected ? "HIGH" : "MEDIUM",
+      confidence: tier1.confidence,
+      riskLevel: tier1.isProtected ? "CRITICAL" : "SAFE",
+      requiresReply: tier1.category === "PERSONAL",
+      suggestedActions,
+      reason: tier1.reason,
+      modelVersion: "deterministic-tier1",
+    };
+
+    const evaluations = evaluateProposalActions({
+      email: { ...email, isProtected: tier1.isProtected, protectedCategory: tier1.protectedCategory },
+      classification,
+      policies,
+    });
+
+    return {
+      classification,
+      evaluations,
+      isAiTierUsed: false,
+    };
+  }
+
+  // Tier-2: Email is UNCATEGORIZED -> invoke Gemini structured output service
+  const aiResult = await classifyEmailWithAI(
+    {
+      subject: email.subject,
+      snippet: email.snippet,
+      sender: email.sender,
+      senderDomain: email.senderDomain,
+    },
+    options
+  );
+
+  // PRECEDENCE INVARIANT:
+  // Even if AI claims an email is safe or promotional, Tier-1 protection signals ALWAYS WIN.
+  const isProtected = tier1.isProtected || aiResult.category === "PROTECTED";
+  const protectedCategory = tier1.protectedCategory || aiResult.protectedCategory || null;
+
+  const finalClassification = {
+    category: isProtected ? "PROTECTED" : aiResult.category,
+    protectedCategory,
+    priority: aiResult.priority,
+    confidence: aiResult.confidence,
+    riskLevel: isProtected ? "CRITICAL" : aiResult.riskLevel,
+    requiresReply: aiResult.requiresReply,
+    suggestedActions: isProtected ? ["LABEL"] : aiResult.suggestedActions,
+    reason: aiResult.reason,
+    modelVersion: aiResult.modelVersion || "gemini-tier2",
+  };
+
+  const evaluations = evaluateProposalActions({
+    email: { ...email, isProtected, protectedCategory },
+    classification: finalClassification,
+    policies,
+  });
+
+  return {
+    classification: finalClassification,
+    evaluations,
+    isAiTierUsed: true,
+  };
+}
+
+/**
+ * Persists EmailClassification and ActionProposal records in PostgreSQL.
+ *
+ * @param {Object} params
+ * @param {string} params.emailRecordId - ID of EmailRecord in DB
+ * @param {Object} params.classification - Classification object
+ * @param {Array<Object>} params.evaluations - Evaluated action decisions
+ * @returns {Promise<{ classificationRecord: Object, proposals: Array<Object> }>}
+ */
+export async function persistEmailClassificationAndProposals({
+  emailRecordId,
+  classification,
+  evaluations,
+}) {
+  return await prisma.$transaction(async (tx) => {
+    // 1. Upsert EmailClassification
+    const classificationRecord = await tx.emailClassification.upsert({
+      where: { emailId: emailRecordId },
+      create: {
+        emailId: emailRecordId,
+        category: classification.category,
+        protectedCategory: classification.protectedCategory,
+        priority: classification.priority,
+        riskLevel: classification.riskLevel,
+        confidence: classification.confidence,
+        requiresReply: classification.requiresReply || false,
+        reason: classification.reason,
+        modelVersion: classification.modelVersion || "tier1",
+      },
+      update: {
+        category: classification.category,
+        protectedCategory: classification.protectedCategory,
+        priority: classification.priority,
+        riskLevel: classification.riskLevel,
+        confidence: classification.confidence,
+        requiresReply: classification.requiresReply || false,
+        reason: classification.reason,
+        modelVersion: classification.modelVersion || "tier1",
+      },
+    });
+
+    // 2. Create ActionProposal records for each evaluated action
+    const proposals = [];
+    for (const evaluation of evaluations) {
+      const proposal = await tx.actionProposal.create({
+        data: {
+          emailId: emailRecordId,
+          proposedAction: evaluation.action,
+          reason: evaluation.reason,
+          confidence: evaluation.confidence,
+          riskLevel: evaluation.riskLevel,
+          decision: evaluation.decision, // ALLOW_AUTO | REQUIRE_APPROVAL | DENY
+          status: "PROPOSED",
+        },
+      });
+      proposals.push(proposal);
+    }
+
+    return { classificationRecord, proposals };
+  });
 }

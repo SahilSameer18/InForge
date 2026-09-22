@@ -233,7 +233,7 @@ If 0 rows are updated, return HTTP 409 Conflict (*"Proposal has already been pro
 ## 5. Phase 2 Verification & Acceptance Checklist
 
 - [x] **2.1**: Gemini AI structured output validator parses valid JSON and rejects malformed outputs or prompt injection attacks.
-- [ ] **2.2**: Safety Engine evaluates decisions deterministically with hard `DENY` on protected alerts and delete mutations.
+- [x] **2.2**: Safety Engine evaluates decisions deterministically with hard `DENY` on protected alerts and delete mutations.
 - [ ] **2.3**: Allowlisted Gmail mutations execute with atomic `AuditLog.previousState` snapshotting and 1-click rollback restoration.
 - [ ] **2.4**: Recommendations, safety, and audit REST endpoints pass with database concurrency race condition guards.
 - [ ] **2.5**: Recommendations Hub renders proposal cards with AI reasoning chips, confidence scores, and Approve/Reject triggers.

@@ -649,3 +649,35 @@
   - Registered Phase 2 test harness in `scripts/run-tests.js`.
   - Executed `node scripts/run-tests.js --test=2.1`: **9/9 tests passed with 100% clean assertions** (Zod contract validation, confidence/length boundaries, JSON extractor with code fences, prompt injection isolation, primary model classification, cascade failover on 429, fail-closed on malformed JSON, unconfigured client fallback, and live Google AI Studio classification).
 - **Status:** Completed & Verified ✅
+
+---
+
+### [ADR-010] Subphase 2.2: Deterministic Safety Engine Core & Invariant Rules
+- **Date:** 2026-09-22
+- **Target Component:** `server/src/services/safetyEngine.service.js`, `server/src/services/classifier.service.js`, `scripts/tests/phase2/test-2.2-safety.js`
+- **What Was Built & Established:**
+  - **Deterministic Safety Engine (`safetyEngine.service.js`):** Pure, isolated decision engine evaluating AI and regex classifications against 6 core invariant rules:
+    1. *Rule 1 (Protected Category Mechanical Immunity):* Vetoes (`DENY`) any archive/trash mutation on financial, security alert, legal, employment, or government correspondence.
+    2. *Rule 2 (Permanent Deletion Hard Deny):* Hard `DENY` on all `TRASH` mutations in V1.
+    3. *Rule 3 (Critical Risk Hard Deny):* Hard `DENY` on mutations evaluated at `CRITICAL` risk level.
+    4. *Rule 4 (Confidence Gating):* Forces `REQUIRE_APPROVAL` when confidence is strictly `< minConfidence` (default 0.90).
+    5. *Rule 5 (Action Allowlist):* Forces `REQUIRE_APPROVAL` if action is not in user policy's `allowedActions`.
+    6. *Rule 6 (High-Confidence Automation):* Allows `ALLOW_AUTO` when confidence $\ge$ threshold and action is allowlisted on non-protected categories.
+    7. *Fail-Closed Fallback:* Missing policies, ambiguous signals, or evaluation exceptions default to `REQUIRE_APPROVAL`.
+  - **Tier-1 & Tier-2 Hybrid Pipeline (`classifier.service.js`):**
+    - `classifyAndTriageEmail`: Skips AI model on Tier-1 matches ($0 token cost), calls Gemini strictly for `UNCATEGORIZED` mail, and guarantees that Tier-1 deterministic protection flags always override AI hallucinations.
+    - `persistEmailClassificationAndProposals`: Transactionally writes `EmailClassification` and `ActionProposal` records into PostgreSQL.
+- **Verification & Test Results:**
+  - Executed `node scripts/run-tests.js --test=2.2`: **9/9 tests passed with 100% clean assertions** in 3.48s:
+    - Rule 1 Immunity (Financial statement archive $\to$ `DENY`) ✅
+    - Rule 1 Immunity (Security alert / 2FA archive $\to$ `DENY`) ✅
+    - Rule 2 Invariant (`TRASH` permanent deletion $\to$ `DENY`) ✅
+    - Rule 3 Invariant (Critical risk level archive $\to$ `DENY`) ✅
+    - Rule 4 Confidence gating (0.89 $\to$ `REQUIRE_APPROVAL`, 0.90 $\to$ `ALLOW_AUTO`) ✅
+    - Rule 5 Action allowlist (Unallowlisted action $\to$ `REQUIRE_APPROVAL`) ✅
+    - Rule 6 High-confidence automation (Allowed action + high conf $\to$ `ALLOW_AUTO`) ✅
+    - Adversarial Invariant (Bank email: Tier-1 overrides simulated AI hallucination, Safety Engine denies archive) ✅
+    - Live database persistence (`EmailClassification` & `ActionProposal` in Neon PostgreSQL) ✅
+  - Full Phase 2 regression suite (`node scripts/run-tests.js --phase=2`): **2 passed, 0 failed** in 15.64s.
+- **Status:** Completed & Verified ✅
+

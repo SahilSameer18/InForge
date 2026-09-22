@@ -588,6 +588,12 @@ Direct DOM manipulation is expensive because reading/writing layout properties t
 **Answer:**
 In serverless environments, traditional connection pools fail because each ephemeral function creates new TCP connections, quickly exhausting PostgreSQL's `max_connections` limit. InForge uses Neon's connection pooler with the `@prisma/adapter-neon` WebSocket driver. Instead of raw TCP sockets, it tunnels SQL queries over a single persistent WebSocket (`ws`) connection to Neon's PgBouncer edge proxy, supporting thousands of concurrent operations with negligible connection overhead.
 
+#### Q2.3: Why did you build a pure deterministic Safety Engine in code rather than using LLM guardrail libraries (like LlamaGuard or NeMo Guardrails)?
+**Answer:**
+1. **The Fallacy of "LLM Checking an LLM":** LLM-based guardrails use probabilistic natural language models to inspect other probabilistic models. They add 300–800ms of latency, cost additional tokens, and can still hallucinate, misinterpret boundary conditions, or fall victim to indirect prompt injections.
+2. **Mechanical Immunity (Rule 1):** In an automated inbox assistant, bank alerts, 2FA codes, court summons, and payroll notices must NEVER be accidentally archived or deleted. A probabilistic model might misclassify a 2FA email as "promotional" if the email says "Get 20% off after signing in". A pure deterministic function (`evaluateSafetyDecision`) evaluates strict Boolean invariants. If `isProtected === true` or the category is `PROTECTED`, it returns `DENY` unconditionally at 0 latency and $0 cost.
+3. **Auditability & Zero Side Effects:** Pure functions have no external dependencies, no network latency, and are 100% unit-testable with deterministic edge-case tables. Staff engineers and interviewers value this pattern because it demonstrates mature architectural restraint: using AI strictly where generative intelligence is required, and using code-level invariants where mathematical safety is non-negotiable.
+
 ---
 
 ### Level 3: Senior System Design & Architecture
