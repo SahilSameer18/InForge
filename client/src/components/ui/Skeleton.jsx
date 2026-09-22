@@ -76,7 +76,7 @@ export function SkeletonMessage({
 export function SkeletonRow({ index = 0 }) {
   return (
     <div
-      className="p-4 border-b border-[var(--border-subtle)] bg-[var(--bg-primary)] flex flex-col @[900px]:grid @[900px]:grid-cols-[200px_1fr_130px_110px] gap-3 @[900px]:items-center animate-in fade-in duration-200"
+      className="p-4 border-b border-[var(--border-subtle)] bg-[var(--bg-primary)] flex flex-col @table:grid @table:grid-cols-[200px_1fr_130px_110px] gap-3 @table:items-center animate-in fade-in duration-200"
       style={{ animationDelay: `${index * 50}ms` }}
       aria-hidden="true"
     >
@@ -101,7 +101,7 @@ export function SkeletonRow({ index = 0 }) {
       </div>
 
       {/* Date Column */}
-      <div className="flex items-center @[900px]:justify-end">
+      <div className="flex items-center @table:justify-end">
         <Skeleton className="h-3 w-16" />
       </div>
     </div>
@@ -126,7 +126,7 @@ export function SkeletonTable({
 
       <div className="panel rounded-xl overflow-hidden border border-[var(--border-subtle)] shadow-sm">
         {showHeader && (
-          <div className="hidden @[900px]:grid @[900px]:grid-cols-[200px_1fr_130px_110px] gap-3 px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-secondary)]">
+          <div className="hidden @table:grid @table:grid-cols-[200px_1fr_130px_110px] gap-3 px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-secondary)]">
             <Skeleton className="h-3 w-16" />
             <Skeleton className="h-3 w-28" />
             <Skeleton className="h-3 w-20" />

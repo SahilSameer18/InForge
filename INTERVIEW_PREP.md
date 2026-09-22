@@ -129,7 +129,8 @@ export default function ScrollToTop() {
 - **InForge’s Zero-CLS Solution:** InForge built dual-layout skeleton loaders (`SkeletonRow`) that match the exact CSS Grid dimensions of real data:
   ```css
   /* Dual-Layout Email Row Skeleton mirrors EmailRow precisely */
-  @[900px]:grid-cols-[200px_1fr_130px_110px]
+  /* Defined via --container-table: 900px in @theme tokens */
+  @table:grid-cols-[200px_1fr_130px_110px]
   ```
   When the real data resolves, it occupies the exact pixel envelope pre-reserved by the skeleton, producing **CLS = 0.00**.
 
@@ -205,6 +206,7 @@ flowchart TD
     Tier2 --> Safety
     Safety -->|ALLOW_AUTO| Exec
     Safety -->|REQUIRE_APPROVAL| Postgres
+    Safety -->|DENY: Hard Invariant Veto| Blocked["Blocked (Zero Mutation / Rejection)"]
 
     Exec <-->|Apply Labels / Archive| GmailAPI
     Exec -->|Snapshot beforeState| Postgres
@@ -371,19 +373,22 @@ BullMQ enforces uniqueness on `jobId`. Even if the first job is added late, any 
 - **The Failure Mode (HTTP 404 History Expired):**
   Gmail only retains history records for approximately 30 days. If an account has been idle or offline for longer, Gmail returns `HTTP 404 (History id not found)`.
 - **The Self-Healing Recovery:**
-  InForge catches the 404 error, marks the cursor stale, falls back to a bounded date-range backfill (`q: "newer_than:7d"`), and updates `SyncState` with the latest valid `historyId` without crashing or duplicating records.
+  InForge catches the 404 error, marks the cursor expired, falls back to a clean reconciliation backfill (`runInitialSync`, paginating up to 250 messages), and updates `SyncState` with the latest valid `historyId` from Gmail's mailbox profile without crashing or duplicating records.
 
 ---
 
-### 4.4 Bounded Exponential Backoff with Jitter
+### 4.4 Bounded Exponential Backoff with Jitter (Equal Jitter vs Full Jitter)
 
-When interacting with Google APIs, rate limits (HTTP 429) and temporary service outages (HTTP 503) are inevitable. Standard exponential backoff causes the **Thundering Herd Problem** (all retry requests fire at the exact same millisecond).
+When interacting with Google APIs, rate limits (HTTP 429) and temporary service outages (HTTP 503) are inevitable. Standard deterministic exponential backoff causes the **Thundering Herd Problem** (all concurrent retry requests fire at the exact same millisecond).
 
-InForge applies **Full Jitter**:
-$$T_{\text{wait}} = \text{random}(0, \min(T_{\text{max}}, T_{\text{base}} \times 2^{\text{attempt}}))$$
+Following the canonical AWS Architecture patterns for jitter:
+- **Full Jitter:** $T_{\text{wait}} = \text{random}(0, \min(T_{\text{max}}, T_{\text{base}} \times 2^{\text{attempt}}))$. Used in InForge's `gemini.service.js` for generative AI retries.
+- **Equal Jitter:** Keeps half the backoff deterministic and jits the other half:
+  $$T_{\text{wait}} = \frac{T_{\text{exp}}}{2} + \text{random}\left(0, \frac{T_{\text{exp}}}{2}\right)$$
+  Used in InForge's `gmail.service.js` to ensure a predictable minimum spacing while breaking up stampeding herds.
 
 ```javascript
-// server/src/services/gmail.service.js
+// server/src/services/gmail.service.js — Equal Jitter implementation
 async function executeWithRetry(apiFn, maxRetries = 4, baseDelayMs = 500) {
   for (let attempt = 0; attempt < maxRetries; attempt++) {
     try {
@@ -398,6 +403,7 @@ async function executeWithRetry(apiFn, maxRetries = 4, baseDelayMs = 500) {
         : null;
 
       const exponentialBackoff = Math.min(baseDelayMs * Math.pow(2, attempt), 8000);
+      // Equal Jitter: guaranteed minimum delay + random variance
       const delay = retryAfter || (exponentialBackoff / 2 + Math.random() * (exponentialBackoff / 2));
 
       await new Promise((resolve) => setTimeout(resolve, delay));
@@ -470,7 +476,7 @@ AES-256-GCM:  Confidentiality AND Authenticity (AEAD - Authenticated Encryption 
 2. **Implementation Specification (`crypto.service.js`):**
    - Cipher: `aes-256-gcm`.
    - Key: 256 bits (32 bytes) stored in `TOKEN_ENCRYPTION_KEY`.
-   - IV (Initialization Vector): Fresh 12-byte cryptographically secure random buffer (`crypto.randomBytes(12)`) generated per record.
+   - IV (Initialization Vector): Fresh 16-byte cryptographically secure random buffer (`crypto.randomBytes(16)`) generated per record. *(System Design Note: While NIST SP 800-38D specifically recommends 96-bit/12-byte nonces for GCM mode counter optimization, InForge's current tested implementation uses a 16-byte IV; migrating to 12 bytes is scheduled alongside future token key-rotation cycles).*
    - Storage Format: `iv_hex:auth_tag_hex:ciphertext_hex`.
 
 ---
@@ -547,7 +553,15 @@ Google Cloud categorizes `mail.google.com` as a **Restricted Scope**, which mand
 
 #### Q1.1: Walk me through the Google OAuth 2.0 Authorization Code flow implemented in this project.
 **Answer:**
-1. **User Initiates Login:** The user clicks "Connect with Google". The React client calls `GET /api/auth/google/url`. The server generates a Google OAuth consent URL configured with `access_type: 'offline'`, `prompt: 'consent'`, and `scope: ['gmail.readonly', 'userinfo.email']`.
+1. **User Initiates Login:** The user clicks "Connect with Google". The React client calls `GET /api/auth/google/url`. The server generates a Google OAuth consent URL configured with `access_type: 'offline'`, `prompt: 'consent'`, and canonical scope URIs:
+   ```javascript
+   scope: [
+     "https://www.googleapis.com/auth/gmail.readonly",
+     "https://www.googleapis.com/auth/gmail.modify",
+     "https://www.googleapis.com/auth/userinfo.email",
+     "https://www.googleapis.com/auth/userinfo.profile",
+   ]
+   ```
 2. **Consent & Redirect:** The user is redirected to Google's consent screen. Upon granting permission, Google redirects the browser back to our backend callback endpoint:
    `GET /api/auth/google/callback?code=4/0Af...`
 3. **Token Exchange:** The Express backend receives the one-time `code` and exchanges it with Google's token endpoint (`oauth2Client.getToken(code)`). Google returns an `access_token` (expires in 1 hour) and a long-lived `refresh_token`.
@@ -673,7 +687,7 @@ Every action proposal executed on Gmail writes an immutable before-state snapsho
 When the user clicks "Undo":
 1. The server reads `previousState`.
 2. It calls `gmail.users.messages.modify` to re-apply the prior label array (e.g. adding `INBOX` back).
-3. It updates `AuditLog.reverted = true` and `AuditLog.revertedAt = new Date()`.
+3. It updates `AuditLog.reverted = true` in PostgreSQL via `audit.service.js` (with a `revertedAt` timestamp recommended for extended temporal audit hygiene).
 4. It restores the client UI optimistically.
 
 #### Q3.2: How would you scale InForge to support 100,000 active Gmail users without exceeding Google API quotas?
@@ -685,7 +699,7 @@ When the user clicks "Undo":
 
 #### Q3.3: How does InForge ensure idempotency and prevent double-undo anomalies in 1-Click Rollback?
 **Answer:**
-1. **State Machine Invariant:** Every `AuditLog` row possesses a `reverted` boolean and `revertedAt` timestamp. When `rollbackAction({ auditLogId, userId })` is invoked, it verifies the state machine before executing any side effects:
+1. **State Machine Invariant:** Every `AuditLog` row maintains a `reverted: Boolean` state flag. When `rollbackAction({ auditLogId, userId })` is invoked, it verifies the state machine before executing any side effects:
    ```javascript
    if (auditLog.reverted) {
      throw new Error("Action has already been reverted");
@@ -693,7 +707,7 @@ When the user clicks "Undo":
    ```
 2. **Strict Tenant Ownership Verification:** To prevent Insecure Direct Object References (IDOR), the service verifies that `auditLog.userId === userId` before touching any Gmail API socket or email record.
 3. **Atomic Transactional State Finalization:**
-   Once the inverse Gmail label diff succeeds, the database updates `AuditLog.reverted = true` and `AuditLog.revertedAt = new Date()` atomically alongside `EmailRecord.labels`. If a user rapidly double-clicks "Undo" within 50ms, the second request immediately reads `reverted: true` and is rejected with an explanatory error, guaranteeing zero duplicate Gmail mutations.
+   Once the inverse Gmail label diff succeeds, the database updates `AuditLog.reverted = true` via `markAuditLogReverted()` atomically alongside `EmailRecord.labels`. If a user rapidly double-clicks "Undo" within 50ms, the second request immediately reads `reverted: true` and is rejected with an explanatory error, guaranteeing zero duplicate Gmail mutations.
 
 #### Q3.4: How did you prevent the "Human Approval Bypass" vulnerability and race conditions when approving AI proposals?
 **Answer:**
@@ -717,13 +731,20 @@ When the user clicks "Undo":
 
 #### Q4.1: The Dual-Write Problem: What happens if the server successfully archives an email in Gmail, but crashes before saving the AuditLog snapshot to PostgreSQL?
 **Answer:**
-This is the classic **Dual-Write Consistency Problem** in distributed systems across non-transactional boundaries (External Third-Party API + Internal Database).
-- **The InForge Defense (Reverse-Order Commit with State Locking):**
-  1. We never execute the external Gmail API first.
-  2. First, we write the `AuditLog` entry in PostgreSQL with `status = 'PENDING_EXECUTION'` inside a DB transaction.
-  3. Second, we execute the Gmail API call.
-  4. Third, we update `AuditLog.status = 'EXECUTED'`.
-  - *Recovery:* If the worker crashes during step 2 or 3, a reconciliation job scans for `PENDING_EXECUTION` records older than 60 seconds, inspects Gmail’s actual label state, and either finishes the audit record or executes a safe compensating rollback.
+This is the classic **Dual-Write Consistency Problem** in distributed systems across non-transactional boundaries (External Third-Party API + Internal Relational Database), where distributed two-phase commit (2PC) is unavailable.
+
+- **The InForge Architectural Strategy:**
+  1. **Pre-Mutation State Capture:** Before sending any mutation to Gmail, `executeAction()` reads the email's active label state and unread flag into an in-memory snapshot: `{ labels: emailRecord.labels, isRead: !emailRecord.labels.includes("UNREAD") }`.
+  2. **External Side-Effect First with Retry:** We execute the external Gmail mutation first via `modifyMessageLabels()`, protected by our bounded exponential backoff retry wrapper (`executeWithRetry`). This prevents the dangerous condition of marking an email executed in our database when Gmail actually rejected or rate-limited the call.
+  3. **Atomic Database State Commit:** Once Gmail API returns successfully with the updated label IDs, we execute a single atomic Prisma transaction (`prisma.$transaction`) that simultaneously:
+     - Updates `EmailRecord.labels` to match Gmail's return payload.
+     - Transitions `ActionProposal.status` to `'EXECUTED'`.
+     - Inserts the immutable `AuditLog` row containing `previousState`.
+  4. **Self-Healing Reconciliation via Delta Sync:**
+     If the server suffers a catastrophic power outage or crash *after* the Gmail mutation succeeds but *before* the database transaction commits:
+     - The email in Gmail has been successfully modified.
+     - The database still shows the prior label set.
+     - **The Reconciler:** InForge's **Delta Sync Engine** automatically heals this divergence. On the next sync cycle (or Google Pub/Sub ping), Gmail's `history.list` returns the label modification event associated with the new `historyId`. `sync.service.js` ingests the history record, updates `EmailRecord.labels` to match Gmail reality, and advances the cursor without data corruption.
 
 #### Q4.2: What happens if Google Pub/Sub delivers notifications out-of-order or duplicate messages?
 **Answer:**
