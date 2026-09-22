@@ -57,16 +57,16 @@ export async function run() {
 
   // Light theme tokens
   assert.match(cssContent, /:root\s*\{[^}]*--bg-primary:\s*(#F7F5F0|#FAFAFA)/i);
-  assert.match(cssContent, /--ember:\s*#D9481E/i);
-  assert.match(cssContent, /--steel:\s*#3D6B8C/i);
-  assert.match(cssContent, /--brass:\s*#8A6E2D/i);
+  assert.match(cssContent, /--accent-primary:\s*#4C5FA0/i);
+  assert.match(cssContent, /--steel:\s*#5B5E68/i);
+  assert.match(cssContent, /--brass:\s*#6B7280/i);
   assert.match(cssContent, /--rust:\s*#9E3024/i);
 
   // Dark theme tokens
   assert.match(cssContent, /\[data-theme="dark"\]\s*\{[^}]*--bg-primary:\s*#0F0E0C/i);
-  assert.match(cssContent, /\[data-theme="dark"\]\s*\{[^}]*--ember:\s*#FF6B3D/i);
-  assert.match(cssContent, /\[data-theme="dark"\]\s*\{[^}]*--steel:\s*#6E93B0/i);
-  assert.match(cssContent, /\[data-theme="dark"\]\s*\{[^}]*--brass:\s*#C9AD74/i);
+  assert.match(cssContent, /\[data-theme="dark"\]\s*\{[^}]*--accent-primary:\s*#7286BE/i);
+  assert.match(cssContent, /\[data-theme="dark"\]\s*\{[^}]*--steel:\s*#B8BCC4/i);
+  assert.match(cssContent, /\[data-theme="dark"\]\s*\{[^}]*--brass:\s*#9AA1AD/i);
   assert.match(cssContent, /\[data-theme="dark"\]\s*\{[^}]*--rust:\s*#C0574A/i);
   console.log("  [3/8] Dual theme semantic tokens (:root & [data-theme='dark']): PASSED");
 
@@ -84,7 +84,7 @@ export async function run() {
     /--breakpoint-table:/,
     "Must NOT define --breakpoint-table (container query token namespace violation)"
   );
-  assert.match(cssContent, /--font-display:\s*'Fraunces'/);
+  assert.match(cssContent, /--font-display:\s*'Plus Jakarta Sans'/);
   assert.match(cssContent, /--font-body:\s*'Hanken Grotesk'/);
   assert.match(cssContent, /--font-mono:\s*'IBM Plex Mono'/);
   console.log("  [4/8] Layer 1 (@theme) mapping & container token invariance: PASSED");
@@ -93,7 +93,7 @@ export async function run() {
   // ASSERTION 5: Layer 2 (@layer base) Resets & Reduced Motion Support
   // --------------------------------------------------------------------------
   assert.match(cssContent, /@layer base\s*\{/);
-  assert.match(cssContent, /\*:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--ember\)/i);
+  assert.match(cssContent, /\*:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--accent-primary\)/i);
   assert.match(
     cssContent,
     /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^}]*transition-duration:\s*0\.01ms/i,

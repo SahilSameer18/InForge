@@ -372,10 +372,8 @@ This function is the single most important piece of code in the whole project �
 | Known newsletter, high confidence | May be ALLOW_AUTO for label/archive only |
 | Any delete request | DENY — permanent deletion is out of scope for V1 |
 
-## 2.7 — Build Phases
-
-
-confidence bounds) so malformed AI output never proceeds.
+- [x] 1 Structured Output Validator & Gemini AI Service
+Validate all AI output against a strict schema (allowed categories, valid action types, confidence bounds) so malformed AI output never proceeds.
 
 - 2 Tier-2 Classification Pipeline
 

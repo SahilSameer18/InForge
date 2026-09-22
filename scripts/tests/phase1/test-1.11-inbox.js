@@ -121,7 +121,7 @@ export async function run() {
   assert.match(badgeCode, /NEWSLETTER/, "Badge must support NEWSLETTER category");
   assert.match(badgeCode, /var\(--steel\)/, "Badge must map PROTECTED to --steel token");
   assert.match(badgeCode, /var\(--brass\)/, "Badge must map RECEIPT to --brass token");
-  assert.match(badgeCode, /var\(--ember\)/, "Badge must map NEWSLETTER to --ember token");
+  assert.match(badgeCode, /var\(--accent-primary\)/, "Badge must map NEWSLETTER to --accent-primary token");
   console.log("  [6/7] Luxury Category Badge semantic color tokens and subcategories: PASSED");
 
   // --------------------------------------------------------------------------

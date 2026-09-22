@@ -12,6 +12,7 @@ This workspace enforces a strict **Single Source of Truth (SSOT)** documentation
 | **`phases/PHASE<N>.md`** | **Active Execution Specification** | During active planning and implementation of that specific phase. | **Deep technical detail** (exact function signatures, regexes, token values, step-by-step logic). |
 | **`DEVLOG.md`** | **Historical Record & Decisions** (Append-Only) | When finishing a subphase, milestone, or establishing an Architecture Decision Record (ADR). | **Strictly append-only log**. Never rewrite past entries. |
 | **`FOLDER_STRUCTURE.md`** | **Directory & File Map** | When new top-level architectural modules, routes, or services are added. | Structural overview only. |
+| **`INTERVIEW_PREP.md`** | **Interview Knowledge Base & System Design Mastery** | Updated progressively with trade-offs, Q&A, and deep architecture as each phase finishes. | Senior to Staff-level engineering deep-dive. |
 
 ---
 
@@ -28,4 +29,7 @@ This workspace enforces a strict **Single Source of Truth (SSOT)** documentation
    - When an automated test suite passes (e.g., `node scripts/run-tests.js --test=1.7`):
      1. Mark the subphase complete with `[x]` in `Plan.md` and `phases/PHASE1.md`.
      2. Append a concise 3–5 line entry in `DEVLOG.md` documenting what was completed and verified.
+
+4. **Continuous Interview Knowledge Sync**:
+   - Whenever an architectural milestone, critical bug fix, or subphase is completed, update [`INTERVIEW_PREP.md`](file:///c:/Users/HP/Desktop/InForge/INTERVIEW_PREP.md) with the corresponding trade-offs, failure mode analyses, and interview question/answer pairs.
 

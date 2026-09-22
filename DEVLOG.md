@@ -615,11 +615,37 @@
   - `npm run build` compiled 1,980 modules cleanly in 8.78s with 0 errors.
 - **Status:** Completed & Verified ✅
 
+---
 
+### [ADR-008] Technical Interview Master Guide (`INTERVIEW_PREP.md`) & SSOT Expansion
+- **Date:** 2026-09-22
+- **Target Component:** `INTERVIEW_PREP.md`, `AGENTS.md`, `FOLDER_STRUCTURE.md`
+- **What Was Built & Established:**
+  - **Comprehensive Technical Interview Mastery Guide ([`INTERVIEW_PREP.md`](file:///c:/Users/HP/Desktop/InForge/INTERVIEW_PREP.md)):** Created a dedicated, senior-to-staff level interview preparation manual structured around InForge's real-world systems architecture and web engineering fundamentals.
+  - **7 Master Modules Detailed:**
+    1. *Web Anatomy & Client Fundamentals:* DNS Anycast, TLS 1.3 0-RTT/1-RTT handshake, HTTP/1.1 vs HTTP/2 multiplexing vs HTTP/3 QUIC, browser rendering engine (DOM/CSSOM/Layout/Paint/GPU Compositing), Cumulative Layout Shift (CLS) zero-shift skeletons, and SPA DOM scroll restoration mechanics.
+    2. *InForge System Design Deep-Dive:* The Core Invariant (*"AI proposes, Safety Engine disposes"*), Two-Tier classification cost economics (65% token cost reduction), and zero-persistence transient in-memory email body streaming.
+    3. *Architectural Trade-offs Matrix:* Deep "Why X instead of Y?" analysis comparing Express 5 (persistent process) vs Next.js (serverless), PostgreSQL (Neon) vs MongoDB vs DynamoDB, BullMQ + Redis vs Kafka vs SQS, and REST with unified response envelopes vs GraphQL.
+    4. *Concurrency, Reliability & Failure Modes:* Atomic SQL double-approval guards (`UPDATE ... WHERE status = 'PROPOSED' RETURNING *`), `Promise.race` timeout flaws with deterministic BullMQ `jobId` deduplication, and Gmail `historyId` 404 expiration recovery.
+    5. *Security, Cryptography & AI Safety:* AES-256-GCM authenticated cipher with 12-byte IV and 16-byte authTag verification, indirect prompt injection defense via structural JSON delimiters, and least-privilege `gmail.readonly` scopes.
+    6. *MAANG-Style Question & Answer Bank:* 4 difficulty tiers (Junior Fundamentals, Applied Engineering, Senior System Design, Staff/Principal Edge Cases).
+    7. *Behavioral & Architecture Storytelling:* Ready-to-use STAR method narratives.
+  - **SSOT Hierarchy & Operating Standards Update ([`AGENTS.md`](file:///c:/Users/HP/Desktop/InForge/AGENTS.md)):** Added `INTERVIEW_PREP.md` to the documentation SSOT matrix and added **Rule 4** (*Continuous Interview Knowledge Sync*), mandating progressive updates to this knowledge base as subsequent phases (Phases 2, 3, 4) are completed.
+  - **Filesystem Parity ([`FOLDER_STRUCTURE.md`](file:///c:/Users/HP/Desktop/InForge/FOLDER_STRUCTURE.md)):** Added Section 4 (*Root Documentation Architecture*) mapping all root SSOT documents.
+---
 
-
-
-
-
-
-
+### [ADR-009] Subphase 2.1: Gemini AI Service & Structured Output Validator
+- **Date:** 2026-09-22
+- **Target Component:** `server/src/schemas/ai.schema.js`, `server/src/config/gemini.js`, `server/src/services/gemini.service.js`, `scripts/tests/phase2/test-2.1-gemini.js`, `scripts/run-tests.js`
+- **What Was Built & Established:**
+  - **Structured Output Zod Contract (`ai.schema.js`):** Enforces strict categorical classifications (`category`, `protectedCategory`, `priority`, `confidence`, `riskLevel`, `requiresReply`, `suggestedActions`, `reason`).
+  - **Two-Tier Model Cascade Architecture (`gemini.config.js` & `gemini.service.js`):**
+    - Primary Model: `gemini-3.5-flash-lite` (15 RPM, 250K TPM, 500 RPD free tier budget).
+    - Hot Standby Fallback: `gemini-3.1-flash-lite` (15 RPM, 250K TPM, 500 RPD).
+    - Automatic Failover: Fast-paths failover from primary to fallback upon HTTP 429 (rate limit) or HTTP 503 (high demand spikes).
+  - **Prompt Injection Defense & Boundary Isolation:** Untrusted email payload (sender, subject, snippet) encapsulated inside structured JSON boundary delimiters with system prompt directives strictly preventing instruction overrides.
+  - **Fail-Closed Principle:** Any schema validation violation, malformed JSON, or client unconfiguration defaults to safe `UNCATEGORIZED` with 0.0 confidence and descriptive reason.
+- **Verification & Test Results:**
+  - Registered Phase 2 test harness in `scripts/run-tests.js`.
+  - Executed `node scripts/run-tests.js --test=2.1`: **9/9 tests passed with 100% clean assertions** (Zod contract validation, confidence/length boundaries, JSON extractor with code fences, prompt injection isolation, primary model classification, cascade failover on 429, fail-closed on malformed JSON, unconfigured client fallback, and live Google AI Studio classification).
+- **Status:** Completed & Verified ✅

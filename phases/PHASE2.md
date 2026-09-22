@@ -110,9 +110,10 @@ If 0 rows are updated, return HTTP 409 Conflict (*"Proposal has already been pro
   - `server/src/services/gemini.service.js`
   - `scripts/tests/phase2/test-2.1-gemini.js`
 - **Key Deliverables**:
-  - Structured output generator enforcing JSON return format.
+  - Structured output generator enforcing JSON return format with `temperature: 0.1`.
+  - Model cascade: Primary `gemini-3.5-flash-lite` with automatic failover to `gemini-3.1-flash-lite` (both 500 RPD, 15 RPM).
   - Prompt sanitization isolating email fields from system instructions.
-  - Timeout and 429 backoff handling with graceful fallback.
+  - Timeout and 429 backoff handling with graceful fail-closed fallback.
 - **Verification**: Run `node scripts/run-tests.js --test=2.1` asserting schema parsing, invalid JSON rejection, and prompt injection neutralization.
 
 ---
@@ -231,7 +232,7 @@ If 0 rows are updated, return HTTP 409 Conflict (*"Proposal has already been pro
 
 ## 5. Phase 2 Verification & Acceptance Checklist
 
-- [ ] **2.1**: Gemini AI structured output validator parses valid JSON and rejects malformed outputs or prompt injection attacks.
+- [x] **2.1**: Gemini AI structured output validator parses valid JSON and rejects malformed outputs or prompt injection attacks.
 - [ ] **2.2**: Safety Engine evaluates decisions deterministically with hard `DENY` on protected alerts and delete mutations.
 - [ ] **2.3**: Allowlisted Gmail mutations execute with atomic `AuditLog.previousState` snapshotting and 1-click rollback restoration.
 - [ ] **2.4**: Recommendations, safety, and audit REST endpoints pass with database concurrency race condition guards.

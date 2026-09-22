@@ -257,10 +257,32 @@ scripts/
     │   ├── test-1.13-public.js        # Public marketing zone, comparison table, login entry
     │   └── test-1.14-states.js        # First-sync progress, reconnect banner, OAuth cancel retry
     │
-    ├── phase2/                        # Phase 2: Gemini AI Triage, Safety Engine, Audit Logs
+├── phase2/                        # Phase 2: Gemini AI Triage, Safety Engine, Audit Logs
     ├── phase3/                        # Phase 3: BullMQ Workers, Real-Time Pub/Sub, Unsubscribe
     └── phase4/                        # Phase 4: Reply Radar, Trust Score & Health Analytics
 ```
+
+---
+
+## 4. Root Documentation Architecture
+
+The Single Source of Truth (SSOT) hierarchy governing product vision, engineering invariants, execution plans, and technical interview mastery.
+
+```
+InForge/ (Root Documentation)
+├── AGENTS.md                          # Workspace standards & AI operating rules (SSOT Matrix)
+├── PRD.md                             # Product Requirements Document (Personas, high-level vision)
+├── REQUIREMENTS.md                    # System Requirements Specification (Invariants, boundaries)
+├── Plan.md                            # Comprehensive 4-part roadmap & progress tracker
+├── INTERVIEW_PREP.md                  # MAANG-grade technical interview guide & system design master
+├── DEVLOG.md                          # Append-only engineering log & Architecture Decision Records (ADRs)
+├── FOLDER_STRUCTURE.md                # Canonical directory & file structure map
+├── README.md                          # Project overview, quickstart & visual identity guide
+└── phases/                            # Active phase execution specifications
+    ├── PHASE1.md                      # Phase 1: Foundation, Auth & Sync Engine (Authoritative)
+    └── PHASE2.md                      # Phase 2: AI Intelligence & Safety Engine (Authoritative)
+```
+
 
 
 

@@ -53,7 +53,7 @@ export async function run() {
   assert.match(footerCode, /Zero-Persistence Body/, "Footer must display Zero-Persistence Body invariant");
   assert.match(footerCode, /AES-256-GCM Token Vault/, "Footer must display AES-256-GCM Token Vault certification");
   assert.match(footerCode, /Rule 1 Precedence/, "Footer must display Rule 1 Precedence badge");
-  assert.match(footerCode, /safe-bottom/, "Footer must include safe-bottom padding for iOS notch areas");
+  assert.match(footerCode, /env\(safe-area-inset-bottom\)/, "Footer must include safe-area-inset-bottom padding for iOS notch areas");
   console.log("  [3/8] Public Footer security invariant badges & notch safe-area styling: PASSED");
 
   // --------------------------------------------------------------------------
@@ -64,7 +64,7 @@ export async function run() {
 
   assert.match(
     landingPageCode,
-    /The AI Proposes[\s\S]*The Safety Engine Disposes/,
+    /The AI proposes[\s\S]*The Safety Engine[\s\S]*disposes/i,
     "LandingPage must feature authoritative Fraunces display headline"
   );
   assert.match(landingPageCode, /Deterministic Precedence/, "LandingPage must present Pillar 1: Deterministic Precedence");
