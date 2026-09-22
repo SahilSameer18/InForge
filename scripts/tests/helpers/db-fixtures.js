@@ -67,6 +67,12 @@ export async function cleanupTestEntities({ userIds = [], accountIds = [] } = {}
     }
 
     if (userIds.length > 0) {
+      // AuditLog has no FK relation to User (plain userId string), so it never
+      // cascade-deletes — it must be purged explicitly or test runs leak rows.
+      await prisma.auditLog.deleteMany({
+        where: { userId: { in: userIds } },
+      }).catch(() => {});
+
       await prisma.safetyPolicy.deleteMany({
         where: { userId: { in: userIds } },
       }).catch(() => {});

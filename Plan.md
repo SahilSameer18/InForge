@@ -385,14 +385,10 @@ Build the evaluate() function above as a fully unit-testable module, isolated fr
 
 Generate ActionProposal records, build the Clean Center dry-run modal showing exactly what will change, and implement approve/reject actions.
 
-- 5 Action Execution & Audit Log
+- [x] 5 Action Execution & Audit Log
+Only approved, allowlisted mutations (archive / label / mark-read) are sent to Gmail. Every execution writes a before-state snapshot into AuditLog.
 
-Only approved, allowlisted mutations (archive / label / mark-read) are sent to Gmail. Every execution writes a before-state snapshot into
-
-AuditLog .
-
-- 6 Undo
-
+- [x] 6 Undo
 One-click rollback for reversible actions using the stored previousState snapshot.
 
 ## 2.8 — Edge Cases This Part Must Handle

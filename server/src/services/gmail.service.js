@@ -531,3 +531,88 @@ export async function fetchMessageBody(client, messageId, accountId = null) {
   }, { accountId });
 }
 
+/**
+ * Applies a label mutation to a single Gmail message (add and/or remove labels).
+ * Used for archive (remove INBOX), mark-read (remove UNREAD), and category labeling.
+ * Requires the gmail.modify OAuth scope.
+ *
+ * @param {import("google-auth-library").OAuth2Client} client
+ * @param {string} messageId
+ * @param {{ addLabelIds?: string[], removeLabelIds?: string[] }} labelChanges
+ * @param {string} [accountId]
+ * @returns {Promise<{ id: string, labelIds: string[] }>}
+ */
+export async function modifyMessageLabels(client, messageId, labelChanges = {}, accountId = null) {
+  const { addLabelIds = [], removeLabelIds = [] } = labelChanges;
+
+  if (addLabelIds.length === 0 && removeLabelIds.length === 0) {
+    throw new Error("modifyMessageLabels: at least one of addLabelIds/removeLabelIds is required.");
+  }
+
+  return executeWithRetry(async () => {
+    const response = await client.request({
+      url: `${GMAIL_BASE_URL}/messages/${messageId}/modify`,
+      method: "POST",
+      data: { addLabelIds, removeLabelIds },
+    });
+
+    return {
+      id: response.data.id,
+      labelIds: Array.isArray(response.data.labelIds) ? response.data.labelIds : [],
+    };
+  }, { accountId });
+}
+
+/**
+ * Lists all Gmail labels for the mailbox (system + user-created).
+ *
+ * @param {import("google-auth-library").OAuth2Client} client
+ * @param {string} [accountId]
+ * @returns {Promise<Array<{ id: string, name: string, type: string }>>}
+ */
+export async function listLabels(client, accountId = null) {
+  return executeWithRetry(async () => {
+    const response = await client.request({
+      url: `${GMAIL_BASE_URL}/labels`,
+    });
+    return Array.isArray(response.data.labels) ? response.data.labels : [];
+  }, { accountId });
+}
+
+/**
+ * Creates a new user Gmail label.
+ *
+ * @param {import("google-auth-library").OAuth2Client} client
+ * @param {string} name
+ * @param {string} [accountId]
+ * @returns {Promise<{ id: string, name: string }>}
+ */
+export async function createLabel(client, name, accountId = null) {
+  return executeWithRetry(async () => {
+    const response = await client.request({
+      url: `${GMAIL_BASE_URL}/labels`,
+      method: "POST",
+      data: { name, labelListVisibility: "labelShow", messageListVisibility: "show" },
+    });
+    return { id: response.data.id, name: response.data.name };
+  }, { accountId });
+}
+
+/**
+ * Resolves a Gmail label ID by name, creating it if it doesn't exist yet.
+ * Used to apply InForge's own category labels (e.g. "InForge/Receipt").
+ *
+ * @param {import("google-auth-library").OAuth2Client} client
+ * @param {string} name
+ * @param {string} [accountId]
+ * @returns {Promise<string>} labelId
+ */
+export async function getOrCreateLabel(client, name, accountId = null) {
+  const existing = await listLabels(client, accountId);
+  const found = existing.find((l) => l.name === name);
+  if (found) return found.id;
+
+  const created = await createLabel(client, name, accountId);
+  return created.id;
+}
+

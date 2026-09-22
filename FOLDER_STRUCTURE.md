@@ -188,6 +188,7 @@ server/
 │   │   ├── gemini.service.js          # Tier-2 Gemini 3.5 Flash Lite + 3.1 fallback (Part 2)
 │   │   ├── safetyEngine.service.js    # Pure-function safety evaluator & guardrails (Part 2)
 │   │   ├── actions.service.js         # Allowlisted mutation execution & AuditLog snapshots (Part 2)
+│   │   ├── audit.service.js           # Immutable mutation audit logging & snapshot store (Part 2)
 │   │   ├── trustScore.service.js      # Bounded EMA sender trust memory (Part 4)
 │   │   ├── replyRadar.service.js      # Reply Radar urgency detection & draft builder (Part 4)
 │   │   └── analytics.service.js       # Weekly inbox metric calculation & trends (Part 4)

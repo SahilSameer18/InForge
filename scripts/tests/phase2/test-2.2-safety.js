@@ -215,7 +215,7 @@ export async function run() {
     console.log("  [9/9] Database persistence (EmailClassification & ActionProposal in PostgreSQL): PASSED");
   } finally {
     if (testUser) {
-      await cleanupTestEntities({ userId: testUser.id });
+      await cleanupTestEntities({ userIds: [testUser.id], accountIds: testAccount ? [testAccount.id] : [] });
     }
   }
 

@@ -681,3 +681,21 @@
   - Full Phase 2 regression suite (`node scripts/run-tests.js --phase=2`): **2 passed, 0 failed** in 15.64s.
 - **Status:** Completed & Verified ✅
 
+---
+
+### [ADR-011] Subphase 2.3: Action Execution Service, Audit Logger & 1-Click Rollback
+- **Date:** 2026-09-22
+- **Target Component:** `server/src/services/actions.service.js`, `server/src/services/audit.service.js`, `server/src/services/gmail.service.js`, `server/src/services/googleOAuth.service.js`, `scripts/tests/phase2/test-2.3-actions.js`, `scripts/tests/helpers/db-fixtures.js`
+- **What Was Built & Established:**
+  - **OAuth Scope Expansion:** Added `gmail.modify` to `GOOGLE_OAUTH_SCOPES` — required for label add/remove, archive (INBOX removal), and mark-read/unread. The broader `mail.google.com` scope is deliberately never requested, since the Safety Engine hard-denies permanent deletion unconditionally in V1.
+  - **Gmail Label Mutation Helpers (`gmail.service.js`):** `modifyMessageLabels()`, `listLabels()`, `createLabel()`, `getOrCreateLabel()` — all routed through the existing `executeWithRetry` backoff wrapper for consistency with Phase 1's Gmail service.
+  - **Action Execution Service (`actions.service.js`):** `executeAction({ accountId, emailId, actionType, proposalId })` — allowlists only `LABEL` / `ARCHIVE` / `MARK_READ` (TRASH refused unconditionally, defense in depth beyond the Safety Engine). Verifies the target `ActionProposal` is either Safety-Engine-cleared (`status=PROPOSED, decision=ALLOW_AUTO`) or human-approved (`status=APPROVED`) before ever calling Gmail. Snapshots `{ labels, isRead }` into `AuditLog.previousState` before mutation, then atomically updates `EmailRecord.labels`, `ActionProposal.status=EXECUTED`, and creates the `AuditLog` row in one `$transaction` after the Gmail call succeeds.
+  - **1-Click Rollback:** `rollbackAction({ auditLogId, userId })` — diffs the stored `previousState.labels` against the email's current labels, applies the inverse Gmail mutation, restores `EmailRecord.labels`, and marks `AuditLog.reverted = true`. Idempotent (refuses to re-revert) and ownership-checked.
+  - **Audit Logger (`audit.service.js`):** `createAuditLogEntry()`, `getAuditLogById()`, `markAuditLogReverted()` — the standalone read/write API for the audit trail, reused by `rollbackAction()`.
+- **Bug Found & Fixed:** `scripts/tests/phase2/test-2.2-safety.js` called `cleanupTestEntities({ userId: testUser.id })`, but the helper's real signature is `{ userIds, accountIds }` (plural) — the mismatched key silently no-opped, leaking a test user + account into the live Neon DB on every 2.2 run. Fixed the call site, and additionally extended `db-fixtures.js`'s `cleanupTestEntities` to also purge `AuditLog` rows by `userId`, since `AuditLog` has no FK relation to `User` in the schema and never cascade-deletes.
+- **Verification & Test Results:**
+  - Executed `node scripts/run-tests.js --test=2.3`: **8/8 tests passed** — TRASH refusal, round-trip ARCHIVE execution with correct `previousState` snapshot, 1-click rollback restoring both DB and simulated Gmail-side label state, rollback idempotency, rollback ownership enforcement, execution eligibility guards (REQUIRE_APPROVAL without approval refused; human-APPROVED path eligible), and LABEL action resolving/creating a Gmail category label.
+  - Confirmed zero leftover test rows in Neon DB after the run (`user` and `auditLog` counts both 0).
+  - Full Phase 1 regression (`node scripts/run-tests.js --phase=1`) re-run after touching `gmail.service.js` and `googleOAuth.service.js`: **13/13 passed, 0 failed** — no regression from the shared-file changes.
+- **Status:** Completed & Verified ✅
+

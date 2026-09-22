@@ -2,10 +2,15 @@ import { OAuth2Client } from "google-auth-library";
 import env from "../config/env.js";
 
 /**
- * Full canonical Google OAuth 2.0 Scopes (Least Privilege for Phase 1)
+ * Full canonical Google OAuth 2.0 Scopes.
+ * gmail.modify (Phase 2) covers label add/remove, archive (INBOX label removal),
+ * and mark read/unread — but NOT permanent deletion, which the Safety Engine
+ * hard-denies unconditionally in V1, so the broader mail.google.com scope is
+ * never requested (least privilege).
  */
 export const GOOGLE_OAUTH_SCOPES = [
   "https://www.googleapis.com/auth/gmail.readonly",
+  "https://www.googleapis.com/auth/gmail.modify",
   "https://www.googleapis.com/auth/userinfo.email",
   "https://www.googleapis.com/auth/userinfo.profile",
 ];
@@ -91,3 +96,6 @@ export async function getGoogleUserInfo(tokens) {
     picture: data.picture || "",
   };
 }
+
+
+

@@ -408,6 +408,50 @@ async function executeWithRetry(apiFn, maxRetries = 4, baseDelayMs = 500) {
 
 ---
 
+### 4.5 The Dual-Write Problem: Coordinating External Gmail Mutations with Database State
+
+*Question: "How do you maintain consistency when mutating an external system (Gmail API) and an internal database (PostgreSQL) where distributed 2-phase commit (2PC) is not available?"*
+
+#### The Dual-Write Dilemma:
+When executing an email action (e.g., archiving an email):
+- **If you update PostgreSQL first**, and then the Gmail API call fails (network timeout, rate limit, revoked OAuth token), your database falsely records the email as archived when it is still in the user's Gmail inbox.
+- **If you call Gmail API first**, and then the database transaction crashes (deadlock, connection drop), the email was actually archived in Gmail, but your database has no record of the action or the audit snapshot.
+
+#### InForge's Architectural Strategy:
+1. **Pre-Mutation State Capture:** Before sending any mutation to Gmail, the server reads the email's active label array and unread status into an in-memory snapshot: `{ labels: emailRecord.labels, isRead: !emailRecord.labels.includes("UNREAD") }`.
+2. **External Side-Effect First with Retry:** Call Gmail's `modifyMessageLabels` API through the bounded retry wrapper (`executeWithRetry`). This ensures the external side effect succeeded before committing internal state.
+3. **Atomic Database State Commit:** Upon Gmail API success, execute a single Prisma transaction (`prisma.$transaction`) that atomically:
+   - Updates `EmailRecord.labels` to match Gmail's return payload.
+   - Transitions `ActionProposal.status` from `'PROPOSED'` / `'APPROVED'` to `'EXECUTED'`.
+   - Creates the immutable `AuditLog` row containing the pre-mutation `previousState` snapshot.
+4. **Self-Healing Reconciliation via Delta Sync:** If the server crashes after the Gmail API call succeeds but before the database transaction commits, InForge's **Delta Sync Engine** acts as the eventual consistency reconciler. On the next sync cycle, Gmail returns the new `historyId` containing the label change, and `sync.service.js` automatically reconciles the local database to reflect reality.
+
+---
+
+### 4.6 Minimal Label Diffing in Rollback vs Full State Overwrite (Preserving Concurrency)
+
+*Question: "When rolling back an email action, why not just overwrite Gmail's label array with the previous state snapshot?"*
+
+#### The Concurrency Danger:
+In a real-world email environment, multiple actors mutate email state concurrently:
+1. At $t_0$, InForge archives a newsletter (removes `INBOX` label). `AuditLog` snapshots `{ labels: ['INBOX', 'UNREAD'] }`.
+2. At $t_1$, the user opens Gmail on their iPhone and flags the email with a custom label (e.g. `Projects/2026`).
+3. At $t_2$, a native Gmail filter runs and adds label `Follow-Up`.
+4. At $t_3$, the user clicks "Undo" in InForge.
+
+If the rollback implementation blindly executed `gmail.modify` with `labels: ['INBOX', 'UNREAD']` (a full state overwrite), **it would silently delete the user's `Projects/2026` and `Follow-Up` labels added at $t_1$ and $t_2$**!
+
+#### The InForge Solution (Dynamic Set Difference):
+Instead of absolute overwrites, `actions.service.js` dynamically computes the set difference between `desiredLabels` (from `AuditLog.previousState`) and `currentLabels`:
+```javascript
+const addLabelIds = desiredLabels.filter((label) => !currentLabels.includes(label));
+const removeLabelIds = currentLabels.filter((label) => !desiredLabels.includes(label));
+```
+- **Result:** InForge *only* adds `INBOX` back. It does not touch `Projects/2026` or `Follow-Up`.
+- **Engineering Principle:** Mutations must strictly isolate and reverse their own side-effects without clobbering concurrent third-party state.
+
+---
+
 ## Module 5: Security, Cryptography & AI Safety Engineering
 
 ### 5.1 Authenticated Encryption: AES-256-GCM vs AES-256-CBC
@@ -480,6 +524,20 @@ Cloud AI providers (like Google AI Studio) experience temporary regional capacit
 3. **The Fail-Closed Guarantee:**
    - If both models are exhausted or network is severed, the system never invents or guesses a category. It returns the safe `FAIL_CLOSED_CLASSIFICATION`: `{ category: 'UNCATEGORIZED', confidence: 0.0, riskLevel: 'MEDIUM', suggestedActions: [] }`.
    - This guarantees that AI failures degrade gracefully to manual user review (`REQUIRE_APPROVAL`), preserving the core invariant.
+
+---
+
+### 5.4 OAuth Scope Least Privilege & Blast Radius Containment: `gmail.modify` vs `mail.google.com`
+
+*Question: "Why did you request `gmail.modify` scope instead of the standard `mail.google.com` full access scope?"*
+
+#### 1. Blast Radius Mitigation:
+- `mail.google.com` is an unrestricted super-scope. It grants permission to permanently delete emails (`messages.delete`), send arbitrary emails as the user (`messages.send`), modify inbox forwarding rules, and create filters. If an application using this scope suffered an RCE or token exfiltration, an attacker could wipe out the user's entire digital history.
+- `gmail.modify` grants permission to read, compose, and modify labels/threads, but **strictly lacks the capability to permanently delete messages or bypass trash retention**.
+- By pairing `gmail.modify` with our deterministic code-level TRASH veto, we achieve **true defense-in-depth**: even if a rogue prompt injection or software bug attempted to permanently delete an email, Google's authorization server would reject the HTTP call at the protocol boundary.
+
+#### 2. Compliance & Verification Velocity:
+Google Cloud categorizes `mail.google.com` as a **Restricted Scope**, which mandates a costly, multi-month third-party CASA Tier 2/3 security assessment (often costing $15,000–$75,000+). `gmail.modify` is classified as a **Sensitive Scope**, requiring significantly lower compliance overhead while still providing 100% of the operational capabilities needed for automated label triage and archiving.
 
 ---
 
@@ -624,6 +682,18 @@ When the user clicks "Undo":
 2. **Quota Bucket Management:** Gmail enforces a quota of 250 quota units per user per second. Batch message metadata fetches into chunks of 50 via `fetchMessageBatch` (reduces quota cost from 50 units to 5 units).
 3. **Queue Sharding:** Distribute incoming webhook notifications across BullMQ workers sharded by `accountId % numWorkers`, guaranteeing that requests for a single account are throttled against that account’s per-user rate limit.
 4. **Caching Unchanged Threads:** Cache thread metadata in Redis with TTLs keyed to `historyId`.
+
+#### Q3.3: How does InForge ensure idempotency and prevent double-undo anomalies in 1-Click Rollback?
+**Answer:**
+1. **State Machine Invariant:** Every `AuditLog` row possesses a `reverted` boolean and `revertedAt` timestamp. When `rollbackAction({ auditLogId, userId })` is invoked, it verifies the state machine before executing any side effects:
+   ```javascript
+   if (auditLog.reverted) {
+     throw new Error("Action has already been reverted");
+   }
+   ```
+2. **Strict Tenant Ownership Verification:** To prevent Insecure Direct Object References (IDOR), the service verifies that `auditLog.userId === userId` before touching any Gmail API socket or email record.
+3. **Atomic Transactional State Finalization:**
+   Once the inverse Gmail label diff succeeds, the database updates `AuditLog.reverted = true` and `AuditLog.revertedAt = new Date()` atomically alongside `EmailRecord.labels`. If a user rapidly double-clicks "Undo" within 50ms, the second request immediately reads `reverted: true` and is rejected with an explanatory error, guaranteeing zero duplicate Gmail mutations.
 
 ---
 
