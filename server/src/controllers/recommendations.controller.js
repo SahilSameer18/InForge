@@ -1,0 +1,245 @@
+import prisma from "../lib/prisma.js";
+import { executeAction } from "../services/actions.service.js";
+import { sendSuccess, sendError } from "../utils/response.js";
+
+/**
+ * InForge Recommendations Controller
+ *
+ * Manages retrieval, atomic approval, and rejection of AI-proposed actions.
+ * Enforces strict Rule 1/Rule 2 invariants:
+ * - Proposals with decision === 'DENY' can NEVER be approved (returns HTTP 403).
+ * - Concurrent approvals on the same proposal are protected via atomic DB update (returns HTTP 409).
+ */
+
+/**
+ * Lists recommendations / action proposals for the authenticated user.
+ * Endpoint: GET /api/recommendations
+ */
+export async function listRecommendations(req, res, next) {
+  try {
+    const { status = "PROPOSED", decision, limit = 20, cursor } = req.query;
+
+    const parsedLimit = Math.min(Math.max(parseInt(limit, 10) || 20, 1), 100);
+
+    const where = {
+      email: {
+        account: {
+          userId: req.user.id,
+        },
+      },
+    };
+
+    if (status && status !== "ALL") {
+      where.status = status;
+    }
+
+    if (decision && decision !== "ALL") {
+      where.decision = decision;
+    }
+
+    const queryOptions = {
+      where,
+      take: parsedLimit + 1,
+      orderBy: { createdAt: "desc" },
+      include: {
+        email: {
+          select: {
+            id: true,
+            accountId: true,
+            subject: true,
+            sender: true,
+            senderDomain: true,
+            snippet: true,
+            category: true,
+            isProtected: true,
+            protectedCategory: true,
+            receivedAt: true,
+            labels: true,
+          },
+        },
+      },
+    };
+
+    if (cursor) {
+      queryOptions.cursor = { id: cursor };
+      queryOptions.skip = 1;
+    }
+
+    const items = await prisma.actionProposal.findMany(queryOptions);
+
+    let nextCursor = null;
+    if (items.length > parsedLimit) {
+      const nextItem = items.pop();
+      nextCursor = nextItem.id;
+    }
+
+    return sendSuccess(res, {
+      message: "Recommendations retrieved successfully.",
+      data: {
+        recommendations: items,
+        nextCursor,
+        limit: parsedLimit,
+      },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+/**
+ * Atomically approves a proposal and triggers immediate allowlisted execution.
+ * Endpoint: POST /api/recommendations/:id/approve
+ */
+export async function approveRecommendation(req, res, next) {
+  try {
+    const { id } = req.params;
+
+    // 1. Verify existence and tenant boundary
+    const proposal = await prisma.actionProposal.findFirst({
+      where: {
+        id,
+        email: {
+          account: {
+            userId: req.user.id,
+          },
+        },
+      },
+      include: {
+        email: {
+          select: {
+            id: true,
+            accountId: true,
+          },
+        },
+      },
+    });
+
+    if (!proposal) {
+      return sendError(res, {
+        statusCode: 404,
+        message: "Action proposal not found or does not belong to the current user.",
+      });
+    }
+
+    // 2. Invariant Check (Rule 1 & Rule 2): Safety Engine DENY can NEVER be approved by a human
+    if (proposal.decision === "DENY") {
+      return sendError(res, {
+        statusCode: 403,
+        message:
+          "Forbidden: Safety Engine vetoed this action with decision DENY (Rule 1 / Rule 2 Invariant). This proposal cannot be approved.",
+      });
+    }
+
+    // 3. Atomic Concurrency Lock: Transition strictly from PROPOSED with decision REQUIRE_APPROVAL
+    const updateResult = await prisma.actionProposal.updateMany({
+      where: {
+        id,
+        status: "PROPOSED",
+        decision: "REQUIRE_APPROVAL",
+        email: {
+          account: {
+            userId: req.user.id,
+          },
+        },
+      },
+      data: {
+        status: "APPROVED",
+      },
+    });
+
+    if (updateResult.count === 0) {
+      return sendError(res, {
+        statusCode: 409,
+        message: "Proposal has already been processed or is not in an approvable state.",
+      });
+    }
+
+    // 4. Execute allowlisted mutation via Gmail API with pre-state snapshot
+    const execResult = await executeAction({
+      accountId: proposal.email.accountId,
+      emailId: proposal.emailId,
+      actionType: proposal.proposedAction,
+      proposalId: id,
+    });
+
+    return sendSuccess(res, {
+      message: `Action ${proposal.proposedAction} executed successfully.`,
+      data: {
+        proposal: execResult.proposal,
+        email: execResult.emailRecord,
+        auditLog: execResult.auditLog,
+      },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+/**
+ * Atomically rejects a proposal.
+ * Endpoint: POST /api/recommendations/:id/reject
+ */
+export async function rejectRecommendation(req, res, next) {
+  try {
+    const { id } = req.params;
+
+    // 1. Verify existence and tenant boundary
+    const proposal = await prisma.actionProposal.findFirst({
+      where: {
+        id,
+        email: {
+          account: {
+            userId: req.user.id,
+          },
+        },
+      },
+    });
+
+    if (!proposal) {
+      return sendError(res, {
+        statusCode: 404,
+        message: "Action proposal not found or does not belong to the current user.",
+      });
+    }
+
+    // 2. Atomic Concurrency Lock: Transition strictly from PROPOSED
+    const updateResult = await prisma.actionProposal.updateMany({
+      where: {
+        id,
+        status: "PROPOSED",
+        email: {
+          account: {
+            userId: req.user.id,
+          },
+        },
+      },
+      data: {
+        status: "REJECTED",
+      },
+    });
+
+    if (updateResult.count === 0) {
+      return sendError(res, {
+        statusCode: 409,
+        message: "Proposal has already been processed or is not in PROPOSED state.",
+      });
+    }
+
+    const updatedProposal = await prisma.actionProposal.findUnique({ where: { id } });
+
+    return sendSuccess(res, {
+      message: "Action proposal rejected.",
+      data: {
+        proposal: updatedProposal,
+      },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export default {
+  listRecommendations,
+  approveRecommendation,
+  rejectRecommendation,
+};

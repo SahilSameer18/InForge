@@ -78,6 +78,14 @@ export async function executeAction({ accountId, emailId, actionType, proposalId
     );
   }
 
+  // Hard Invariant (Rule 1 & Rule 2): Safety Engine DENY decision can NEVER be executed,
+  // even if human status was tampered or corrupted to APPROVED.
+  if (proposal.decision === "DENY") {
+    throw new Error(
+      `executeAction: ActionProposal ${proposalId} was vetoed by Safety Engine with decision DENY and cannot be executed.`
+    );
+  }
+
   // Only execute a proposal the Safety Engine cleared for auto-execution, or one a human approved.
   const isPreApproved = proposal.status === "PROPOSED" && proposal.decision === "ALLOW_AUTO";
   const isHumanApproved = proposal.status === "APPROVED";

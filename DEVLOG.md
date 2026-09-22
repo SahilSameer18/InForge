@@ -699,3 +699,42 @@
   - Full Phase 1 regression (`node scripts/run-tests.js --phase=1`) re-run after touching `gmail.service.js` and `googleOAuth.service.js`: **13/13 passed, 0 failed** — no regression from the shared-file changes.
 - **Status:** Completed & Verified ✅
 
+---
+
+### [ADR-012] Subphase 2.4: Recommendations, Safety Policy & Audit REST API Endpoints
+- **Date:** 2026-09-22
+- **Target Component:** `server/src/controllers/recommendations.controller.js`, `server/src/controllers/safety.controller.js`, `server/src/controllers/audit.controller.js`, `server/src/routes/recommendations.routes.js`, `server/src/routes/safety.routes.js`, `server/src/routes/audit.routes.js`, `server/src/app.js`, `server/src/services/actions.service.js`, `scripts/tests/phase2/test-2.4-api.js`
+- **What Was Built & Established:**
+  - **Recommendations REST Controller & Routes (`/api/recommendations`):**
+    - `GET /`: Paginated list of action proposals scoped strictly to authenticated user's accounts, supporting `status` (default `PROPOSED`) and `decision` filters.
+    - `POST /:id/approve`: Atomic conditional approval update (`UPDATE "ActionProposal" SET status = 'APPROVED' WHERE id = :id AND status = 'PROPOSED' AND decision = 'REQUIRE_APPROVAL'`). Rejects double-approvals with **HTTP 409 Conflict**. Executes allowlisted Gmail mutation and writes `AuditLog` pre-state snapshot.
+    - `POST /:id/reject`: Atomic conditional rejection update (`status = 'REJECTED'`), rejecting double-rejection with HTTP 409.
+  - **Safety Engine DENY Bypass Prevention (Critical Architectural Guard):**
+    - Identified and patched a vulnerability where human approval could have bypassed Rule 1/Rule 2 invariants if applied to a `decision: 'DENY'` proposal.
+    - Implemented 3-layer defense:
+      1. `recommendations.controller.js`: Explicit check returning **HTTP 403 Forbidden** if a user attempts to approve a proposal with `decision === 'DENY'`.
+      2. Atomic query explicitly constrains `decision: 'REQUIRE_APPROVAL'`.
+      3. `actions.service.js`: Hard invariant check inside `executeAction()` throwing if `proposal.decision === 'DENY'`.
+  - **Safety Policy Management (`/api/safety`):**
+    - `GET /policies`: Auto-seeds and retrieves the 5 default invariant category policies (`FINANCIAL`, `SECURITY_ALERT`, `LEGAL`, `EMPLOYMENT`, `GOVERNMENT`).
+    - `PUT /policies/:category`: Validates protected categories, bounds confidence thresholds (0.0 to 1.0), and enforces Rule 2 by rejecting any attempt to add `TRASH` to `allowedActions` with **HTTP 400 Bad Request**.
+  - **Audit Trail & 1-Click Undo (`/api/audit`):**
+    - `GET /`: Lists audit trail ordered by `executedAt: 'desc'` with cursor pagination.
+    - `POST /:id/undo`: Invokes `rollbackAction()` restoring previous Gmail labels, returning restored email IDs and **HTTP 409 Conflict** on already-reverted actions.
+- **Verification & Test Results:**
+  - Executed `node scripts/run-tests.js --test=2.4`: **12/12 assertions passed cleanly in 14.40s**:
+    - Unauthenticated 401 rejections across endpoints ✅
+    - Authenticated recommendation listing ✅
+    - Safety Guard: Approving a DENY proposal rejected with HTTP 403 ✅
+    - Atomic double-approval race condition guard (HTTP 409) ✅
+    - Proposal approval execution & AuditLog snapshot ✅
+    - Proposal rejection flow and 409 double-reject guard ✅
+    - Cross-tenant proposal boundary isolation (404) ✅
+    - Safety policies retrieval & auto-seed ✅
+    - Safety policy update ✅
+    - Rule 2 Invariant: TRASH in allowedActions rejected with HTTP 400 ✅
+    - Audit logs listing ✅
+    - 1-Click Rollback & 409 double-undo guard ✅
+  - Full Phase 2 regression suite (`node scripts/run-tests.js --phase=2`): **4/4 passed, 0 failed in 29.56s**.
+- **Status:** Completed & Verified ✅
+

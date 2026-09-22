@@ -381,7 +381,7 @@ Route only emails that Tier-1 left as UNCATEGORIZED to Gemini — this keeps AI 
 - [x] 3 Safety Engine Core
 Build the evaluate() function above as a fully unit-testable module, isolated from Gemini and from Express — it should be pure logic taking data in and a decision out.
 
-- 4 Recommendations & Approval Flow
+- [x] 4 Recommendations & Approval Flow (REST API)
 
 Generate ActionProposal records, build the Clean Center dry-run modal showing exactly what will change, and implement approve/reject actions.
 

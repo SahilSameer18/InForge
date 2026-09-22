@@ -158,9 +158,9 @@ server/
 │   │   ├── accounts.controller.js     # Connected Google accounts listing & disconnect
 │   │   ├── sync.controller.js         # Trigger delta sync, poll sync progress
 │   │   ├── emails.controller.js       # Paginated, filterable email query endpoint
-│   │   ├── proposals.controller.js    # List recommendations, approve/reject (Part 2)
-│   │   ├── actions.controller.js      # Mutation history & 1-click Undo rollback (Part 2)
+│   │   ├── recommendations.controller.js # List proposals, atomic approve & reject (Part 2)
 │   │   ├── safety.controller.js       # Safety policies & confidence threshold config (Part 2)
+│   │   ├── audit.controller.js        # Audit trail retrieval & 1-click Undo rollback (Part 2)
 │   │   ├── webhook.controller.js      # Google Cloud Pub/Sub push notification receiver (Part 3)
 │   │   ├── unsubscribe.controller.js  # Confirmed newsletter unsubscribe flow (Part 3)
 │   │   ├── replies.controller.js      # Reply Radar threads & draft creation (Part 4)
@@ -171,9 +171,9 @@ server/
 │   │   ├── accounts.routes.js         # /api/accounts/*
 │   │   ├── sync.routes.js             # /api/sync/*
 │   │   ├── emails.routes.js           # /api/emails/*
-│   │   ├── proposals.routes.js        # /api/recommendations/*
-│   │   ├── actions.routes.js          # /api/actions/*
-│   │   ├── safety.routes.js           # /api/rules/*
+│   │   ├── recommendations.routes.js  # /api/recommendations/*
+│   │   ├── safety.routes.js           # /api/safety/*
+│   │   ├── audit.routes.js            # /api/audit/*
 │   │   ├── webhook.routes.js          # /api/webhooks/*
 │   │   ├── unsubscribe.routes.js      # /api/unsubscribe/* (Part 3)
 │   │   ├── replies.routes.js          # /api/replies/*

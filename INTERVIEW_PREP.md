@@ -695,6 +695,22 @@ When the user clicks "Undo":
 3. **Atomic Transactional State Finalization:**
    Once the inverse Gmail label diff succeeds, the database updates `AuditLog.reverted = true` and `AuditLog.revertedAt = new Date()` atomically alongside `EmailRecord.labels`. If a user rapidly double-clicks "Undo" within 50ms, the second request immediately reads `reverted: true` and is rejected with an explanatory error, guaranteeing zero duplicate Gmail mutations.
 
+#### Q3.4: How did you prevent the "Human Approval Bypass" vulnerability and race conditions when approving AI proposals?
+**Answer:**
+1. **The Human Approval Bypass Vulnerability:**
+   If Gemini recommends archiving a sensitive financial alert, the Deterministic Safety Engine correctly evaluates it as `decision: 'DENY'` (Rule 1). If the approval API only checked `WHERE id = :id AND status = 'PROPOSED'`, an attacker or bug could invoke `POST /api/recommendations/:id/approve`. The proposal would transition to `status = 'APPROVED'`, and the backend would execute the mutation on Gmail — completely subverting the Safety Engine's mathematical guarantee!
+2. **The 3-Layer Defense-in-Depth Solution:**
+   - **Layer 1 (REST Authorization Guard):** The controller explicitly inspects `proposal.decision`. If `decision === 'DENY'`, it rejects the request with **HTTP 403 Forbidden** (*"Safety Engine vetoed this action with decision DENY (Rule 1/2 Invariant)"*).
+   - **Layer 2 (Atomic Concurrency State Lock):** The conditional query strictly constrains the candidate set:
+     ```sql
+     UPDATE "ActionProposal"
+     SET status = 'APPROVED'
+     WHERE id = :id AND status = 'PROPOSED' AND decision = 'REQUIRE_APPROVAL'
+     RETURNING *;
+     ```
+     If two browser tabs click "Approve" simultaneously, PostgreSQL's row-level lock guarantees exactly one transaction updates 1 row; the second updates 0 rows and returns **HTTP 409 Conflict**.
+   - **Layer 3 (Action Executor Defense):** `executeAction()` independently validates `if (proposal.decision === 'DENY') throw new Error(...)`. Even if the database were manually altered in a SQL console, the action execution engine will never dispatch a mutation to Gmail.
+
 ---
 
 ### Level 4: Staff / Principal Edge Cases
