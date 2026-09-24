@@ -801,5 +801,37 @@
   - Production frontend build & linting (`npm run lint` & `npm run build`): **0 lint errors, clean Vite compilation**.
 - **Status:** Completed & Verified ✅
 
+---
+
+### [ADR-015] Subphase 2.7: Safety Center Policy Management & Confidence Controls
+- **Date:** 2026-09-24
+- **Target Component:** `client/src/api/safety.api.js`, `client/src/hooks/useSafety.js`, `client/src/components/safety/PolicyToggleCard.jsx`, `client/src/components/safety/ConfidenceSlider.jsx`, `client/src/pages/SafetyCenterPage.jsx`, `client/src/pages/SafetyPage.jsx`, `scripts/tests/phase2/test-2.7-safety-center.js`
+- **What Was Built & Established:**
+  - **Layer 4 Safety REST API Service (`safety.api.js`):**
+    - Built typed client methods (`getSafetyPolicies`, `updateSafetyPolicy`) mapping to `/api/safety/policies` with parameter validation.
+  - **Layer 2 Custom Hook (`useSafety.js`):**
+    - Manages policy state with optimistic local updates and automatic rollback upon network/server rejection.
+    - Client-side invariant defense: proactively rejects adding `TRASH` to allowlisted actions with instant feedback toast.
+    - AbortController request cancellation preventing race conditions on unmount.
+  - **Accessible Policy Components (`PolicyToggleCard.jsx`, `ConfidenceSlider.jsx`):**
+    - `PolicyToggleCard`: Master protection switch (`role="switch"`, `aria-checked`), Rule 1 immunity callout, category risk chips, and allowlisted action toggles with permanently forbidden `TRASH` badge.
+    - `ConfidenceSlider`: Accessible range slider (`role="slider"`, `aria-valuemin="50"`, `aria-valuemax="99"`, `aria-valuenow`) with render-time state syncing and touch targets $\ge$44px.
+  - **Safety Center Page (`SafetyCenterPage.jsx`, `SafetyPage.jsx`):**
+    - Control plane interface with three-pillar invariant hero banner (Rule 1 Category Shield, Rule 2 TRASH Prohibition, Rule 3 CRITICAL Risk Veto).
+    - Policy cards grid for the 5 core protected categories with zero-CLS skeleton states and toast alerts.
+- **Verification & Test Results:**
+  - Automated test suite `node scripts/run-tests.js --test=2.7`: **7/7 assertions passed cleanly in 5.13s**:
+    - Layer 4 Safety API service contract ✅
+    - Layer 2 useSafety hook orchestration & Rule 2 client guard ✅
+    - PolicyToggleCard accessibility, switch role & invariant banners ✅
+    - ConfidenceSlider ARIA attributes, bounds & touch target ✅
+    - SafetyCenterPage layout, hero invariant cards & policy grid ✅
+    - Live backend integration (auto-seed, boundary validation & tenant isolation) ✅
+    - Subphase 2.7 architecture verified cleanly ✅
+  - Full Phase 2 regression suite (`node scripts/run-tests.js --phase=2`): **7/7 suites passed with 0 failures in 41.94s**.
+  - Production frontend build & linting (`npm run lint` & `npm run build`): **0 lint errors, clean Vite compilation**.
+- **Status:** Completed & Verified ✅
+
+
 
 

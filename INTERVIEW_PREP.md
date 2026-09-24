@@ -793,6 +793,22 @@ When the user clicks "Undo":
 3. **Handling Partial Batch Failures Gracefully:**
    External APIs (like Google's Gmail API) lack atomic multi-resource mutation transactions across heterogeneous messages. InForge processes batch approvals sequentially or in bounded concurrent pools, wrapping each execution in try/catch blocks. If 48 succeed and 2 fail (e.g., due to a temporary network drop), the successful 48 are committed to the audit ledger with reversible snapshots, and the UI reports the exact breakdown (`"48 executed, 2 failed"`) without rolling back the valid changes.
 
+#### Q3.8: Dual-Tier Confidence Gating & Dynamic Invariant Management: How do you allow users to customize AI confidence thresholds and category rules without compromising hard system invariants?
+**Answer:**
+1. **The Architectural Conflict (Configurability vs. Safety):**
+   Users desire granular control over automation aggressiveness (e.g. demanding 95% confidence for financial communications vs. 85% for promotional digests). However, naive configurability exposes fatal vulnerabilities: a user or rogue script could uncheck security protections or add permanent deletion (`TRASH`) to allowed mutations.
+2. **InForge's Dynamic Policy Model with Immutable Invariants:**
+   - **User-Configurable Boundaries:** The `SafetyPolicy` table persists per-category thresholds (`minConfidence`, `isProtected`, `allowedActions`) scoped to each authenticated user.
+   - **Immutable Rule 2 Enforcer (API & DB Layer):** Even if a user attempts to send `allowedActions: ["TRASH"]`, both the client-side hook (`useSafety.js`) and REST controller (`PUT /api/safety/policies/:category`) enforce the Rule 2 invariant by throwing HTTP 400 Bad Request. In the UI, TRASH is visually locked and branded as permanently forbidden.
+   - **Deterministic Gating Equation:** When the Safety Engine runs `evaluate(classification, email, policy)`:
+     ```
+     if (!policy.isProtected) return REQUIRE_APPROVAL;
+     if (classification.confidence < policy.minConfidence) return REQUIRE_APPROVAL;
+     if (!policy.allowedActions.includes(action)) return REQUIRE_APPROVAL;
+     return ALLOW_AUTO;
+     ```
+     User customization can *narrow* the automation envelope (making it more cautious), but can *never* bypass hard invariants (Rule 1 immunity for banking/2FA and Rule 2 TRASH prohibition).
+
 ---
 
 ### Level 4: Staff / Principal Edge Cases
@@ -850,6 +866,12 @@ Google Cloud Pub/Sub guarantees **at-least-once delivery**, which means duplicat
 - **Task:** Build a deterministic "Dry-Run" preview engine and accessible modal interface showing exact label diffs while enforcing Rule 1 immunity.
 - **Action:** Created a pure utility (`dryRunCalculator.js`) that models label additions (`+InForge/{category}`) and removals (`-INBOX`, `-UNREAD`), strictly filtering out `DENY` proposals. Built `DryRunModal.jsx` featuring focus trapping (`Tab`/`Shift+Tab`), `Escape` key dismiss, background scroll locks, and tactile `.stamp-press` buttons. Implemented `BatchActionBar.jsx` and `CleanCenterPage.jsx` for bulk triage with real-time feedback linking to `/history`.
 - **Result:** Cut user anxiety during bulk triage operations, validated with 7/7 automated assertions in test suite 2.6 and zero regressions across Phase 2.
+
+### Story 5: Engineering the Dynamic Safety Policy Control Plane with Invariant Defenses (Subphase 2.7)
+- **Situation:** Power users wanted customizable confidence thresholds and category-level action allowlists, but granting arbitrary settings risked breaking our core safety promises.
+- **Task:** Build a responsive Safety Center settings screen with interactive confidence sliders and category toggles while guaranteeing 100% enforcement of Rule 1 and Rule 2 invariants.
+- **Action:** Engineered `safety.api.js` and `useSafety.js` featuring optimistic state updates and client-side validation against forbidden mutations. Designed `PolicyToggleCard.jsx` and `ConfidenceSlider.jsx` with accessible switches (`role="switch"`), slider controls (`role="slider"`), $\ge$44px touch targets, and visual locks preventing `TRASH` configuration.
+- **Result:** Delivered a flexible user control plane validated by 7/7 automated assertions in test suite 2.7, with zero regressions across Phase 2.
 
 ---
 
