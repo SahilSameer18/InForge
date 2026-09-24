@@ -738,3 +738,37 @@
   - Full Phase 2 regression suite (`node scripts/run-tests.js --phase=2`): **4/4 passed, 0 failed in 29.56s**.
 - **Status:** Completed & Verified ✅
 
+---
+
+### [ADR-013] Subphase 2.5: Recommendations Hub & AI Triage Cards
+- **Date:** 2026-09-24
+- **Target Component:** `client/src/api/recommendations.api.js`, `client/src/hooks/useRecommendations.js`, `client/src/components/recommendations/ProposalCard.jsx`, `client/src/pages/TriagePage.jsx`, `client/src/pages/RecommendationsPage.jsx`, `client/src/components/ui/Skeleton.jsx`, `scripts/tests/phase2/test-2.5-triage.js`
+- **What Was Built & Established:**
+  - **Layer 4 REST API Service (`recommendations.api.js`):**
+    - Built typed, centralized client methods (`getRecommendations`, `approveRecommendation`, `rejectRecommendation`) mapping to `/api/recommendations` endpoints with unified success/error response unwrapping.
+  - **Layer 2 Custom Hook (`useRecommendations.js`):**
+    - State management for proposals with `AbortController` cancellation preventing unmounted race conditions.
+    - Optimistic card removals on Approve/Reject with rollback on network/server rejection.
+    - Status (`PROPOSED`, `EXECUTED`, `REJECTED`) and decision (`REQUIRE_APPROVAL`, `DENY`) filtering with pending counter badge.
+    - Client-side invariant safety veto: proactively refuses approval on any proposal with `decision === 'DENY'`.
+  - **AI Proposal Card Component (`ProposalCard.jsx`):**
+    - Rich AI reasoning enclave showcasing category, confidence badge, and risk tier (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`).
+    - Semantic Safety Engine indicators (`REQUIRE_APPROVAL` vs Rule 1 `DENY` Veto badge).
+    - Tactile 1-click Approve (`btn-primary .stamp-press`) and Reject (`btn-secondary .stamp-press`) buttons meeting WAI-ARIA standards and $\ge$44px touch targets.
+  - **Zero-CLS Skeletons & Triage Page UI (`Skeleton.jsx`, `TriagePage.jsx`):**
+    - Created `SkeletonProposalCard` and `SkeletonProposalGrid` matching exact card dimensions to eliminate Cumulative Layout Shift (CLS = 0).
+    - Modern Triage Hub page with quick filters, empty states, error fallbacks, and real-time execution toasts with deep-link to `/history`.
+- **Verification & Test Results:**
+  - Automated test suite `node scripts/run-tests.js --test=2.5`: **7/7 assertions passed cleanly in 6.57s**:
+    - Layer 4 Recommendations API service contract ✅
+    - Layer 2 useRecommendations hook orchestration & optimistic updates ✅
+    - ProposalCard semantics, ARIA accessibility & tactile buttons ✅
+    - Zero-CLS SkeletonProposalCard and SkeletonProposalGrid ✅
+    - TriagePage Recommendations Hub integration & empty states ✅
+    - End-to-end recommendation lifecycle (list -> approve -> veto -> reject) ✅
+    - Subphase 2.5 architecture verified cleanly ✅
+  - Full Phase 2 regression suite (`node scripts/run-tests.js --phase=2`): **5/5 suites passed with 0 failures in 34.51s**.
+  - Production frontend build (`npm run build` in `client/`): **Clean compilation with 0 syntax or bundling errors**.
+- **Status:** Completed & Verified ✅
+
+

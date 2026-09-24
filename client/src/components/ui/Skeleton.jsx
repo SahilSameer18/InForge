@@ -336,6 +336,75 @@ export function SkeletonSync({
   );
 }
 
+/**
+ * Skeleton loader for AI Proposal Cards in Triage Hub (Zero CLS).
+ */
+export function SkeletonProposalCard({ index = 0 }) {
+  return (
+    <div
+      className="panel-raised rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-5 sm:p-6 flex flex-col justify-between space-y-5 animate-in fade-in duration-200"
+      style={{ animationDelay: `${index * 60}ms` }}
+      aria-hidden="true"
+    >
+      {/* Top Bar: Sender & Action Badge */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <Skeleton variant="circular" className="w-8 h-8 shrink-0" />
+          <div className="space-y-1.5">
+            <Skeleton className="h-3.5 w-28" />
+            <Skeleton className="h-2.5 w-20" />
+          </div>
+        </div>
+        <Skeleton className="h-6 w-20 rounded-md" />
+      </div>
+
+      {/* Middle: Subject & Snippet */}
+      <div className="space-y-2">
+        <Skeleton className="h-4 w-4/5 max-w-sm" />
+        <Skeleton className="h-3 w-11/12 opacity-70" />
+      </div>
+
+      {/* AI Reasoning Enclave */}
+      <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-subtle)] space-y-2">
+        <div className="flex items-center gap-1.5">
+          <Skeleton className="w-3.5 h-3.5 rounded-full" />
+          <Skeleton className="h-3 w-24" />
+        </div>
+        <Skeleton className="h-3 w-5/6 opacity-80" />
+      </div>
+
+      {/* Bottom Signals & Actions */}
+      <div className="pt-2 flex items-center justify-between border-t border-[var(--border-subtle)]">
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-5 w-16 rounded" />
+          <Skeleton className="h-5 w-16 rounded" />
+        </div>
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-8 w-18 rounded-md" />
+          <Skeleton className="h-8 w-28 rounded-md" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Grid of Skeleton Proposal Cards.
+ */
+export function SkeletonProposalGrid({ count = 4 }) {
+  return (
+    <div
+      className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-6"
+      aria-busy="true"
+      aria-live="polite"
+    >
+      {Array.from({ length: count }).map((_, i) => (
+        <SkeletonProposalCard key={i} index={i} />
+      ))}
+    </div>
+  );
+}
+
 export default Skeleton;
 
 
