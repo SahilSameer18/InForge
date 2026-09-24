@@ -11,7 +11,7 @@
 [![Google Gemini](https://img.shields.io/badge/Google_Gemini-Flash__Lite_Cascade-4285F4?style=flat&logo=googlegemini&logoColor=white)](https://ai.google.dev/)
 [![Redis](https://img.shields.io/badge/Redis-Upstash-DC382D?style=flat&logo=redis&logoColor=white)](https://upstash.com/)
 [![Security](https://img.shields.io/badge/Security-AES--256--GCM-4C5FA0?style=flat&logo=shield&logoColor=white)](https://en.wikipedia.org/wiki/Galois/Counter_Mode)
-[![Tests](https://img.shields.io/badge/Tests-17%2F17_Suites_Passing-success?style=flat)](scripts/run-tests.js)
+[![Tests](https://img.shields.io/badge/Tests-21%2F21_Suites_Passing-success?style=flat)](scripts/run-tests.js)
 
 ---
 
@@ -60,27 +60,27 @@ flowchart TD
         UndoEngine["1-Click Rollback Engine<br/>(Dynamic Label Set Diffing)"]
     end
 
-    GoogleAPI -->|OAuth 2.0 Tokens| Vault
-    PubSub -->|Mailbox Webhooks| SyncEngine
-    Vault -->|Decrypt In-Memory| SyncEngine
-    SyncEngine -->|Fetch New Messages| GoogleAPI
+    GoogleAPI -->|"OAuth 2.0 Tokens"| Vault
+    PubSub -->|"Mailbox Webhooks"| SyncEngine
+    Vault -->|"Decrypt In-Memory"| SyncEngine
+    SyncEngine -->|"Fetch New Messages"| GoogleAPI
     SyncEngine --> ClassifierTier1
-    ClassifierTier1 -->|UNCATEGORIZED Only| GeminiService
+    ClassifierTier1 -->|"UNCATEGORIZED Only"| GeminiService
     GeminiService --> GeminiAPI
     GeminiService --> SafetyEngine
     ClassifierTier1 --> SafetyEngine
-    SafetyEngine -->|DENY: Hard Veto / Block| NeonDB
-    SafetyEngine -->|REQUIRE_APPROVAL: Persist Proposal| NeonDB
-    SafetyEngine -->|ALLOW_AUTO: Auto-Execute| ActionExec
-    ActionExec -->|Snapshot previousState & Mutate| GoogleAPI
-    ActionExec -->|Commit Labels & AuditLog| NeonDB
+    SafetyEngine -->|"DENY: Hard Veto / Block"| NeonDB
+    SafetyEngine -->|"REQUIRE_APPROVAL: Persist Proposal"| NeonDB
+    SafetyEngine -->|"ALLOW_AUTO: Auto-Execute"| ActionExec
+    ActionExec -->|"Snapshot previousState & Mutate"| GoogleAPI
+    ActionExec -->|"Commit Labels & AuditLog"| NeonDB
 
-    Client -->|1. List Paginated Emails & Recommendations| NeonDB
-    Client -->|2. Approve Proposal (Atomic Lock)| ActionExec
-    Drawer -->|3. Request Email Body| BodyProxy
-    BodyProxy -->|4. Fetch format=FULL live| GoogleAPI
-    BodyProxy -->|5. Stream HTML/Text in Memory (Zero DB Writes)| Drawer
-    UndoEngine -->|6. Rollback Action| ActionExec
+    Client -->|"1. List Paginated Emails & Recommendations"| NeonDB
+    Client -->|"2. Approve Proposal - Atomic Lock"| ActionExec
+    Drawer -->|"3. Request Email Body"| BodyProxy
+    BodyProxy -->|"4. Fetch format=FULL live"| GoogleAPI
+    BodyProxy -->|"5. Stream HTML/Text in Memory - Zero DB Writes"| Drawer
+    UndoEngine -->|"6. Rollback Action"| ActionExec
 ```
 
 Every action is governed by strict, fail-closed policy guardrails, backed by immutable audit logs, and features a 1-click **Undo** mechanism.
@@ -148,7 +148,24 @@ Exposes authenticated REST endpoints with database-level race condition guards:
 - **DENY Invariant Bypass Prevention:** Rejects any attempt to approve a proposal with `decision === 'DENY'` with **HTTP 403 Forbidden**, ensuring human endpoints cannot override Rule 1 / Rule 2 invariants.
 - **Safety Policy Management:** Exposes `/api/safety/policies`, auto-seeding the 5 core categories and rejecting any attempt to add `TRASH` to `allowedActions` with **HTTP 400 Bad Request**.
 
-### 7. Strict 5-Layer Client Separation
+### 7. Clean Center with Deterministic Dry-Run Simulation
+Solves user hesitation during batch triage with complete mathematical transparency:
+- **Pure Mutation Calculator:** Simulates before-and-after Gmail label changes (`+InForge/{category}`, `-INBOX`, `-UNREAD`) before any network request touches Google.
+- **Rule 1 Protection Quarantine:** Protected financial or security alerts are segregated into an immune list with 0 planned mutations, visually warning the user.
+- **Accessible Impact Modal:** Built with WAI-ARIA 1.2 dialog semantics, focus-trapping (`Tab`/`Shift+Tab`), `Escape` dismiss, and background scroll locking.
+
+### 8. Safety Center & Confidence Control Plane
+Provides an intuitive settings interface allowing users to adjust automation aggressiveness without compromising hard invariants:
+- **Configurable Risk Thresholds:** Per-category confidence sliders ($0.50$ to $0.99$) and category shield toggles.
+- **Immutable Rule 2 Enforcer:** `TRASH` is permanently locked and visually branded as forbidden. Any API payload attempting to add `TRASH` is rejected with **HTTP 400 Bad Request**.
+
+### 9. Action History Timeline & Atomic CAS 1-Click Undo
+Guarantees absolute, mathematical reversibility for all mailbox mutations:
+- **Immutable Audit Ledger:** Captures exact pre-mutation label arrays into `AuditLog.previousState`.
+- **Atomic Compare-And-Swap (CAS) Concurrency Guard:** `prisma.auditLog.updateMany({ where: { id, reverted: false }, data: { reverted: true } })` claims the rollback *before* dispatching external Gmail calls. Concurrent double-undo clicks are immediately rejected with **HTTP 409 Conflict**, preventing duplicate Gmail API mutations.
+- **Dynamic Set Diffing:** Computes the minimal symmetric label difference, safely restoring previous states without clobbering third-party mobile or web client changes.
+
+### 10. Strict 5-Layer Client Separation
 The frontend enforces strict division of responsibilities across five decoupled tiers:
 
 ```mermaid
@@ -190,7 +207,7 @@ graph TD
     Layer5 -->|HTTP withCredentials: true| ServerAPI["Express 5 Server (/api/*)"]
 ```
 
-### 8. "The Forge" Visual Identity & 60 FPS Micro-Interactions
+### 11. "The Forge" Visual Identity & 60 FPS Micro-Interactions
 Replaces generic slate/sky templates with a bespoke, purposeful industrial design language:
 - **Slate Navy & Tempered Steel Palette:** Cool tones (`--steel`) indicate automated or protected items; deep slate navy (`--accent-primary`) represents primary interactions and active controls; `--brass` signals sender trust.
 - **Committed Typography:** `Plus Jakarta Sans` (authoritative display headlines), `Hanken Grotesk` (clean grotesque UI body), and `IBM Plex Mono` (data metrics, timestamps, and IDs).
@@ -198,7 +215,7 @@ Replaces generic slate/sky templates with a bespoke, purposeful industrial desig
 - **Touch Ergonomics:** Strictly enforced $\ge$44px touch targets (`.touch-target`) and iOS notch safe areas (`.safe-bottom`).
 - **GPU Compositing:** All transitions animate strictly on `opacity` and `transform` (`var(--ease-fade)`, `var(--ease-drawer)`), maintaining 60 FPS on budget hardware.
 
-### 9. Multi-Variant Luxury Skeleton System
+### 12. Multi-Variant Luxury Skeleton System
 Provides tailored, elegant loading states with dynamic status banners and context-aware messaging:
 - **`SkeletonDrawer`**: Streams email bodies in memory (*"Streaming encrypted body in-memory..."*, *"Zero database persistence active"*).
 - **`SkeletonShell`**: Session verification shell for protected routes (*"Verifying cryptographic session..."*).
@@ -243,12 +260,12 @@ InForge/
 │   │   ├── services/           # classifier, gemini, safetyEngine, actions, audit, crypto, gmail, sync
 │   │   ├── utils/              # Unified API response envelopes
 │   │   └── app.js              # Express 5 application setup
-├── phases/                     # Granular technical execution specifications (PHASE1.md, PHASE2.md)
+├── phases/                     # Granular technical execution specifications (PHASE1.md, PHASE2.md, PHASE3.md, PHASE3_LEARNING.md)
 ├── scripts/                    # Automated test harness & validation suites
 │   ├── run-tests.js            # Unified test runner
 │   └── tests/
 │       ├── phase1/             # 13 complete Phase 1 regression test suites (1.3 to 1.14 + hardening)
-│       └── phase2/             # Phase 2 test suites (2.1-gemini, 2.2-safety, 2.3-actions, 2.4-api)
+│       └── phase2/             # 8 complete Phase 2 test suites (2.1 to 2.8)
 ├── PRD.md                      # Product Requirements Document
 ├── REQUIREMENTS.md             # System Requirements & Invariants
 ├── Plan.md                     # High-level roadmap & progress tracker
@@ -335,11 +352,14 @@ InForge maintains an adversarial, zero-compromise automated test suite validatin
 # Run all Phase 1 regression suites (13 suites, 100+ assertions)
 node scripts/run-tests.js --phase=1
 
-# Run all Phase 2 AI & Safety Engine suites (4 suites, 38 assertions)
+# Run all Phase 2 AI & Safety Engine suites (8 suites, 60+ assertions)
 node scripts/run-tests.js --phase=2
 
+# Run full regression test suite (21 suites, 160+ assertions)
+node scripts/run-tests.js
+
 # Run a specific subphase test
-node scripts/run-tests.js --test=2.4
+node scripts/run-tests.js --test=2.8
 ```
 
 ### Automated Verification Matrix:
@@ -361,6 +381,10 @@ node scripts/run-tests.js --test=2.4
 | **Deterministic Safety Engine (2.2)** | Pure-function Rules 1–6 evaluation, Rule 1 mechanical immunity (`DENY` on financial/2FA alerts), Rule 2 `TRASH` veto, adversarial Tier-1 override. |
 | **Action Execution & Rollback (2.3)** | Allowlisted mutation execution (`LABEL`, `ARCHIVE`, `MARK_READ`), pre-mutation `AuditLog.previousState` snapshotting, dynamic label diff rollback, idempotency. |
 | **REST APIs & Concurrency Guards (2.4)** | Atomic double-approval conditional update (HTTP 409), Rule 1/2 human approval bypass prevention (HTTP 403 Forbidden on `DENY`), safety policy `TRASH` rejection (HTTP 400). |
+| **Recommendations Hub & AI Triage Cards (2.5)** | ProposalCard layout & confidence indicators, optimistic action updates, concurrent double-approval rejection handling, batch action bar selection, reason tooltip & policy badge rendering. |
+| **Clean Center & Dry-Run Simulation (2.6)** | Pure mutation calculation (`+InForge/{category}`, `-INBOX`, `-UNREAD`), Rule 1 protected quarantine with 0 mutations, accessible impact modal (WAI-ARIA dialog, focus trap, Escape key), batch execution dispatch. |
+| **Safety Center Policy Management (2.7)** | PolicyToggleCard state transitions, per-category confidence threshold sliders ($0.50$–$0.99$), immutable Rule 2 `TRASH` lock (client & server rejection), live policy sync without page reload. |
+| **Action History Timeline & 1-Click Undo (2.8)** | AuditTimelineItem chronological rendering, pre-mutation state reconstruction, atomic Compare-And-Swap (CAS) double-undo claim prevention (HTTP 409 Conflict), dynamic label set diffing, single-winner Gmail mutation guarantee. |
 
 ---
 
@@ -370,7 +394,7 @@ node scripts/run-tests.js --test=2.4
 - **AES-256-GCM Token Vault:** Refresh tokens are never stored in plaintext. Encrypted using random 16-byte initialization vectors and verified with 16-byte authentication tags before decryption.
 - **Least-Privilege Scopes:** V1 requests `gmail.readonly` and `gmail.modify` (label mutations and archiving). Unrestricted super-scopes (`mail.google.com`) and permanent deletion (`messages.delete`) are strictly excluded at both protocol and application levels.
 - **Human Approval Bypass Protection:** Proposals vetoed by the Safety Engine (`decision: 'DENY'`) can NEVER be approved by human users or API endpoints (rejected with HTTP 403 Forbidden).
-- **Concurrency & Race Condition Safety:** Approval and undo actions utilize database-level atomic conditional updates (`UPDATE ... WHERE status = 'PROPOSED'`), guaranteeing single-winner execution and returning HTTP 409 Conflict to concurrent requests.
+- **Concurrency & Race Condition Safety:** Approval actions utilize database-level atomic conditional updates (`UPDATE ... WHERE status = 'PROPOSED'`) and undo actions utilize atomic Compare-And-Swap (CAS) state claims (`UPDATE ... WHERE id = :id AND reverted = false`), guaranteeing single-winner execution and returning HTTP 409 Conflict to concurrent requests before any external Gmail mutation is initiated.
 - **Unified API Response Envelope:**
   - Success: `{ "success": true, "message": "...", "data": { ... } }`
   - Failure: `{ "success": false, "message": "...", "errors": [ ... ] }`
