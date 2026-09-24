@@ -779,6 +779,20 @@ When the user clicks "Undo":
    - **AbortController on Unmount:** During rapid filter switching (e.g. toggling from `PROPOSED` to `EXECUTED`), the hook aborts pending in-flight requests using `new AbortController()`, preventing obsolete responses from overwriting active state.
    - **Zero Cumulative Layout Shift (CLS):** To avoid jarring layout jumps while recommendations load, `SkeletonProposalGrid` mounts placeholders matching the exact card aspect ratio and dimensions, achieving a Core Web Vitals CLS score of 0.
 
+#### Q3.7: Safe Batch Processing & Dry-Run Simulation: How do you design a zero-risk dry-run mailbox mutation preview for batch operations, and how do you handle partial failures across external API calls?
+**Answer:**
+1. **The Problem of User Hesitation in Automated Triage:**
+   When an AI system proposes bulk cleanup (e.g. archiving 50 newsletters or applying category tags), users experience high cognitive friction and anxiety over whether important correspondence will be lost. Traditional "Confirm All" dialogs lack transparency.
+2. **The InForge Dry-Run Impact Simulator (`calculateDryRunDiff` + `DryRunModal`):**
+   - **Deterministic Mathematical Simulation:** Before any network request touches Gmail, the client runs a pure calculation function that computes the exact net mutation set:
+     - `ARCHIVE`: maps to `labelsToRemove: ['INBOX']` (retains message in All Mail).
+     - `MARK_READ`: maps to `labelsToRemove: ['UNREAD']`.
+     - `LABEL`: maps to `labelsToAdd: ['InForge/{category}']`.
+   - **Enforced Safety Isolation:** If the batch contains any proposals where `decision === 'DENY'` (Rule 1 protected banking/security alerts), the simulator automatically segregates them into an immune set with 0 planned label mutations, visually alerting the user with a distinct warning badge and excluding them from the executable count.
+   - **Accessible Focus Trap:** The modal adheres to WAI-ARIA 1.2 dialog standards (`role="dialog"`, `aria-modal="true"`, background scroll locking, `Escape` key close, and keyboard `Tab` focus trapping).
+3. **Handling Partial Batch Failures Gracefully:**
+   External APIs (like Google's Gmail API) lack atomic multi-resource mutation transactions across heterogeneous messages. InForge processes batch approvals sequentially or in bounded concurrent pools, wrapping each execution in try/catch blocks. If 48 succeed and 2 fail (e.g., due to a temporary network drop), the successful 48 are committed to the audit ledger with reversible snapshots, and the UI reports the exact breakdown (`"48 executed, 2 failed"`) without rolling back the valid changes.
+
 ---
 
 ### Level 4: Staff / Principal Edge Cases
@@ -830,6 +844,12 @@ Google Cloud Pub/Sub guarantees **at-least-once delivery**, which means duplicat
 - **Task:** Build an ultra-responsive Recommendations Hub with 1-click Approve/Reject, real-time filtering, zero layout shifts, and absolute protection against approving vetoed actions.
 - **Action:** Implemented a Layer 2 custom hook (`useRecommendations.js`) utilizing the optimistic state update pattern with automatic rollback on server errors. Mirrored backend invariants on the client side by preemptively disabling approval triggers on `DENY` proposals. Built dedicated zero-CLS skeleton cards matching production card geometry, integrated tactile `.stamp-press` buttons with accessible $\ge$44px touch targets, and linked execution toasts directly to `/history`.
 - **Result:** Delivered instantaneous perceived latency (<16ms response) for triage operations while maintaining 100% adherence to Safety Engine invariants, backed by 7/7 automated integration test assertions.
+
+### Story 4: Designing the Dry-Run Impact Simulation Engine & Accessible Modal (Subphase 2.6)
+- **Situation:** Users reviewing dozens of batch triage proposals were hesitant to execute bulk actions without knowing the exact mailbox side effects.
+- **Task:** Build a deterministic "Dry-Run" preview engine and accessible modal interface showing exact label diffs while enforcing Rule 1 immunity.
+- **Action:** Created a pure utility (`dryRunCalculator.js`) that models label additions (`+InForge/{category}`) and removals (`-INBOX`, `-UNREAD`), strictly filtering out `DENY` proposals. Built `DryRunModal.jsx` featuring focus trapping (`Tab`/`Shift+Tab`), `Escape` key dismiss, background scroll locks, and tactile `.stamp-press` buttons. Implemented `BatchActionBar.jsx` and `CleanCenterPage.jsx` for bulk triage with real-time feedback linking to `/history`.
+- **Result:** Cut user anxiety during bulk triage operations, validated with 7/7 automated assertions in test suite 2.6 and zero regressions across Phase 2.
 
 ---
 

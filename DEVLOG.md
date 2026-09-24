@@ -771,4 +771,35 @@
   - Production frontend build (`npm run build` in `client/`): **Clean compilation with 0 syntax or bundling errors**.
 - **Status:** Completed & Verified ✅
 
+---
+
+### [ADR-014] Subphase 2.6: Clean Center with Dry-Run Impact Inspection Modal
+- **Date:** 2026-09-24
+- **Target Component:** `client/src/utils/dryRunCalculator.js`, `client/src/components/recommendations/DryRunModal.jsx`, `client/src/components/recommendations/BatchActionBar.jsx`, `client/src/pages/CleanCenterPage.jsx`, `client/src/AppRoutes.jsx`, `scripts/tests/phase2/test-2.6-clean-center.js`
+- **What Was Built & Established:**
+  - **Deterministic Mutation Calculator (`dryRunCalculator.js`):**
+    - Pure computation engine simulating exact Gmail label changes prior to execution.
+    - Accurately maps actions: `ARCHIVE` $\rightarrow$ `-INBOX`, `MARK_READ` $\rightarrow$ `-UNREAD`, `LABEL` $\rightarrow$ `+InForge/{category}`.
+    - Strictly isolates `decision: 'DENY'` proposals as immune to automated execution per Rule 1 invariants.
+  - **Dry-Run Impact Modal (`DryRunModal.jsx`):**
+    - WAI-ARIA 1.2 compliant dialog (`role="dialog"`, `aria-modal="true"`, focus trap on `Tab`/`Shift+Tab`, `Escape` listener, and background scroll locking).
+    - Summary metrics bar (Total Selected, Executable, Rule 1 Vetoed), aggregated net label mutation tags, and itemized before-and-after diff list.
+    - Clear safety callout when Rule 1 immunity is active for protected banking or security alerts.
+  - **Batch Action Bar & Clean Center Dashboard (`BatchActionBar.jsx`, `CleanCenterPage.jsx`):**
+    - Floating bottom bar with selection counter, dry-run inspector trigger, batch dismiss, and direct batch approve with $\ge$44px touch targets.
+    - Dedicated dashboard mounted at `/clean` and `/clean-center` with quick action filters, select-all checkboxes, individual diff inspectors, and real-time execution feedback toasts linking to `/history`.
+- **Verification & Test Results:**
+  - Automated test suite `node scripts/run-tests.js --test=2.6`: **7/7 assertions passed cleanly in 5.77s**:
+    - Pure dry-run calculation engine & label diff simulation ✅
+    - Rule 1 Safety Engine immunity in dry-run calculations ✅
+    - DryRunModal ARIA semantics, focus trap & tactile feedback ✅
+    - BatchActionBar touch targets ($\ge$44px), ARIA region & triggers ✅
+    - CleanCenterPage state management, filtering & navigation ✅
+    - End-to-end batch approval execution & AuditLog snapshotting ✅
+    - Subphase 2.6 architecture verified cleanly ✅
+  - Full Phase 2 regression suite (`node scripts/run-tests.js --phase=2`): **6/6 suites passed with 0 failures in 35.74s**.
+  - Production frontend build & linting (`npm run lint` & `npm run build`): **0 lint errors, clean Vite compilation**.
+- **Status:** Completed & Verified ✅
+
+
 

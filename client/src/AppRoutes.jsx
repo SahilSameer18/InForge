@@ -10,6 +10,7 @@ import PrivacyPage from "./pages/PrivacyPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
 import InboxPage from "./pages/InboxPage.jsx";
 import TriagePage from "./pages/TriagePage.jsx";
+import CleanCenterPage from "./pages/CleanCenterPage.jsx";
 import HistoryPage from "./pages/HistoryPage.jsx";
 import SafetyPage from "./pages/SafetyPage.jsx";
 import SettingsPage from "./pages/SettingsPage.jsx";
@@ -34,6 +35,8 @@ export default function AppRoutes() {
         <Route element={<AppLayout />}>
           <Route path="/inbox" element={<InboxPage />} />
           <Route path="/triage" element={<TriagePage />} />
+          <Route path="/clean" element={<CleanCenterPage />} />
+          <Route path="/clean-center" element={<CleanCenterPage />} />
           <Route path="/history" element={<HistoryPage />} />
           <Route path="/safety" element={<SafetyPage />} />
           <Route path="/settings" element={<SettingsPage />} />

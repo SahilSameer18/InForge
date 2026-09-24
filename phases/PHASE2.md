@@ -237,7 +237,7 @@ If 0 rows are updated, return HTTP 409 Conflict (*"Proposal has already been pro
 - [x] **2.3**: Allowlisted Gmail mutations execute with atomic `AuditLog.previousState` snapshotting and 1-click rollback restoration.
 - [x] **2.4**: Recommendations, safety, and audit REST endpoints pass with database concurrency race condition guards.
 - [x] **2.5**: Recommendations Hub renders proposal cards with AI reasoning chips, confidence scores, and Approve/Reject triggers.
-- [ ] **2.6**: Clean Center dry-run modal calculates exact label diffs and safely previews batch actions before execution.
+- [x] **2.6**: Clean Center dry-run modal calculates exact label diffs and safely previews batch actions before execution.
 - [ ] **2.7**: Safety Center provides accessible policy toggles and confidence sliders while preserving Rule 1 invariants.
 - [ ] **2.8**: Action History timeline displays executed actions with responsive, working 1-click Undo rollback buttons.
 - [ ] **Phase 2 Full Regression**: All Phase 1 + Phase 2 test suites pass with zero discrepancies.

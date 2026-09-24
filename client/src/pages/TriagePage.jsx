@@ -91,6 +91,14 @@ export default function TriagePage() {
             </span>
           )}
 
+          <Link
+            to="/clean"
+            className="btn-secondary text-xs font-mono px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] hover:bg-[var(--bg-tertiary)] text-[var(--text-primary)] transition-colors inline-flex items-center gap-1.5 touch-target stamp-press"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+            <span>Clean Center</span>
+          </Link>
+
           <Button
             variant="secondary"
             size="sm"
