@@ -14,7 +14,7 @@ import safetyRoutes from "./routes/safety.routes.js";
 import auditRoutes from "./routes/audit.routes.js";
 import { getCurrentUser } from "./controllers/auth.controller.js";
 import { authMiddleware } from "./middlewares/auth.middleware.js";
-import { authLimiter, syncLimiter } from "./middlewares/rateLimit.middleware.js";
+import { authLimiter, syncLimiter, generalLimiter } from "./middlewares/rateLimit.middleware.js";
 
 const app = express();
 
@@ -59,12 +59,12 @@ app.get("/api/health", async (req, res, next) => {
 // Direct Sub-Router Mounting with Rate Limiting
 app.use("/api/auth", authLimiter, authRoutes);
 app.use("/api/sync", syncLimiter, syncRoutes);
-app.use("/api/emails", emailsRoutes);
-app.use("/api/accounts", accountsRoutes);
-app.use("/api/recommendations", recommendationsRoutes);
-app.use("/api/safety", safetyRoutes);
-app.use("/api/audit", auditRoutes);
-app.get("/api/me", authMiddleware, getCurrentUser);
+app.use("/api/emails", generalLimiter, emailsRoutes);
+app.use("/api/accounts", generalLimiter, accountsRoutes);
+app.use("/api/recommendations", generalLimiter, recommendationsRoutes);
+app.use("/api/safety", generalLimiter, safetyRoutes);
+app.use("/api/audit", generalLimiter, auditRoutes);
+app.get("/api/me", generalLimiter, authMiddleware, getCurrentUser);
 
 // 404 Route Handler
 app.use((req, res) => {

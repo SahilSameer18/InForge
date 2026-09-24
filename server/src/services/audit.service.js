@@ -42,21 +42,7 @@ export async function getAuditLogById(auditLogId) {
   return prisma.auditLog.findUnique({ where: { id: auditLogId } });
 }
 
-/**
- * Marks an audit log entry as reverted after a successful rollback.
- *
- * @param {string} auditLogId
- * @returns {Promise<Object>}
- */
-export async function markAuditLogReverted(auditLogId) {
-  return prisma.auditLog.update({
-    where: { id: auditLogId },
-    data: { reverted: true },
-  });
-}
-
 export default {
   createAuditLogEntry,
   getAuditLogById,
-  markAuditLogReverted,
 };

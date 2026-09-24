@@ -832,6 +832,36 @@
   - Production frontend build & linting (`npm run lint` & `npm run build`): **0 lint errors, clean Vite compilation**.
 - **Status:** Completed & Verified ✅
 
+---
+
+### [ADR-016] Subphase 2.8: Action History Timeline, 1-Click Undo & Adversarial Suite (Phase 2 Complete)
+- **Date:** 2026-09-24
+- **Target Component:** `client/src/api/audit.api.js`, `client/src/hooks/useAudit.js`, `client/src/components/audit/AuditTimelineItem.jsx`, `client/src/pages/AuditLogPage.jsx`, `client/src/pages/HistoryPage.jsx`, `server/src/services/actions.service.js`, `scripts/tests/phase2/test-2.8-audit-undo.js`
+- **What Was Built & Established:**
+  - **Layer 4 Audit REST API Service (`audit.api.js`):**
+    - Typed client methods `getAuditLogs` and `undoAuditAction` communicating with `/api/audit` endpoints with param normalization.
+  - **Layer 2 Custom Hook (`useAudit.js`):**
+    - Manages audit timeline state with optimistic `reverted: true` rollbacks, pagination cursor, and `AbortController` cancellation.
+  - **Audit Timeline Item Component (`AuditTimelineItem.jsx`):**
+    - Displays action type, execution timestamp, before/after label snapshot tags, reasoning summary, and status badges (`EXECUTED` vs `REVERTED`).
+    - 1-click **Undo Action** trigger with `.stamp-press` micro-interaction and $\ge$44px touch ergonomics.
+  - **Audit Log Page Dashboard (`AuditLogPage.jsx`, `HistoryPage.jsx`):**
+    - Full timeline interface with metrics counters (Total Actions, Active, Reverted), filter tabs (`ALL`, `ACTIVE`, `REVERTED`), and zero-CLS skeleton states.
+  - **Security & Authorization Hardening (`actions.service.js`):**
+    - Repositioned ownership verification in `rollbackAction` prior to reverted checks to eliminate information leaks across cross-tenant boundaries.
+    - Implemented **Atomic Compare-And-Swap (CAS)** claim (`prisma.auditLog.updateMany({ where: { id, reverted: false }, data: { reverted: true } })`) prior to dispatching external Gmail mutations, mathematically preventing check-then-act double-revert race conditions.
+  - **Infrastructure & API Hardening (`app.js`, `package.json`):**
+    - Mounted `generalLimiter` across `/api/emails`, `/api/accounts`, `/api/recommendations`, `/api/safety`, and `/api/audit`.
+    - Explicitly declared `@neondatabase/serverless` and `google-auth-library` in `server/package.json` to eliminate fragile transitive dependency risks.
+  - **Comprehensive Adversarial Verification Suite (`test-2.8-audit-undo.js`):**
+    - 8-stage automated suite verifying API contracts, hook orchestration, ARIA roles, live 1-click label restoration, adversarial cross-tenant isolation, and concurrent double-undo race guards.
+- **Verification & Test Results:**
+  - Automated test suite `node scripts/run-tests.js --test=2.8`: **8/8 assertions passed cleanly in 6.30s**.
+  - Master test harness (`node scripts/run-tests.js`): **21 passed, 0 failed across Phase 1 & Phase 2 in 67.89s**.
+  - Production frontend build & linting (`npm run lint` & `npm run build`): **0 lint errors, clean Vite compilation**.
+- **Status:** Completed & Verified ✅
+
+
 
 
 

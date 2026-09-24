@@ -1,6 +1,6 @@
 import prisma from "../lib/prisma.js";
 import { getAuthenticatedClient, modifyMessageLabels, getOrCreateLabel } from "./gmail.service.js";
-import { getAuditLogById, markAuditLogReverted } from "./audit.service.js";
+import { getAuditLogById } from "./audit.service.js";
 
 /**
  * InForge Action Execution Service
@@ -154,11 +154,11 @@ export async function rollbackAction({ auditLogId, userId }) {
   if (!auditLog) {
     throw new Error(`rollbackAction: AuditLog ${auditLogId} not found.`);
   }
-  if (auditLog.reverted) {
-    throw new Error(`rollbackAction: AuditLog ${auditLogId} has already been reverted.`);
-  }
   if (userId && auditLog.userId !== userId) {
     throw new Error(`rollbackAction: AuditLog ${auditLogId} does not belong to user ${userId}.`);
+  }
+  if (auditLog.reverted) {
+    throw new Error(`rollbackAction: AuditLog ${auditLogId} has already been reverted.`);
   }
 
   const desiredLabels = auditLog.previousState?.labels;
@@ -166,27 +166,52 @@ export async function rollbackAction({ auditLogId, userId }) {
     throw new Error(`rollbackAction: AuditLog ${auditLogId} has no restorable label snapshot.`);
   }
 
-  for (const emailId of auditLog.targetEmailIds) {
-    const emailRecord = await prisma.emailRecord.findUnique({ where: { id: emailId } });
-    if (!emailRecord) continue; // Email may have been deleted since; skip rather than fail the whole rollback.
+  // Atomic Compare-And-Swap (CAS): Claim the rollback before dispatching external Gmail mutations.
+  // Guarantees that concurrent double-undo requests cannot both execute.
+  const claim = await prisma.auditLog.updateMany({
+    where: {
+      id: auditLogId,
+      reverted: false,
+      ...(userId ? { userId } : {}),
+    },
+    data: {
+      reverted: true,
+    },
+  });
 
-    const currentLabels = emailRecord.labels;
-    const addLabelIds = desiredLabels.filter((l) => !currentLabels.includes(l));
-    const removeLabelIds = currentLabels.filter((l) => !desiredLabels.includes(l));
-
-    if (addLabelIds.length > 0 || removeLabelIds.length > 0) {
-      const client = await getAuthenticatedClient(emailRecord.accountId);
-      await modifyMessageLabels(client, emailId, { addLabelIds, removeLabelIds }, emailRecord.accountId);
-    }
-
-    await prisma.emailRecord.update({
-      where: { id: emailId },
-      data: { labels: desiredLabels },
-    });
+  if (claim.count === 0) {
+    throw new Error(`rollbackAction: AuditLog ${auditLogId} has already been reverted.`);
   }
 
-  const updatedAuditLog = await markAuditLogReverted(auditLogId);
+  try {
+    for (const emailId of auditLog.targetEmailIds) {
+      const emailRecord = await prisma.emailRecord.findUnique({ where: { id: emailId } });
+      if (!emailRecord) continue; // Email may have been deleted since; skip rather than fail the whole rollback.
 
+      const currentLabels = emailRecord.labels;
+      const addLabelIds = desiredLabels.filter((l) => !currentLabels.includes(l));
+      const removeLabelIds = currentLabels.filter((l) => !desiredLabels.includes(l));
+
+      if (addLabelIds.length > 0 || removeLabelIds.length > 0) {
+        const client = await getAuthenticatedClient(emailRecord.accountId);
+        await modifyMessageLabels(client, emailId, { addLabelIds, removeLabelIds }, emailRecord.accountId);
+      }
+
+      await prisma.emailRecord.update({
+        where: { id: emailId },
+        data: { labels: desiredLabels },
+      });
+    }
+  } catch (error) {
+    // If Gmail mutations fail due to transient network issues, release the rollback claim so the action can be retried
+    await prisma.auditLog.update({
+      where: { id: auditLogId },
+      data: { reverted: false },
+    });
+    throw error;
+  }
+
+  const updatedAuditLog = await getAuditLogById(auditLogId);
   return { auditLog: updatedAuditLog, restoredEmailIds: auditLog.targetEmailIds };
 }
 

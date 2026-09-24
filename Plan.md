@@ -410,13 +410,20 @@ One-click rollback for reversible actions using the stored previousState snapsho
 
 ## DEFINITION OF DONE — PART 2
 
-- No code path allows Gemini output to mutate Gmail directly
+- [x] No code path allows Gemini output to mutate Gmail directly
+- [x] Every protected category is mechanically immune to automated cleanup
+- [x] Undo successfully restores prior label state
+- [x] All must-pass safety cases and edge cases above are covered by tests
 
-- Every protected category is mechanically immune to automated cleanup
-
-- Undo successfully restores prior label state
-
-- All must-pass safety cases and edge cases above are covered by tests
+### Phase 2 Subphase Breakdown & Execution Tracker
+- [x] **2.1**: Gemini AI structured output validator parses valid JSON and rejects malformed outputs or prompt injection attacks.
+- [x] **2.2**: Safety Engine evaluates decisions deterministically with hard `DENY` on protected alerts and delete mutations.
+- [x] **2.3**: Allowlisted Gmail mutations execute with atomic `AuditLog.previousState` snapshotting and 1-click rollback restoration.
+- [x] **2.4**: Recommendations, safety, and audit REST endpoints pass with database concurrency race condition guards.
+- [x] **2.5**: Recommendations Hub renders proposal cards with AI reasoning chips, confidence scores, and Approve/Reject triggers.
+- [x] **2.6**: Clean Center dry-run modal calculates exact label diffs and safely previews batch actions before execution.
+- [x] **2.7**: Safety Center provides accessible policy toggles and confidence sliders while preserving Rule 1 invariants.
+- [x] **2.8**: Action History timeline displays executed actions with responsive, working 1-click Undo rollback buttons and atomic CAS race condition guards.
 
 ## RESUME-READY CHECKPOINT
 

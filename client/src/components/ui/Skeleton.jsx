@@ -76,7 +76,7 @@ export function SkeletonMessage({
 export function SkeletonRow({ index = 0 }) {
   return (
     <div
-      className="p-4 border-b border-[var(--border-subtle)] bg-[var(--bg-primary)] flex flex-col @table:grid @table:grid-cols-[200px_1fr_130px_110px] gap-3 @table:items-center animate-in fade-in duration-200"
+      className="p-4 border-b border-[var(--border-subtle)] bg-[var(--bg-primary)] flex flex-col @[900px]:grid @table:grid @[900px]:grid-cols-[200px_1fr_130px_110px] @table:grid-cols-[200px_1fr_130px_110px] gap-3 @table:items-center animate-in fade-in duration-200"
       style={{ animationDelay: `${index * 50}ms` }}
       aria-hidden="true"
     >

@@ -47,7 +47,7 @@ export default function EmailRow({ email, isSelected = false, onSelect }) {
       onClick={handleClick}
       onKeyDown={handleKeyDown}
       aria-selected={isSelected}
-      className={`row-hairline group p-4 border-b border-[var(--border-subtle)] transition-all duration-150 cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] focus-visible:z-10 flex flex-col @table:grid @table:grid-cols-[200px_1fr_130px_110px] gap-2.5 @table:items-center ${
+      className={`row-hairline group p-4 border-b border-[var(--border-subtle)] transition-all duration-150 cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] focus-visible:z-10 flex flex-col @[900px]:grid @table:grid @[900px]:grid-cols-[200px_1fr_130px_110px] @table:grid-cols-[200px_1fr_130px_110px] gap-2.5 @table:items-center ${
         isSelected
           ? "bg-[var(--accent-primary-subtle)]/40 border-l-2 border-l-[var(--accent-primary)]"
           : "bg-[var(--bg-primary)] hover:bg-[var(--bg-secondary)]"
