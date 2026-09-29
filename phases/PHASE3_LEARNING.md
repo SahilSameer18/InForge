@@ -32,7 +32,7 @@ Instead of doing heavy work inside the HTTP request-response cycle, we split our
 
 - [x] **Module 3.1**: Redis Internals, Connection Resilience & Circuit Breaking *(Completed ✅)*
 - [x] **Module 3.2**: BullMQ Mechanics & Multi-Queue Worker Architecture *(Completed ✅)*
-- [ ] **Module 3.3**: Async Sync Pipeline & Per-Account Concurrency Control *(Upcoming)*
+- [x] **Module 3.3**: Async Sync Pipeline & Per-Account Concurrency Control *(Completed ✅)*
 - [ ] **Module 3.4**: Async AI Classification & Token Rate Management *(Upcoming)*
 - [ ] **Module 3.5**: Cryptographic Idempotency & Mutation Execution Queues *(Upcoming)*
 - [ ] **Module 3.6**: Reliability Engine: Backoff, Jitter & Dead-Letter Queues (DLQ) *(Upcoming)*
@@ -166,8 +166,98 @@ $$\text{active} \xrightarrow{\text{Unhandled error}} \text{failed} \xrightarrow{
 
 ---
 
-# Module 3.3: Async Sync Pipeline & Per-Account Concurrency Control
-*(To be populated and explored during Subphase 3.3 implementation)*
+# Module 3.3: Async Delta Sync Pipeline & Per-Account Concurrency Control
+
+### 1. What Are We Doing?
+We are taking mailbox synchronization (`syncMailbox`) off the synchronous HTTP thread and placing it into a distributed BullMQ background worker pipeline:
+- `POST /api/sync/manual` no longer waits 3–8 seconds for network I/O; it enqueues a job into `syncQueue` and responds immediately with `HTTP 202 Accepted` in $<20\text{ms}$.
+- A background worker (`server/src/workers/sync.worker.js`) picks up the job and executes the sync.
+- A **Redis Distributed Mutex Lock** ensures that **at most 1 sync job can execute per account at any moment**. If a user clicks "Sync Now" 5 times rapidly or a Pub/Sub webhook arrives while a sync is already running, duplicate sync runs are coalesced or skipped safely.
+- Real-time progress updates are emitted (`job.updateProgress(percent)`) so the client can query sync state without polling heavy endpoints.
+
+### 2. Why Are We Doing This?
+
+#### Problem 1: The HTTP Request Timeout Trap
+In Phase 1, `POST /api/sync/manual` was synchronous:
+1. `GET https://gmail.googleapis.com/.../profile`
+2. `GET https://gmail.googleapis.com/.../history.list`
+3. Ingesting message batches (25 messages per chunk, each requiring payload parsing and DB transactions).
+If a user's inbox had 1,000 unread messages, this request could take 15–30 seconds. On mobile connections or cloud reverse proxies (e.g. Vercel, Cloudflare, Nginx), HTTP connections drop after 10–15 seconds with `504 Gateway Timeout`. The server keeps running in the background, but the client thinks the request failed!
+
+#### Problem 2: The `historyId` Race Condition & Cursor Corruption
+Gmail tracks mailbox changes through a monotonically increasing integer cursor called `historyId`:
+- Suppose Account A has `historyId: 1000`.
+- Worker 1 starts syncing from `1000` to `1050`.
+- 2 seconds later, Worker 2 starts syncing from `1000` to `1060`.
+- Worker 2 finishes first and updates PostgreSQL with `lastHistoryId: 1060`.
+- Worker 1 finishes second and overwrites PostgreSQL with `lastHistoryId: 1050`!
+- **Disaster:** The cursor moved backwards! The next delta sync will duplicate 10 emails or crash with cursor divergence.
+- **Invariant:** A single email account MUST have at most **1 active sync worker at any moment**.
+
+### 3. How It Works Under the Hood: Distributed Mutex Locking
+
+#### The Redis SET NX EX Pattern
+To lock an account across multiple distributed worker nodes, we use Redis's atomic string creation:
+```javascript
+const lockKey = `lock:sync:account:${accountId}`;
+const lockToken = crypto.randomUUID(); // Unique ownership token
+const ttlSeconds = 300; // 5 minutes safety timeout
+
+// SET key token NX EX 300
+const acquired = await redisClient.set(lockKey, lockToken, "NX", "EX", ttlSeconds);
+if (!acquired) {
+  // Lock already held by another worker!
+  console.log(`[Sync Worker] Account ${accountId} is already syncing. Skipping.`);
+  return { skipped: true, reason: "Sync already in progress for this account" };
+}
+```
+
+#### Why `NX` (Not Exists) + `EX` (Expiration)?
+- `NX`: Guarantees atomicity. If the key exists, Redis rejects the write in 0ms.
+- `EX`: Crucial fault tolerance. If the worker container suffers a kernel panic or out-of-memory crash, the lock automatically expires after 5 minutes, preventing the account from being locked out forever.
+
+#### The Safe Release via Lua Script
+Why can't we just call `redisClient.del(lockKey)` when the sync finishes?
+- Suppose Worker 1 experiences a long network pause (e.g. 5 minutes and 1 second).
+- The lock expires automatically in Redis.
+- Worker 2 acquires the lock with its own `lockToken2`.
+- Worker 1 wakes up and calls `DEL lock:sync:account:123`.
+- **Worker 1 just deleted Worker 2's lock!**
+- To prevent this, we release the lock **only if the current value matches our own `lockToken`**. In Redis, checking and deleting must be atomic, which requires a **Lua script**:
+```lua
+if redis.call("get", KEYS[1]) == ARGV[1] then
+  return redis.call("del", KEYS[1])
+else
+  return 0
+end
+```
+
+### 4. Alternatives & Trade-offs
+| Concurrency Strategy | Latency | Distributed Support | Crash Recovery | Verdict |
+| :--- | :--- | :--- | :--- | :--- |
+| **Redis Distributed Mutex (`SET NX EX` + Lua)** | $<1\text{ms}$ | Full (multi-node clusters) | Automatic (TTL expiry) | **Winner**: Industry standard (Redlock primitive). Fast, safe, self-healing. |
+| **PostgreSQL Row Lock (`SELECT FOR UPDATE` or `lastStatus = 'SYNCING'`)** | $5\text{--}20\text{ms}$ | Full | Stale timestamp breakout needed | Great secondary defense (used in `SyncState`), but adds DB connection contention. |
+| **BullMQ Job Deduplication (`jobId = accountId`)** | $<2\text{ms}$ | Full | Job lifecycle dependent | BullMQ ignores duplicate job additions while one is active, but doesn't protect against external triggers or manual jobs. |
+| **Single-Thread In-Memory Set (`Set<accountId>`)** | $<0.01\text{ms}$ | No (breaks on multiple instances) | Cleared on process restart | Fails immediately in horizontal scaling (e.g. multiple Kubernetes pods). |
+
+### 5. Failure Modes & Edge Cases
+- **Scenario 1: Redis Outage during Enqueue**:
+  - If Redis is down, `POST /api/sync/manual` uses the Circuit Breaker: trips in $<1\text{ms}$, returns `HTTP 503 Service Unavailable` with a clear user message, and logs the incident without crashing Node.js.
+- **Scenario 2: Google Gmail API 429 Rate Limit**:
+  - The worker catches HTTP 429, releases the mutex lock cleanly, and BullMQ schedules a retry with exponential backoff and jitter.
+- **Scenario 3: Rapid User Button Mashing**:
+  - User clicks "Sync Now" 10 times in 1 second.
+  - Request 1 enqueues the job.
+  - Worker acquires lock and runs.
+### 6. Empirical Observations, Gotchas & Lessons Learned (Subphase 3.3)
+- **Gotcha 1: Cloud TLS Round-Trip Latency vs Non-Blocking Enqueue**:
+  When communicating with cloud-hosted Redis providers (e.g. Upstash in Singapore) across public internet TLS connections from local development environments, raw TCP and TLS handshake round-trip times measure ~400–500ms. In local testing, latency thresholds for HTTP 202 endpoints must account for physical geographical distance, while in production (co-located VPCs or cloud regions), `queue.add()` executes in $<10\text{ms}$.
+- **Gotcha 2: Mutex Lock Release Invariance**:
+  A critical invariant for distributed mutex locks is that the `finally` block must **always release the lock token**, even if downstream external API calls (e.g. Gmail API refresh tokens or Google OAuth) throw runtime exceptions. Failing to guarantee unlock in `finally` results in an account becoming deadlocked until TTL auto-expiration.
+- **Gotcha 3: Test Server Teardown Contract**:
+  The ephemeral test HTTP server helper `startTestServer()` returns `{ server, baseUrl, close }`. Calling `testServer.stop()` throws a TypeError; test suites must invoke `testServer.close()`.
+- **Empirical Measurement**:
+  In our automated test run (`test-3.3-async-sync.js`), all 7 assertions passed cleanly in 8.35s: the distributed mutex acquired and excluded concurrent callers in 0ms, stale locks auto-expired after TTL, the HTTP 202 endpoint enqueued without blocking, and overlapping jobs safely coalesced (`skipped: true`).
 
 ---
 

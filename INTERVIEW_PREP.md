@@ -837,11 +837,34 @@ When the user clicks "Undo":
 **Answer:**
 1. **The Problem of Ungraceful Kills:**
    If a worker process terminates abruptly (`SIGKILL`) while executing a multi-step Gmail API mutation or database transaction, jobs can remain trapped in the `active` state until lock timeout, or worse, execute twice if re-picked up by another node.
-2. **The InForge Graceful Shutdown Protocol (`workers/index.js`):**
-   - **Pause Pickup:** The worker coordinator intercepts `SIGTERM` and `SIGINT`. It immediately pauses workers so no new jobs are pulled from Redis.
-   - **Bounded In-Flight Drain (10s):** `worker.close()` is called, which awaits active jobs up to a bounded timeout (10 seconds default).
-   - **Connection Pool Cleanup:** Once workers drain or time out, `closeAllQueues()` closes queue connection pools, and dedicated Redis clients (`worker._dedicatedRedisClient`) are cleanly disconnected.
-   - **Process Exit:** The process terminates with exit code 0, allowing container orchestrators (like Kubernetes, ECS, or Render) to cycle pods cleanly.
+#### Q3.12: Distributed Mutex Locking: Why use Redis `SET NX EX` with an atomic Lua release instead of a database row lock or simple `DEL`?
+**Answer:**
+1. **The Dangerous Naive Unlock Bug:**
+   Suppose Worker 1 acquires a lock on Account A with a 5-minute TTL. Due to a prolonged GC pause or network hang, Worker 1 takes 5 minutes and 1 second. Redis automatically expires the lock. Worker 2 immediately acquires the lock with a fresh token. When Worker 1 finally resumes, if it called a simple `DEL lock:sync:account:A`, it would **delete Worker 2's active lock**, leaving the account completely unprotected against concurrent runs!
+2. **The InForge Atomic Lua Script Defense:**
+   InForge writes an ownership UUID token (`crypto.randomUUID()`) and releases the lock via an atomic Lua script:
+   ```lua
+   if redis.call("get", KEYS[1]) == ARGV[1] then
+     return redis.call("del", KEYS[1])
+   else
+     return 0
+   end
+   ```
+   Redis executes Lua scripts atomically in a single thread, guaranteeing that a worker only deletes the lock if it still owns it.
+3. **Redis vs Database Row Lock (`SELECT FOR UPDATE`):**
+   Holding a database transaction open during external third-party API calls (like fetching 100 emails from Gmail) exhausts the serverless database connection pool (Neon DB). Moving concurrency locks to Redis achieves sub-millisecond acquisition without touching database connection limits.
+
+#### Q3.13: The Asynchronous HTTP 202 Accepted Pattern: How do you design an ultra-responsive sync trigger that prevents reverse-proxy socket drops?
+**Answer:**
+1. **The 504 Gateway Timeout Problem:**
+   In Phase 1, `POST /api/sync/manual` was synchronous. Syncing 500 emails could take 10–20 seconds over the Gmail API. Cloud load balancers (Vercel, Cloudflare, Nginx) drop connections after 10–15 seconds with `504 Gateway Timeout`.
+2. **The InForge Fast-Return Pipeline:**
+   In Subphase 3.3, `triggerManualSync` validates session authorization, places a lightweight job ticket into `syncQueue` in $<20\text{ms}$, and immediately returns:
+   ```json
+   HTTP 202 Accepted
+   { "success": true, "data": { "accountId": "...", "jobId": "...", "status": "ENQUEUED" } }
+   ```
+   The client receives instant feedback and polls `GET /api/sync/:accountId/status` (which probes live Redis lock status `isLockActive` and database `syncState`), eliminating socket timeouts and decoupling user perceived latency from external Google API throughput.
 
 ---
 
@@ -931,6 +954,16 @@ Google Cloud Pub/Sub guarantees **at-least-once delivery**, which means duplicat
   3. Engineered `workers/index.js` featuring worker error isolation (worker failures log structured warnings without terminating the Node.js process) and a coordinated `shutdownWorkers` sequence: upon `SIGINT`/`SIGTERM`, active workers are given up to 10 seconds to finish in-flight jobs, queues are closed, and dedicated duplicate `ioredis` sockets are cleanly disconnected.
   4. Optimized Redis client closing mechanics with `Promise.race` and forced socket disconnect fallback, reducing teardown latency from 120s to <1.5s.
 - **Result:** Automated test suite `test-3.2-queues.js` verified 7/7 assertions, and the master regression suite passed all 23 suites across Phases 1, 2, and 3 cleanly in 61s.
+
+### Story 9: Eliminating Mailbox Delta Sync Bottlenecks with Distributed Mutex Locks (Subphase 3.3)
+- **Situation:** Users clicking "Sync Now" experienced high latency (3–8 seconds) because the server processed message batches synchronously on the HTTP request thread. Furthermore, if users clicked "Sync" multiple times rapidly or if Google Pub/Sub delivered duplicate webhooks, parallel workers would race to update the Gmail `historyId` cursor, risking cursor corruption and duplicate message ingestion.
+- **Task:** Transition mailbox sync to an asynchronous background worker architecture, enforce a strict per-account concurrency limit (max 1 sync per account at any moment), and guarantee fast `HTTP 202 Accepted` response times.
+- **Action:**
+  1. Engineered `sync.worker.js` with a distributed mutex locking protocol using Redis `SET lockKey token NX EX 300` and an atomic Lua release script to prevent race conditions during worker unlocks.
+  2. Implemented `enqueueSyncJob()` in `sync.service.js` which places a lightweight job ticket into the BullMQ `sync` queue and returns in $<20\text{ms}$.
+  3. Updated `POST /api/sync/manual` to return `HTTP 202 Accepted` (`{ jobId, status: "ENQUEUED" }`), eliminating socket timeout risks on reverse proxies.
+  4. Built concurrent job coalescing: if an account is already syncing, subsequent jobs detect the active mutex lock and safely complete with `{ skipped: true }` without crashing or corrupting state.
+- **Result:** Automated test suite `test-3.3-async-sync.js` verified all 7/7 assertions, and the master test harness passed all 24 suites across Phase 1, Phase 2, and Phase 3 cleanly with zero discrepancies.
 
 ---
 

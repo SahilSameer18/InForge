@@ -6,6 +6,7 @@ import {
   listHistory,
 } from "./gmail.service.js";
 import { classifyEmail } from "./classifier.service.js";
+import { getSyncQueue } from "./queue.service.js";
 
 const GMAIL_BASE_URL = "https://gmail.googleapis.com/gmail/v1/users/me";
 const MAX_INITIAL_SYNC_MESSAGES = 250;
@@ -398,4 +399,51 @@ export async function syncMailbox(accountId) {
 
     throw error;
   }
+}
+
+/**
+ * Enqueues a mailbox synchronization job into the BullMQ sync queue.
+ * Returns immediately with job metadata for HTTP 202 Accepted fast responses.
+ *
+ * @param {Object} params
+ * @param {string} params.accountId - EmailAccount UUID
+ * @param {string} [params.userId] - Authenticated User UUID
+ * @param {string} [params.syncType="MANUAL"] - Synchronization trigger type (MANUAL, DELTA, INITIAL)
+ * @returns {Promise<{ accountId: string, jobId?: string, status: string, isFallback?: boolean }>}
+ */
+export async function enqueueSyncJob({ accountId, userId = null, syncType = "MANUAL" }) {
+  if (!accountId || typeof accountId !== "string") {
+    throw new Error("enqueueSyncJob: accountId is required.");
+  }
+
+  const syncQueue = getSyncQueue();
+
+  if (!syncQueue) {
+    console.warn(`⚠️ [SyncService] syncQueue unavailable. Falling back to synchronous execution.`);
+    const result = await syncMailbox(accountId);
+    return {
+      accountId,
+      status: "COMPLETED",
+      isFallback: true,
+      ...result,
+    };
+  }
+
+  const job = await syncQueue.add(
+    "syncMailbox",
+    { accountId, userId, syncType },
+    {
+      attempts: 3,
+      backoff: {
+        type: "exponential",
+        delay: 2000,
+      },
+    }
+  );
+
+  return {
+    accountId,
+    jobId: String(job.id),
+    status: "ENQUEUED",
+  };
 }

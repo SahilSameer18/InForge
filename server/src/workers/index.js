@@ -144,6 +144,8 @@ export function setupGracefulShutdown() {
   process.once("SIGINT", () => handleSignal("SIGINT"));
 }
 
+export { startSyncWorker } from "./sync.worker.js";
+
 export default {
   registerWorker,
   createWorker,

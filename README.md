@@ -11,7 +11,7 @@
 [![Google Gemini](https://img.shields.io/badge/Google_Gemini-Flash__Lite_Cascade-4285F4?style=flat&logo=googlegemini&logoColor=white)](https://ai.google.dev/)
 [![Redis](https://img.shields.io/badge/Redis-Upstash-DC382D?style=flat&logo=redis&logoColor=white)](https://upstash.com/)
 [![Security](https://img.shields.io/badge/Security-AES--256--GCM-4C5FA0?style=flat&logo=shield&logoColor=white)](https://en.wikipedia.org/wiki/Galois/Counter_Mode)
-[![Tests](https://img.shields.io/badge/Tests-23%2F23_Suites_Passing-success?style=flat)](scripts/run-tests.js)
+[![Tests](https://img.shields.io/badge/Tests-24%2F24_Suites_Passing-success?style=flat)](scripts/run-tests.js)
 
 ---
 
@@ -355,14 +355,14 @@ node scripts/run-tests.js --phase=1
 # Run all Phase 2 AI & Safety Engine suites (8 suites, 60+ assertions)
 node scripts/run-tests.js --phase=2
 
-# Run Phase 3 async queue & scaling suites (2 suites active, 17 assertions)
+# Run Phase 3 async queue & scaling suites (3 suites active, 24 assertions)
 node scripts/run-tests.js --phase=3
 
-# Run full regression test suite (23 suites, 180+ assertions)
+# Run full regression test suite (24 suites, 190+ assertions)
 node scripts/run-tests.js
 
 # Run a specific subphase test
-node scripts/run-tests.js --test=3.2
+node scripts/run-tests.js --test=3.3
 ```
 
 ### Automated Verification Matrix:
@@ -390,6 +390,7 @@ node scripts/run-tests.js --test=3.2
 | **Action History Timeline & 1-Click Undo (2.8)** | AuditTimelineItem chronological rendering, pre-mutation state reconstruction, atomic Compare-And-Swap (CAS) double-undo claim prevention (HTTP 409 Conflict), dynamic label set diffing, single-winner Gmail mutation guarantee. |
 | **Redis Infrastructure & Circuit Breaker (3.1)** | Capped exponential backoff reconnection ($\le 3000\text{ms}$), 3-state circuit breaker (`CLOSED` / `OPEN` / `HALF_OPEN`), $<1\text{ms}$ fail-fast degradation on failure threshold, non-crashing socket resilience, live Upstash TLS probe, `/api/health` status reporting. |
 | **BullMQ Queue Scaffold & Multi-Worker (3.2)** | 5 segregated queues (`sync`, `classify`, `actions`, `unsubscribe`, `maintenance`) eliminating HoL blocking, TTL/count retention policies, queue depth & telemetry inspection, pause/resume controls, worker error isolation, graceful shutdown lifecycle with 10s worker drain and connection teardown. |
+| **Async Delta Sync & Concurrency Control (3.3)** | Distributed Redis mutex locking (`SET NX EX` + atomic Lua script release) enforcing 1 sync worker per account, fast `HTTP 202 Accepted` response contract, automatic stale lock recovery (5m TTL), live status probe (`isLockActive`), and concurrent job coalescing. |
 
 ---
 

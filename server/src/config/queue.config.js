@@ -1,6 +1,3 @@
-import env from "./env.js";
-import { calculateRetryDelay } from "./redis.js";
-
 /**
  * Queue Name Constants
  * Single source of truth for all BullMQ queue identifiers.
@@ -30,48 +27,7 @@ export const DEFAULT_JOB_OPTIONS = {
   },
 };
 
-/**
- * Returns standard connection options for BullMQ queues and workers.
- * BullMQ uses this configuration to manage dedicated command and blocking
- * connection sockets, and cleanly closes them when worker.close() or queue.close() is called.
- *
- * @param {string} [customUrl] - Optional Redis connection URL override (useful for tests)
- * @returns {Object|null} Connection options object for BullMQ
- */
-export function getQueueConnectionOptions(customUrl = null) {
-  const url = customUrl || env.REDIS_URL;
-
-  if (!url) {
-    return null;
-  }
-
-  const isTls = url.startsWith("rediss://");
-
-  const options = {
-    // BullMQ requires maxRetriesPerRequest: null
-    maxRetriesPerRequest: null,
-    enableReadyCheck: false,
-    retryStrategy: (times) => calculateRetryDelay(times),
-    keepAlive: 10000,
-    connectTimeout: 10000,
-  };
-
-  if (isTls) {
-    options.tls = {
-      rejectUnauthorized: false,
-    };
-  }
-
-  return {
-    ...options,
-    // ioredis accepts connection string URL or host/port
-    connectionString: url,
-  };
-}
-
 export default {
   QUEUE_NAMES,
   DEFAULT_JOB_OPTIONS,
-  getQueueConnectionOptions,
 };
-

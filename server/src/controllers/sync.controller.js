@@ -1,9 +1,11 @@
 import prisma from "../lib/prisma.js";
-import { syncMailbox } from "../services/sync.service.js";
+import { enqueueSyncJob, syncMailbox } from "../services/sync.service.js";
+import { getRedisClient } from "../config/redis.js";
 import { sendSuccess, sendError } from "../utils/response.js";
 
 /**
  * Triggers a manual mailbox synchronization run for the authenticated user's active account.
+ * Enqueues an asynchronous background job and immediately returns HTTP 202 Accepted.
  * Endpoint: POST /api/sync/manual
  */
 export async function triggerManualSync(req, res, next) {
@@ -42,7 +44,23 @@ export async function triggerManualSync(req, res, next) {
       });
     }
 
-    const result = await syncMailbox(accountId);
+    const result = await enqueueSyncJob({
+      accountId,
+      userId: req.user.id,
+      syncType: "MANUAL",
+    });
+
+    if (result.status === "ENQUEUED") {
+      return sendSuccess(res, {
+        statusCode: 202,
+        message: "Mailbox synchronization enqueued successfully",
+        data: {
+          accountId,
+          jobId: result.jobId,
+          status: "ENQUEUED",
+        },
+      });
+    }
 
     if (result.skipped) {
       return sendSuccess(res, {
@@ -72,7 +90,7 @@ export async function triggerManualSync(req, res, next) {
 }
 
 /**
- * Polls the current synchronization state and history cursor for an email account.
+ * Polls the current synchronization state, history cursor, and active lock for an email account.
  * Endpoint: GET /api/sync/:accountId/status
  */
 export async function getSyncStatus(req, res, next) {
@@ -108,13 +126,28 @@ export async function getSyncStatus(req, res, next) {
 
     const syncState = account.syncState;
 
+    // Check live Redis distributed lock state if available
+    const redisClient = getRedisClient();
+    let isLockActive = false;
+    if (redisClient && redisClient.status === "ready") {
+      try {
+        const lockVal = await redisClient.get(`lock:sync:account:${account.id}`);
+        isLockActive = !!lockVal;
+      } catch {
+        // Fall back cleanly if Redis probe fails
+      }
+    }
+
+    const effectiveSyncStatus = isLockActive ? "SYNCING" : (syncState?.lastStatus || "IDLE");
+
     return sendSuccess(res, {
       statusCode: 200,
       message: "Sync status retrieved successfully",
       data: {
         accountId: account.id,
         accountStatus: account.status,
-        syncStatus: syncState?.lastStatus || "IDLE",
+        syncStatus: effectiveSyncStatus,
+        isLockActive,
         lastHistoryId: syncState?.lastHistoryId || account.historyId || null,
         lastRunAt: syncState?.lastRunAt || null,
         lastSyncedAt: account.lastSyncedAt || null,
@@ -124,4 +157,5 @@ export async function getSyncStatus(req, res, next) {
     return next(error);
   }
 }
+
 

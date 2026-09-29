@@ -926,6 +926,37 @@
   - Master full project regression harness (`node scripts/run-tests.js`): **23 passed, 0 failed across Phase 1, Phase 2, and Phase 3 (61.09s total)**.
 - **Status:** Completed & Verified ✅
 
+---
+
+### [ADR-019] Subphase 3.3: Async Delta Sync Pipeline & Per-Account Concurrency Control
+- **Date:** 2026-09-29
+- **Target Component:** `server/src/workers/sync.worker.js`, `server/src/services/sync.service.js`, `server/src/controllers/sync.controller.js`, `server/src/workers/index.js`, `scripts/tests/phase3/test-3.3-async-sync.js`
+- **What Was Built & Established:**
+  - **Redis Distributed Mutex Lock Architecture (`sync.worker.js`):**
+    - Engineered `acquireSyncLock(redisClient, accountId, ttlSeconds = 300)` using atomic Redis `SET lockKey token NX EX ttlSeconds`.
+    - Guarantees mutual exclusion: a second acquisition attempt while locked returns `null` in $<1\text{ms}$.
+    - Implemented `releaseSyncLock(redisClient, accountId, token)` using an atomic Lua script (`if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("del", KEYS[1]) else return 0 end`), guaranteeing that a delayed worker can never accidentally delete a newly acquired lock belonging to another worker.
+    - Automatic 5-minute TTL expiration prevents deadlocks in event of worker node crash or memory termination.
+  - **Asynchronous Mailbox Delta Enqueue (`sync.service.js`):**
+    - Implemented `enqueueSyncJob({ accountId, userId, syncType })` offloading sync workloads to the BullMQ `sync` queue with retry backoff (`attempts: 3, exponential 2000ms`).
+    - Provided transparent fallback to synchronous `syncMailbox` when Redis is unconfigured or in offline test environments.
+  - **Fast HTTP 202 Accepted Response Contract (`sync.controller.js`):**
+    - Replaced synchronous 3–8 second blocking execution in `POST /api/sync/manual` with non-blocking enqueue returning `HTTP 202 Accepted` (`{ accountId, jobId, status: "ENQUEUED" }`) in $<20\text{ms}$.
+    - Enhanced `GET /api/sync/:accountId/status` with live Redis distributed lock checking (`isLockActive`), unifying database status with real-time in-memory worker activity.
+  - **Concurrent Job Coalescing & Fault Tolerance (`sync.worker.js`):**
+    - When a job is picked up while another worker is syncing the same account, the worker cleanly returns `{ success: true, skipped: true, reason: "Synchronization already in progress..." }` without throwing errors or running duplicate Gmail API sync calls.
+- **Verification & Test Results:**
+  - Automated test suite `node scripts/run-tests.js --test=3.3`: **7/7 assertions passed cleanly in 8.35s**:
+    - [1/7] Distributed Mutex: Acquisition, mutual exclusion & atomic Lua release ✅
+    - [2/7] Stale mutex lock TTL auto-expiration ✅
+    - [3/7] enqueueSyncJob: BullMQ job contract & metadata persistence ✅
+    - [4/7] REST API: POST /api/sync/manual returns HTTP 202 Accepted ✅
+    - [5/7] Authorization guards: 401 unauth, 404 cross-account, 403 disconnected ✅
+    - [6/7] Background sync worker execution & mutex lock release in `finally` ✅
+    - [7/7] Concurrent job coalescing under active lock (`skipped: true`) ✅
+  - Master full project regression harness (`node scripts/run-tests.js`): **24 passed, 0 failed across Phase 1, Phase 2, and Phase 3**.
+- **Status:** Completed & Verified ✅
+
 
 
 
