@@ -54,7 +54,7 @@ export function createRedisClient(customUrl = null) {
 
   if (isTls) {
     options.tls = {
-      rejectUnauthorized: false,
+      rejectUnauthorized: env.REDIS_TLS_REJECT_UNAUTHORIZED,
     };
   }
 

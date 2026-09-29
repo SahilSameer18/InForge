@@ -405,7 +405,7 @@ export default function CleanCenterPage() {
                     </div>
 
                     <div className="flex items-center gap-2 text-xs text-[var(--text-muted)] truncate">
-                      <span>{proposal.email?.from || "Unknown"}</span>
+                      <span>{proposal.email?.sender || proposal.email?.senderName || proposal.email?.from || "Unknown"}</span>
                       <span>•</span>
                       <span className="font-mono text-[11px] text-[var(--accent-primary)]">
                         {Math.round((proposal.confidence || 0) * 100)}% AI confidence

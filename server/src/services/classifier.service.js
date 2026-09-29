@@ -1,10 +1,6 @@
 import prisma from "../lib/prisma.js";
 import { classifyEmailWithAI } from "./gemini.service.js";
-import {
-  evaluateSafetyDecision,
-  evaluateProposalActions,
-  DECISIONS,
-} from "./safetyEngine.service.js";
+import { evaluateProposalActions } from "./safetyEngine.service.js";
 import { getClassifyQueue } from "./queue.service.js";
 
 /**

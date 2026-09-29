@@ -1,7 +1,7 @@
-import { useEffect, useState, useCallback, useId } from "react";
+import { useEffect, useState, useCallback, useId, useMemo } from "react";
+import DOMPurify from "dompurify";
 import {
   X,
-  ShieldCheck,
   Calendar,
   Copy,
   Check,
@@ -14,6 +14,14 @@ import { extractError } from "../../hooks/useAuth.js";
 import { SkeletonDrawer } from "../ui/Skeleton.jsx";
 import Badge from "../ui/Badge.jsx";
 import Button from "../ui/Button.jsx";
+
+// Configure DOMPurify to safely open external links in a new tab without opener leakage
+DOMPurify.addHook("afterSanitizeAttributes", (node) => {
+  if (node.tagName === "A") {
+    node.setAttribute("target", "_blank");
+    node.setAttribute("rel", "noopener noreferrer");
+  }
+});
 
 /**
  * Formats ISO timestamps into human-readable monospace date strings.
@@ -49,13 +57,22 @@ function EmailDetailContent({
   titleId,
   onClose,
   onArchive,
-  onProtect,
 }) {
   const [bodyData, setBodyData] = useState(null);
   const [loadingBody, setLoadingBody] = useState(true);
   const [bodyError, setBodyError] = useState(null);
   const [copiedId, setCopiedId] = useState(false);
   const [showHeaders, setShowHeaders] = useState(false);
+
+  // Securely sanitize streamed HTML using DOMPurify
+  const rawHtml = bodyData?.html;
+  const sanitizedHtml = useMemo(() => {
+    if (!rawHtml) return null;
+    return DOMPurify.sanitize(rawHtml, {
+      USE_PROFILES: { html: true },
+      ADD_ATTR: ["target"],
+    });
+  }, [rawHtml]);
 
   // Live in-memory body proxying (Zero DB Persistence)
   useEffect(() => {
@@ -245,9 +262,9 @@ function EmailDetailContent({
             </div>
           ) : (
             <div className="prose prose-sm max-w-none text-[var(--text-primary)] bg-[var(--bg-secondary)]/30 p-4 rounded-xl border border-[var(--border-subtle)] leading-relaxed">
-              {bodyData?.html ? (
+              {sanitizedHtml ? (
                 <div
-                  dangerouslySetInnerHTML={{ __html: bodyData.html }}
+                  dangerouslySetInnerHTML={{ __html: sanitizedHtml }}
                   className="email-body-rendered overflow-x-auto text-sm space-y-2"
                 />
               ) : (
@@ -271,17 +288,6 @@ function EmailDetailContent({
             <Archive className="w-3.5 h-3.5" />
             <span>Archive</span>
           </Button>
-
-          {onProtect && !email.isProtected && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => onProtect?.(email.id)}
-            >
-              <ShieldCheck className="w-3.5 h-3.5 text-[var(--steel)]" />
-              <span>Protect</span>
-            </Button>
-          )}
         </div>
 
         <Button variant="ghost" size="sm" onClick={onClose}>
@@ -302,7 +308,6 @@ export function EmailDetailDrawer({
   isOpen,
   onClose,
   onArchive,
-  onProtect,
 }) {
   const titleId = useId();
 
@@ -359,7 +364,6 @@ export function EmailDetailDrawer({
           titleId={titleId}
           onClose={onClose}
           onArchive={onArchive}
-          onProtect={onProtect}
         />
       </aside>
     </div>

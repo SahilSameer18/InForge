@@ -1,12 +1,30 @@
 import app from "./src/app.js";
 import env from "./src/config/env.js";
 import prisma from "./src/lib/prisma.js";
+import {
+  startSyncWorker,
+  startClassifyWorker,
+  shutdownWorkers,
+} from "./src/workers/index.js";
 
 const PORT = env.PORT || 3000;
 
-const server = app.listen(PORT, () => {
+const server = app.listen(PORT, async () => {
   console.log(`🚀 InForge Server running in [${env.NODE_ENV}] mode on port ${PORT}`);
   console.log(`   Healthcheck: http://localhost:${PORT}/api/health`);
+
+  // Start background queue workers if Redis is configured
+  if (env.REDIS_URL) {
+    try {
+      await startSyncWorker();
+      await startClassifyWorker();
+      console.log("   ⚡ Background workers initialized (Sync & Classify).");
+    } catch (err) {
+      console.error("   ❌ Failed to initialize background workers:", err.message);
+    }
+  } else {
+    console.warn("   ⚠️ [Workers] REDIS_URL not configured. Running in offline/synchronous mode.");
+  }
 });
 
 // Graceful Shutdown Handling
@@ -29,6 +47,15 @@ const shutdown = async (signal) => {
   // Gracefully close active HTTP server connections
   server.close(async () => {
     console.log("   ✓ HTTP server closed.");
+
+    // Drain and close background workers, queues, and Redis connections
+    try {
+      await shutdownWorkers(signal, 5000);
+      console.log("   ✓ Background workers & queues drained cleanly.");
+    } catch (err) {
+      console.error("   ❌ Error during worker shutdown:", err.message);
+    }
+
     try {
       await prisma.$disconnect();
       console.log("   ✓ Database connection closed.");
@@ -44,10 +71,11 @@ const shutdown = async (signal) => {
       server.closeAllConnections();
     }
     process.exit(0);
-  }, 2000);
+  }, 10000);
 };
 
 process.on("SIGINT", () => shutdown("SIGINT"));
 process.on("SIGTERM", () => shutdown("SIGTERM"));
+
 
 

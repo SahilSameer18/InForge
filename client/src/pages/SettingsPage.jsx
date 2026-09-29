@@ -95,8 +95,14 @@ export default function SettingsPage() {
           </div>
 
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-secondary)] text-[11px] font-mono text-[var(--steel)] shrink-0">
-            <span className="w-1.5 h-1.5 rounded-full bg-[var(--steel)]" />
-            <span>{activeAccount?.status === "ACTIVE" ? "ACTIVE" : "CONNECTED"}</span>
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                activeAccount?.status === "CONNECTED"
+                  ? "bg-emerald-400"
+                  : "bg-[var(--rust)]"
+              }`}
+            />
+            <span>{activeAccount?.status || "NOT CONNECTED"}</span>
           </div>
         </div>
 
@@ -188,7 +194,7 @@ export default function SettingsPage() {
                   variant="primary"
                   size="sm"
                   onClick={handleDisconnect}
-                  loading={isDeleting}
+                  isLoading={isDeleting}
                   className="bg-[var(--rust)] hover:bg-[var(--rust)]/90 text-white"
                 >
                   Yes, Disconnect & Purge
@@ -223,7 +229,7 @@ export default function SettingsPage() {
             variant="secondary"
             size="sm"
             onClick={handleLogout}
-            loading={isLoggingOut}
+            isLoading={isLoggingOut}
             className="flex items-center gap-1.5"
           >
             <LogOut className="w-3.5 h-3.5" />

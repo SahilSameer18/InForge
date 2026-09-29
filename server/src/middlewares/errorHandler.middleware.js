@@ -54,7 +54,7 @@ export function errorHandler(err, req, res, next) {
         return sendError(res, {
           statusCode: 400,
           message: "Database operation error",
-          errors: env.NODE_ENV === "development" ? [{ message: err.message }] : [],
+          errors: env.DEBUG_ERRORS === true ? [{ message: err.message }] : [],
         });
     }
   }
@@ -71,8 +71,13 @@ export function errorHandler(err, req, res, next) {
   // 4. Fallback / Unexpected Server Errors (500)
   console.error("Unhandled Error:", err);
 
-  const message = env.NODE_ENV === "development" ? err.message : "An unexpected server error occurred";
-  const errors = env.NODE_ENV === "development" && err.stack ? [{ message: err.message, stack: err.stack }] : [];
+  // Fail-closed: gated on the explicit DEBUG_ERRORS flag (defaults false), never on NODE_ENV.
+  // NODE_ENV defaults to "development" for local-dev convenience, so it can't safely gate this —
+  // a deploy that forgets to configure anything must never leak internals, on any platform.
+  const isDev = env.DEBUG_ERRORS === true;
+
+  const message = isDev ? err.message : "An unexpected server error occurred";
+  const errors = isDev && err.stack ? [{ message: err.message, stack: err.stack }] : [];
 
   return sendError(res, {
     statusCode: err.statusCode || 500,

@@ -13,7 +13,7 @@ export const syncApi = {
    */
   async triggerManualSync(accountId, options = {}) {
     const payload = accountId ? { accountId } : {};
-    const response = await apiClient.post("/api/sync/manual", payload, {
+    const response = await apiClient.post("/sync/manual", payload, {
       signal: options.signal,
     });
     return response.data?.data || response.data;
@@ -29,7 +29,7 @@ export const syncApi = {
     if (!accountId) {
       throw new Error("accountId is required to fetch sync status.");
     }
-    const response = await apiClient.get(`/api/sync/${encodeURIComponent(accountId)}/status`, {
+    const response = await apiClient.get(`/sync/${encodeURIComponent(accountId)}/status`, {
       signal: options.signal,
     });
     return response.data?.data || response.data;
@@ -37,3 +37,5 @@ export const syncApi = {
 };
 
 export default syncApi;
+
+

@@ -88,7 +88,7 @@ export function calculateDryRunDiff(proposals = []) {
       id: proposal.id,
       emailId: proposal.email?.id || proposal.emailId,
       subject: proposal.email?.subject || "(No Subject)",
-      from: proposal.email?.from || "Unknown Sender",
+      from: proposal.email?.sender || proposal.email?.senderName || proposal.email?.from || "Unknown Sender",
       proposedAction: action,
       decision: proposal.decision,
       isVetoed,

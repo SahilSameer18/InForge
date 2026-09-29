@@ -612,7 +612,23 @@ export async function getOrCreateLabel(client, name, accountId = null) {
   const found = existing.find((l) => l.name === name);
   if (found) return found.id;
 
-  const created = await createLabel(client, name, accountId);
-  return created.id;
-}
+  try {
+    const created = await createLabel(client, name, accountId);
+    return created.id;
+  } catch (err) {
+    // Check-then-act race resilience: if another process created the label concurrently,
+    // re-query label list and return the existing ID rather than failing.
+    const isConflict =
+      err.status === 409 ||
+      err.code === 409 ||
+      err.response?.status === 409 ||
+      (typeof err.message === "string" && /exists|conflict/i.test(err.message));
 
+    if (isConflict) {
+      const refreshed = await listLabels(client, accountId);
+      const matched = refreshed.find((l) => l.name === name);
+      if (matched) return matched.id;
+    }
+    throw err;
+  }
+}

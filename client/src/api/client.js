@@ -40,6 +40,14 @@ export const api = axios.create({
   },
 });
 
+// Normalize URL paths to prevent accidental double prefixing (e.g. /api/api/...)
+api.interceptors.request.use((config) => {
+  if (config.url && typeof config.url === "string" && config.url.startsWith("/api/")) {
+    config.url = config.url.replace(/^\/api/, "");
+  }
+  return config;
+});
+
 api.interceptors.response.use(
   (response) => response,
   (error) => {

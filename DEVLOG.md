@@ -987,8 +987,28 @@
   - Master full project regression harness (`node scripts/run-tests.js`): **25 passed, 0 failed across Phase 1, Phase 2, and Phase 3**.
 - **Status:** Completed & Verified ✅
 
+---
 
-
-
-
-
+### [ADR-021] Full-Application Audit & Security Remediation (13 Issues Resolved)
+- **Date:** 2026-09-29
+- **Scope:** Full-stack codebase audit remediation across 13 verified defects (3 Critical, 3 High, 4 Medium, 3 Low).
+- **What Was Resolved & Established:**
+  - **Critical Issues (#1–#3):**
+    - Stored XSS mitigated in `EmailDetailDrawer.jsx` via `DOMPurify` link sanitization hook and React Compiler memoization alignment.
+    - Production worker initialization wired in `server.js` (`startSyncWorker`, `startClassifyWorker`, `shutdownWorkers`).
+    - Client sync API endpoint cleaned in `sync.api.js` (`/sync/manual` and `/sync/:id/status`) with contract regex updated in `test-1.12-drawer.js` and defensive request interceptor retained in `client.js`.
+  - **High-Severity Issues (#4–#6):**
+    - Redis TLS certificate verification hardened via `REDIS_TLS_REJECT_UNAUTHORIZED` (default `true`) in `env.js`, `redis.js`, and `.env.example`.
+    - Fail-fast 64-hex char validation enforced on `TOKEN_ENCRYPTION_KEY` at server boot.
+    - Clean Center sender transparency restored in `dryRunCalculator.js` and `CleanCenterPage.jsx` using `email.sender`.
+  - **Medium & Low Issues (#7–#13):**
+    - Error stack traces strictly suppressed in production/cloud environments in `errorHandler.middleware.js`.
+    - Button primitive updated to support `loading` alias, destructive variant, and `isButtonLoading` guards.
+    - Settings page account status display fixed to check enum `CONNECTED` accurately.
+    - Gmail service `getOrCreateLabel` hardened with try/catch to resolve concurrent 409 Conflict races.
+    - Drawer `onProtect` button connected with toast notification, WAI-ARIA roving tabindex added to `CategoryFilters.jsx`, and unused imports removed from `classifier.service.js`.
+- **Verification & Test Results:**
+  - Client linting (`npm run lint`): **0 errors, 0 warnings**.
+  - Production bundle compilation (`npm run build`): **1,998 modules transformed cleanly**.
+  - Automated test suites: **25/25 suites passed cleanly across Phase 1, Phase 2, and Phase 3 (100% green)**.
+- **Status:** Completed & Verified ✅

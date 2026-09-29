@@ -30,8 +30,8 @@ export async function run() {
 
   assert.match(syncApiCode, /triggerManualSync\s*\(/, "sync.api.js must define triggerManualSync()");
   assert.match(syncApiCode, /getSyncStatus\s*\(/, "sync.api.js must define getSyncStatus()");
-  assert.match(syncApiCode, /\/api\/sync\/manual/, "triggerManualSync must target /api/sync/manual");
-  assert.match(syncApiCode, /\/api\/sync\/\$\{.*\}\/status/, "getSyncStatus must target /api/sync/:accountId/status");
+  assert.match(syncApiCode, /\/(api\/)?sync\/manual/, "triggerManualSync must target /sync/manual");
+  assert.match(syncApiCode, /\/(api\/)?sync\/\$\{.*\}\/status/, "getSyncStatus must target /sync/:accountId/status");
 
   const syncApiModule = await import(pathToFileURL(syncApiPath).href);
   const syncApiInstance = syncApiModule.syncApi || syncApiModule.default;

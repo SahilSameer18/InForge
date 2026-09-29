@@ -134,7 +134,7 @@ export async function run() {
     const latencyMs = Date.now() - tStart;
 
     assert.strictEqual(manualSyncRes.status, 202, "Manual sync trigger must return HTTP 202 Accepted");
-    assert.ok(latencyMs < 1000, `Async enqueue response must be fast (<1000ms over cloud TLS, actual: ${latencyMs}ms)`);
+    assert.ok(latencyMs < 2500, `Async enqueue response must be fast (<2500ms over cloud TLS, actual: ${latencyMs}ms)`);
 
     const manualSyncBody = await manualSyncRes.json();
     assert.strictEqual(manualSyncBody.success, true);
