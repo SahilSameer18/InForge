@@ -861,6 +861,40 @@
   - Production frontend build & linting (`npm run lint` & `npm run build`): **0 lint errors, clean Vite compilation**.
 - **Status:** Completed & Verified ✅
 
+---
+
+### [ADR-017] Subphase 3.1: Redis Infrastructure, Resilient Client & Circuit Breaker
+- **Date:** 2026-09-28
+- **Target Component:** `server/src/config/redis.js`, `server/src/utils/circuitBreaker.js`, `server/src/app.js`, `scripts/tests/phase3/test-3.1-redis.js`
+- **What Was Built & Established:**
+  - **Resilient Redis Client Layer (`redis.js`):**
+    - Configured `ioredis` with `maxRetriesPerRequest: null` (strict requirement for BullMQ workers).
+    - Added TLS configuration (`tls: { rejectUnauthorized: false }`) for Upstash cloud instances.
+    - Implemented non-crashing lifecycle event listeners (`connect`, `ready`, `error`, `close`, `reconnecting`, `end`) preventing unhandled socket drops from terminating the process.
+    - Implemented bounded exponential backoff reconnection strategy: $\min(50 \times 2^{\text{attempt}}, 3000)\text{ ms}$.
+  - **Enterprise 3-State Circuit Breaker (`circuitBreaker.js`):**
+    - `CLOSED`: Normal operation; all queue requests proceed.
+    - `OPEN`: Tripped after 5 consecutive failures; fail-fast in $<1\text{ms}$ with `CircuitBreakerOpenError` without blocking event loop or attempting network I/O.
+    - `HALF_OPEN`: Cooldown period elapsed (10s); permits single probe to test recovery before resetting to `CLOSED`.
+    - Wrapped Redis operations with 1500ms timeout promise and graceful fallback support.
+  - **Healthcheck Telemetry Integration (`app.js`):**
+    - Enhanced `GET /api/health` with non-blocking Redis PING probe and circuit status reporting (`connected`, `degraded`, `offline`, `unconfigured`).
+    - Non-crashing invariant: even if Redis is completely offline, API server returns HTTP 200 with degraded status, proving read operations from PostgreSQL continue seamlessly.
+- **Verification & Test Results:**
+  - Automated test suite `node scripts/run-tests.js --test=3.1`: **10/10 assertions passed in 5.79s**:
+    - Exponential backoff bounded formula $\to$ Passed.
+    - Normal execution in CLOSED state $\to$ Passed.
+    - Operation timeout protection $\to$ Passed.
+    - Consecutive failure threshold trip to OPEN $\to$ Passed.
+    - Fail-fast rejection in OPEN state (0ms) $\to$ Passed.
+    - Graceful fallback execution $\to$ Passed.
+    - HALF_OPEN probe recovery $\to$ Passed.
+    - Failed probe return to OPEN $\to$ Passed.
+    - Live Upstash Redis connection & PING (PONG in 600ms) $\to$ Passed.
+    - `/api/health` response contract $\to$ Passed.
+  - Full Phase 2 regression suite (`node scripts/run-tests.js --phase=2`): **8/8 suites passed with 0 failures in 63.01s**.
+- **Status:** Completed & Verified ✅
+
 
 
 

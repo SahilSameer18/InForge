@@ -24,6 +24,7 @@
     "express-rate-limit": "^8.7.0",
     "google-auth-library": "^11.0.2",
     "googleapis": "^181.0.0",
+    "ioredis": "^6.0.0",
     "jsonwebtoken": "^9.0.3",
     "node-cron": "^4.6.0",
     "ws": "^8.21.3",
@@ -34,4 +35,3 @@
     "prisma": "^7.9.1"
   }
 }
-

@@ -35,7 +35,19 @@ const PHASE_2_TESTS = [
   { id: "2.8", name: "Action History Timeline, 1-Click Undo & Adversarial Suite", path: "./tests/phase2/test-2.8-audit-undo.js" },
 ];
 
-const ALL_TESTS = [...PHASE_1_TESTS, ...PHASE_2_TESTS];
+// Phase 3 Test Suites Registry
+const PHASE_3_TESTS = [
+  { id: "3.1", name: "Redis Infrastructure & Circuit Breaker", path: "./tests/phase3/test-3.1-redis.js" },
+  { id: "3.2", name: "BullMQ Queue Scaffold & Multi-Worker Architecture", path: "./tests/phase3/test-3.2-queues.js" },
+  { id: "3.3", name: "Async Delta Sync Pipeline & Per-Account Concurrency", path: "./tests/phase3/test-3.3-async-sync.js" },
+  { id: "3.4", name: "Async Tier-2 AI Classification & Rate Management", path: "./tests/phase3/test-3.4-async-classify.js" },
+  { id: "3.5", name: "Actions Queue, Idempotency & Reversible Execution", path: "./tests/phase3/test-3.5-async-actions.js" },
+  { id: "3.6", name: "Reliability: Bounded Jitter Backoff & DLQ", path: "./tests/phase3/test-3.6-retry-dlq.js" },
+  { id: "3.7", name: "Pub/Sub Real-Time Push Webhook & Fast ACK", path: "./tests/phase3/test-3.7-pubsub.js" },
+  { id: "3.8", name: "Watch Maintenance, Unsubscribe & Phase 3 Adversarial Suite", path: "./tests/phase3/test-3.8-maintenance-suite.js" },
+];
+
+const ALL_TESTS = [...PHASE_1_TESTS, ...PHASE_2_TESTS, ...PHASE_3_TESTS];
 
 async function main() {
   const args = process.argv.slice(2);
@@ -66,6 +78,8 @@ async function main() {
     selectedTests = [...PHASE_1_TESTS];
   } else if (targetPhase === "2") {
     selectedTests = [...PHASE_2_TESTS];
+  } else if (targetPhase === "3") {
+    selectedTests = [...PHASE_3_TESTS];
   } else if (!targetPhase || targetPhase === "all") {
     selectedTests = [...ALL_TESTS];
   } else {

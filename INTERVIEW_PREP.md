@@ -888,6 +888,17 @@ Google Cloud Pub/Sub guarantees **at-least-once delivery**, which means duplicat
 - **Action:** Engineered `audit.api.js` and `useAudit.js` with optimistic UI rollback updates. Built `AuditTimelineItem.jsx` and `AuditLogPage.jsx` featuring before/after label diffs, tactile `.stamp-press` buttons, and $\ge$44px touch ergonomics. Hardened `actions.service.js` to eliminate cross-tenant information leaks by strictly enforcing ownership checks before inspecting state flags. Authored automated adversarial test suite `test-2.8-audit-undo.js` validating 8 critical dimensions.
 - **Result:** Completed Phase 2 with 100% test pass rate across all 21 test suites in the repository, establishing mathematically provable reversibility for every mailbox mutation.
 
+### Story 7: Engineering a Fault-Tolerant Redis Layer with Circuit Breaking (Subphase 3.1)
+- **Situation:** Transitioning InForge from synchronous HTTP request processing to asynchronous background workers requires an in-memory Redis message broker. However, relying on external managed Redis (e.g. Upstash free tier) exposes the application to connection drops, rate-limit quota exhaustion, and socket timeouts.
+- **Task:** Build an enterprise-grade Redis infrastructure layer that guarantees the Node.js API server never crashes on Redis connection drops, prevents event-loop socket hangs, and automatically falls back to safe read-only operation from PostgreSQL.
+- **Action:** 
+  1. Engineered `server/src/config/redis.js` using `ioredis` configured with `maxRetriesPerRequest: null` (mandated by BullMQ) and non-crashing event listeners.
+  2. Implemented bounded exponential backoff with a 3000ms cap ($\min(50 \times 2^{\text{attempt}}, 3000)\text{ms}$) to prevent reconnection storms against recovering Redis clusters.
+  3. Built an in-memory 3-state **Circuit Breaker** (`server/src/utils/circuitBreaker.js`) with `CLOSED`, `OPEN`, and `HALF_OPEN` states. After 5 consecutive failures, the circuit trips to `OPEN`, failing fast in $<1\text{ms}$ with `CircuitBreakerOpenError` without attempting network I/O.
+  4. After a 10s cooldown, transitions to `HALF_OPEN` to permit a single probe to test recovery before resetting to `CLOSED`.
+  5. Enhanced `/api/health` with a non-blocking Redis probe; if Redis is down, the server reports degraded status while returning HTTP 200, proving reads from PostgreSQL remain fully functional.
+- **Result:** Automated test suite `test-3.1-redis.js` verified 10/10 assertions (bounded backoff, fail-fast in 0ms, probe recovery, and live TLS ping to Upstash in 600ms) with zero regressions across Phase 1 and 2.
+
 ---
 
 ## Module 8: Living Document Maintenance Protocol

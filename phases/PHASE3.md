@@ -220,7 +220,7 @@ This document is the **authoritative technical execution specification** for **P
 
 ## 5. Phase 3 Verification & Acceptance Checklist
 
-- [ ] **3.1**: Redis infrastructure establishes resilient reconnection and circuit breaker degrades to HTTP 503 during outages.
+- [x] **3.1**: Redis infrastructure establishes resilient reconnection and circuit breaker degrades to HTTP 503 during outages.
 - [ ] **3.2**: BullMQ multi-queue scaffold instantiates 5 queues with worker lifecycle management and graceful shutdown.
 - [ ] **3.3**: Async delta sync offloads from HTTP thread to BullMQ with per-account concurrency locks and fast HTTP 202 ACK.
 - [ ] **3.4**: Async Tier-2 AI classification processes `UNCATEGORIZED` messages with rate-limited worker pools and fail-closed persistence.

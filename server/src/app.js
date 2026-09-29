@@ -15,6 +15,8 @@ import auditRoutes from "./routes/audit.routes.js";
 import { getCurrentUser } from "./controllers/auth.controller.js";
 import { authMiddleware } from "./middlewares/auth.middleware.js";
 import { authLimiter, syncLimiter, generalLimiter } from "./middlewares/rateLimit.middleware.js";
+import { getRedisClient, getRedisState } from "./config/redis.js";
+import { withRedisFallback, redisCircuitBreaker } from "./utils/circuitBreaker.js";
 
 const app = express();
 
@@ -36,13 +38,49 @@ app.get("/api/health", async (req, res, next) => {
     await prisma.$queryRaw`SELECT 1`;
     const dbLatencyMs = Date.now() - dbStartTime;
 
+    // Probe Redis with circuit breaker protection
+    const redisInfo = {
+      state: getRedisState(),
+      latencyMs: null,
+      circuit: redisCircuitBreaker.getStatus().state,
+    };
+
+    const redis = getRedisClient();
+    if (redis) {
+      try {
+        const pingLatency = await withRedisFallback(
+          async () => {
+            const start = Date.now();
+            await redis.ping();
+            return Date.now() - start;
+          },
+          () => null,
+          1000
+        );
+
+        if (pingLatency !== null) {
+          redisInfo.state = "connected";
+          redisInfo.latencyMs = `${pingLatency}ms`;
+        } else {
+          redisInfo.state = "degraded";
+        }
+      } catch {
+        redisInfo.state = "offline";
+      }
+    }
+
+    const isFullyHealthy = redisInfo.state === "connected" || redisInfo.state === "unconfigured";
+
     return sendSuccess(res, {
-      message: "InForge API server is healthy and operational",
+      message: isFullyHealthy
+        ? "InForge API server is healthy and operational"
+        : "InForge API server is operational (queues degraded)",
       data: {
-        status: "healthy",
+        status: isFullyHealthy ? "healthy" : "degraded",
         uptimeSeconds: Math.floor(process.uptime()),
         database: "connected",
         databaseLatencyMs: `${dbLatencyMs}ms`,
+        redis: redisInfo,
         environment: env.NODE_ENV,
         timestamp: new Date().toISOString(),
       },

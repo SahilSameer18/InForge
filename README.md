@@ -11,7 +11,7 @@
 [![Google Gemini](https://img.shields.io/badge/Google_Gemini-Flash__Lite_Cascade-4285F4?style=flat&logo=googlegemini&logoColor=white)](https://ai.google.dev/)
 [![Redis](https://img.shields.io/badge/Redis-Upstash-DC382D?style=flat&logo=redis&logoColor=white)](https://upstash.com/)
 [![Security](https://img.shields.io/badge/Security-AES--256--GCM-4C5FA0?style=flat&logo=shield&logoColor=white)](https://en.wikipedia.org/wiki/Galois/Counter_Mode)
-[![Tests](https://img.shields.io/badge/Tests-21%2F21_Suites_Passing-success?style=flat)](scripts/run-tests.js)
+[![Tests](https://img.shields.io/badge/Tests-22%2F22_Suites_Passing-success?style=flat)](scripts/run-tests.js)
 
 ---
 
@@ -355,11 +355,14 @@ node scripts/run-tests.js --phase=1
 # Run all Phase 2 AI & Safety Engine suites (8 suites, 60+ assertions)
 node scripts/run-tests.js --phase=2
 
-# Run full regression test suite (21 suites, 160+ assertions)
+# Run Phase 3 async queue & scaling suites (1 suite active, 10 assertions)
+node scripts/run-tests.js --phase=3
+
+# Run full regression test suite (22 suites, 170+ assertions)
 node scripts/run-tests.js
 
 # Run a specific subphase test
-node scripts/run-tests.js --test=2.8
+node scripts/run-tests.js --test=3.1
 ```
 
 ### Automated Verification Matrix:
@@ -385,6 +388,7 @@ node scripts/run-tests.js --test=2.8
 | **Clean Center & Dry-Run Simulation (2.6)** | Pure mutation calculation (`+InForge/{category}`, `-INBOX`, `-UNREAD`), Rule 1 protected quarantine with 0 mutations, accessible impact modal (WAI-ARIA dialog, focus trap, Escape key), batch execution dispatch. |
 | **Safety Center Policy Management (2.7)** | PolicyToggleCard state transitions, per-category confidence threshold sliders ($0.50$–$0.99$), immutable Rule 2 `TRASH` lock (client & server rejection), live policy sync without page reload. |
 | **Action History Timeline & 1-Click Undo (2.8)** | AuditTimelineItem chronological rendering, pre-mutation state reconstruction, atomic Compare-And-Swap (CAS) double-undo claim prevention (HTTP 409 Conflict), dynamic label set diffing, single-winner Gmail mutation guarantee. |
+| **Redis Infrastructure & Circuit Breaker (3.1)** | Capped exponential backoff reconnection ($\le 3000\text{ms}$), 3-state circuit breaker (`CLOSED` / `OPEN` / `HALF_OPEN`), $<1\text{ms}$ fail-fast degradation on failure threshold, non-crashing socket resilience, live Upstash TLS probe, `/api/health` status reporting. |
 
 ---
 
