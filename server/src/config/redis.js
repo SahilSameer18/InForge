@@ -24,7 +24,11 @@ let connectionState = "disconnected";
  * @returns {Redis|null} The initialized ioredis client
  */
 export function createRedisClient(customUrl = null) {
-  const url = customUrl || env.REDIS_URL;
+  let url = customUrl || env.REDIS_URL;
+
+  if (typeof url === "string") {
+    url = url.trim().replace(/^["']|["']$/g, "");
+  }
 
   if (!url) {
     console.warn("⚠️ [Redis] No REDIS_URL configured. Redis client is inactive (offline mode).");

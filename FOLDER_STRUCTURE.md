@@ -127,6 +127,7 @@ client/
 │   └── main.jsx                       # Vite root mount
 │
 ├── package.json
+├── vercel.json                        # Vercel SPA routing and deep-link rewrite configuration
 └── vite.config.js
 ```
 
@@ -220,6 +221,7 @@ server/
 │   └── utils/                         # Shared Utilities
 │       ├── response.js                # Unified response formatter { success, message, data }
 │       ├── logger.js                  # Sanitized logger (masks tokens, credentials & PII)
+│       ├── circuitBreaker.js          # 3-state Redis circuit breaker & fail-fast fallback (Part 3)
 │       └── constants.js               # Category enums, risk levels, action types
 │
 ├── .env                               # Server environment variables (GITIGNORED)

@@ -28,6 +28,8 @@
 - **Phase 1 Complete (Subphases 1.1 to 1.14 Verified ✅)**
 - [Post-1.14 Hardening: Missing Account Endpoints, Dead Refresh Call & Rate Limiting](#post-114-hardening-missing-account-endpoints-dead-refresh-call--rate-limiting)
 - [Post-1.14 Design Revision: Navy/Platinum Palette, Notched Identity System & Hero/Login Restructure](#post-114-design-revision-navyplatinum-palette-notched-identity-system--herologin-restructure)
+- [ADR-021: Full-Application Audit & Security Remediation](#adr-021-full-application-audit--security-remediation-13-issues-resolved)
+- [ADR-022: Production Zero-Cost Deployment Architecture & Cross-Origin Auth Enclave](#adr-022-production-zero-cost-deployment-architecture--cross-origin-auth-enclave)
 
 ---
 
@@ -1011,4 +1013,33 @@
   - Client linting (`npm run lint`): **0 errors, 0 warnings**.
   - Production bundle compilation (`npm run build`): **1,998 modules transformed cleanly**.
   - Automated test suites: **25/25 suites passed cleanly across Phase 1, Phase 2, and Phase 3 (100% green)**.
+- **Status:** Completed & Verified ✅
+
+---
+
+### [ADR-022] Production Zero-Cost Deployment Architecture & Cross-Origin Auth Enclave
+- **Date:** 2026-09-29
+- **Scope:** Multi-cloud production deployment across Vercel (Edge SPA) and Render (Express 5 + BullMQ workers) on 100% free-tier infrastructure.
+- **What Was Built & Established:**
+  - **Decoupled Free-Tier Topology:**
+    - Frontend SPA deployed to **Vercel Edge** (`inforge-s.vercel.app`).
+    - Express 5 API Server + BullMQ background workers unified in a single Node.js runtime process on **Render Free Web Service** (`inforge-fgdb.onrender.com`), eliminating costs for separate worker instances.
+    - Ephemeral background task queuing & distributed locks on **Upstash Serverless Redis**.
+    - Relational system of record on **Neon Serverless PostgreSQL**.
+  - **Cross-Domain Cookie Authentication Enclave:**
+    - Because frontend (`*.vercel.app`) and backend (`*.onrender.com`) reside on different top-level domains, default `SameSite=Lax` cookies are blocked by modern browsers on asynchronous XMLHttpRequest / Axios calls (`withCredentials: true`).
+    - Configured `res.cookie("inforge_session", ...)` and `res.clearCookie` with `sameSite: "none"` and `secure: true` when `NODE_ENV === "production"`, while preserving `sameSite: "lax"` and `secure: false` for local development.
+  - **CORS SSOT Hardening (`app.js`):**
+    - Configured dynamic CORS origin matching against `env.CLIENT_URL` (normalizing trailing slashes) and `http://localhost:5173` with credentials support.
+    - Zero hardcoded domains anywhere in application source code.
+  - **Vercel Deep-Link SPA Routing (`client/vercel.json`):**
+    - Created single-page application rewrite rule `/(.*) -> /index.html` preventing HTTP 404 Not Found errors on direct browser refreshes to nested routes (`/inbox`, `/clean`, `/policies`, `/login`).
+  - **Google OAuth Entrypoint Dynamic Resolution (`auth.api.js`):**
+    - Updated `getGoogleAuthUrl()` to resolve dynamically against `VITE_API_URL` in production while falling back cleanly to `/api/auth/google` in local development.
+  - **Cloud URI Quote Sanitization (`env.js`, `redis.js`):**
+    - Inoculated Redis connection layer against surrounding quotes (`"rediss://..."`) injected via cloud dashboard environment panels via `.trim().replace(/^["']|["']$/g, "")`.
+- **Verification & Test Results:**
+  - Production healthcheck endpoint verified live on Render (`GET https://inforge-fgdb.onrender.com/api/health` returning HTTP 200 with Redis `circuit: CLOSED` and Neon DB connected in 35ms).
+  - Vercel frontend live probe (`https://inforge-s.vercel.app/`) returning HTTP 200.
+  - Automated test harness (`node scripts/run-tests.js --phase=3`): **31/31 assertions passed cleanly across all 4 suites**.
 - **Status:** Completed & Verified ✅

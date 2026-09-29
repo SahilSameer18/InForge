@@ -12,6 +12,18 @@
 [![Redis](https://img.shields.io/badge/Redis-Upstash-DC382D?style=flat&logo=redis&logoColor=white)](https://upstash.com/)
 [![Security](https://img.shields.io/badge/Security-AES--256--GCM-4C5FA0?style=flat&logo=shield&logoColor=white)](https://en.wikipedia.org/wiki/Galois/Counter_Mode)
 [![Tests](https://img.shields.io/badge/Tests-25%2F25_Suites_Passing-success?style=flat)](scripts/run-tests.js)
+[![Vercel](https://img.shields.io/badge/Frontend-Vercel-black?style=flat&logo=vercel&logoColor=white)](https://inforge-s.vercel.app/)
+[![Render](https://img.shields.io/badge/Backend-Render-46E3B7?style=flat&logo=render&logoColor=white)](https://inforge-fgdb.onrender.com)
+
+---
+
+### 🌐 Live Production Deployment
+
+| Service | Platform | Live URL | Description |
+| :--- | :--- | :--- | :--- |
+| **Frontend Web App** | Vercel Edge | [https://inforge-s.vercel.app](https://inforge-s.vercel.app) | Single Page Application (React 19, Tailwind v4, SPA routing) |
+| **Backend Engine** | Render | [https://inforge-fgdb.onrender.com](https://inforge-fgdb.onrender.com) | Express 5 REST API + BullMQ background worker threads |
+| **System Health** | Render | [https://inforge-fgdb.onrender.com/api/health](https://inforge-fgdb.onrender.com/api/health) | Live latency & circuit breaker telemetry for DB & Upstash Redis |
 
 ---
 
@@ -247,6 +259,7 @@ InForge/
 │   │   ├── utils/              # Single source of truth constants (NAV_ITEMS)
 │   │   ├── App.jsx             # Root provider hierarchy with ScrollToTop
 │   │   └── index.css           # 4-Layer Tailwind v4 architecture with --accent-primary tokens
+│   ├── vercel.json             # Vercel SPA routing and deep-link rewrite configuration
 │   └── vite.config.js          # Proxy and build configuration
 ├── server/                     # Backend API & Worker Engine (Express 5 + Prisma)
 │   ├── prisma/
@@ -258,7 +271,8 @@ InForge/
 │   │   ├── routes/             # auth, accounts, sync, emails, recommendations, safety, audit
 │   │   ├── schemas/            # ai.schema.js (Zod Gemini structured output contract)
 │   │   ├── services/           # classifier, gemini, safetyEngine, actions, audit, crypto, gmail, sync
-│   │   ├── utils/              # Unified API response envelopes
+│   │   ├── utils/              # Unified API response envelopes, circuit breaker
+│   │   ├── workers/            # BullMQ background workers (sync.worker.js, classify.worker.js)
 │   │   └── app.js              # Express 5 application setup
 ├── phases/                     # Granular technical execution specifications (PHASE1.md, PHASE2.md, PHASE3.md, PHASE3_LEARNING.md)
 ├── scripts/                    # Automated test harness & validation suites

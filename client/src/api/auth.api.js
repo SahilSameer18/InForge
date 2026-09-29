@@ -39,7 +39,20 @@ export async function logout() {
  * @returns {string}
  */
 export function getGoogleAuthUrl() {
-  return "/api/auth/google";
+  const backendBase =
+    typeof import.meta !== "undefined" && import.meta.env?.VITE_API_URL
+      ? import.meta.env.VITE_API_URL.replace(/\/+$/, "")
+      : "";
+
+  if (!backendBase) {
+    return "/api/auth/google";
+  }
+
+  const prefix = backendBase.endsWith("/api")
+    ? backendBase
+    : `${backendBase}/api`;
+
+  return `${prefix}/auth/google`;
 }
 
 export const authApi = {

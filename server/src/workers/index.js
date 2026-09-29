@@ -1,3 +1,4 @@
+import env from "../config/env.js";
 import { createRedisClient, closeRedis } from "../config/redis.js";
 import { closeAllQueues } from "../services/queue.service.js";
 
@@ -46,6 +47,7 @@ export async function createWorker(queueName, processor, options = {}) {
   const redisClient = createRedisClient();
 
   const worker = new Worker(queueName, processor, {
+    prefix: env.BULLMQ_PREFIX || "bull",
     ...options,
     connection: redisClient,
   });

@@ -176,11 +176,12 @@ export async function handleGoogleCallback(req, res, next) {
       { expiresIn: "7d" }
     );
 
-    // 6. Set HTTP-only secure cookie
+    // 6. Set HTTP-only secure cookie (cross-site compatible for Vercel <-> Render in production)
+    const isProduction = env.NODE_ENV === "production";
     res.cookie("inforge_session", sessionToken, {
       httpOnly: true,
-      secure: env.NODE_ENV === "production",
-      sameSite: "lax",
+      secure: isProduction,
+      sameSite: isProduction ? "none" : "lax",
       maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
     });
 
@@ -226,10 +227,11 @@ export async function getCurrentUser(req, res, next) {
  */
 export async function logout(req, res, next) {
   try {
+    const isProduction = env.NODE_ENV === "production";
     res.clearCookie("inforge_session", {
       httpOnly: true,
-      sameSite: "lax",
-      secure: env.NODE_ENV === "production",
+      sameSite: isProduction ? "none" : "lax",
+      secure: isProduction,
     });
 
     return sendSuccess(res, {

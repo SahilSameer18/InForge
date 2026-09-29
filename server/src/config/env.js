@@ -45,12 +45,16 @@ const envSchema = z.object({
 
   // External APIs & Queues (Parts 2 & 3)
   GEMINI_API_KEY: z.string().optional(),
-  REDIS_URL: z.string().optional(),
+  REDIS_URL: z
+    .string()
+    .optional()
+    .transform((val) => (val ? val.trim().replace(/^["']|["']$/g, "") : val)),
   REDIS_TLS_REJECT_UNAUTHORIZED: z
     .string()
     .optional()
     .default("true")
     .transform((val) => val !== "false"),
+  BULLMQ_PREFIX: z.string().default("bull"),
   GCP_PROJECT_ID: z.string().optional(),
   PUBSUB_TOPIC: z.string().optional(),
   WEBHOOK_BASE_URL: z.string().optional(),

@@ -36,6 +36,7 @@ export function createQueue(queueName, customUrl = null) {
 
   const queue = new Queue(queueName, {
     connection: redisClient,
+    prefix: env.BULLMQ_PREFIX || "bull",
     defaultJobOptions: DEFAULT_JOB_OPTIONS,
   });
 

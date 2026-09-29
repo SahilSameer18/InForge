@@ -97,6 +97,30 @@ export async function processSyncJob(job, injectedRedisClient = null) {
   try {
     await job.updateProgress?.(10);
 
+    // 2. Validate account exists before attempting sync to prevent retrying ghost/deleted accounts
+    const account = await prisma.emailAccount.findUnique({
+      where: { id: accountId },
+      select: { id: true, status: true },
+    });
+
+    if (!account) {
+      console.warn(`[SyncWorker] Account ${accountId} does not exist in database. Discarding unrecoverable job ${job.id}.`);
+      return {
+        success: false,
+        discarded: true,
+        reason: `EmailAccount ${accountId} does not exist.`,
+      };
+    }
+
+    if (account.status === "DISCONNECTED") {
+      console.warn(`[SyncWorker] Account ${accountId} is DISCONNECTED. Discarding sync job ${job.id}.`);
+      return {
+        success: false,
+        discarded: true,
+        reason: `EmailAccount ${accountId} is DISCONNECTED.`,
+      };
+    }
+
     console.log(`[SyncWorker] Processing ${syncType} sync for account ${accountId} (Job ID: ${job.id})...`);
     const result = await syncMailbox(accountId);
 

@@ -21,9 +21,23 @@ import { withRedisFallback, redisCircuitBreaker } from "./utils/circuitBreaker.j
 const app = express();
 
 // Security & Parsing Middlewares
+const allowedOrigins = [
+  env.CLIENT_URL,
+  env.CLIENT_URL?.replace(/\/+$/, ""),
+  "http://localhost:5173",
+].filter(Boolean);
+
 app.use(
   cors({
-    origin: env.CLIENT_URL,
+    origin: (origin, callback) => {
+      // Allow requests with no origin (e.g. mobile apps, curl, server-to-server health checks)
+      if (!origin) return callback(null, true);
+
+      if (allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error(`Origin ${origin} not allowed by CORS`));
+    },
     credentials: true,
   })
 );

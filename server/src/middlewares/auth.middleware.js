@@ -36,10 +36,11 @@ export async function authMiddleware(req, res, next) {
       decoded = jwt.verify(token, env.JWT_SECRET);
     } catch (err) {
       // Clear potentially expired or malformed cookie
+      const isProduction = env.NODE_ENV === "production";
       res.clearCookie("inforge_session", {
         httpOnly: true,
-        sameSite: "lax",
-        secure: env.NODE_ENV === "production",
+        sameSite: isProduction ? "none" : "lax",
+        secure: isProduction,
       });
 
       return sendError(res, {
@@ -73,10 +74,11 @@ export async function authMiddleware(req, res, next) {
     });
 
     if (!user) {
+      const isProduction = env.NODE_ENV === "production";
       res.clearCookie("inforge_session", {
         httpOnly: true,
-        sameSite: "lax",
-        secure: env.NODE_ENV === "production",
+        sameSite: isProduction ? "none" : "lax",
+        secure: isProduction,
       });
 
       return sendError(res, {

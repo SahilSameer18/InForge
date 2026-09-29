@@ -87,6 +87,8 @@ If your application depends on Redis to enqueue jobs, **what happens when Redis 
   Upstash connections use TLS (`rediss://`). When configuring `ioredis`, passing `tls: { rejectUnauthorized: false }` ensures reliable handshakes across varied cloud environments without SSL negotiation drops.
 - **Gotcha 3: Testing Express 5 Routes**:
   Express 5 routes should not be inspected via private internals like `app._router.stack`. Using ephemeral test HTTP servers (`startTestServer()`) ensures tests execute against the real HTTP network stack and verify true end-to-end status codes.
+- **Gotcha 4: Cloud Dashboard Quotation & The `connect ENOENT` Trap**:
+  When pasting TLS URLs into cloud environment dashboards (e.g. Render, Railway), values are often pasted with literal surrounding quotes (`"rediss://..."`). Unlike `.env` parsers, cloud runtimes pass these quotes verbatim into `process.env`. When `ioredis` receives a string starting with `"`, URL scheme parsing fails; `ioredis` assumes the string is a **Unix Domain Socket path** and calls Node's `net.connect({ path: '...' })`, throwing `Error: connect ENOENT //default:...upstash.io:6379%22` (where `%22` is the encoded trailing quote). Defensive URI trimming via `.trim().replace(/^["']|["']$/g, "")` immunizes the application layer against this failure mode.
 - **Empirical Measurement**:
   In our automated test run, the Circuit Breaker rejected operations in the `OPEN` state in **0ms** (without executing network I/O), preventing a 1500ms socket timeout per request during outages. Upstash live PING latency measured at **600ms** over TLS, and the `/api/health` contract verified cleanly.
 

@@ -2,6 +2,10 @@ import { performance } from "node:perf_hooks";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+// Isolate BullMQ queues for automated testing to prevent polluting production worker queues
+process.env.BULLMQ_PREFIX = "bull-test";
+
 import prisma from "../server/src/lib/prisma.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
