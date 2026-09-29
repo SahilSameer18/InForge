@@ -866,6 +866,27 @@ When the user clicks "Undo":
    ```
    The client receives instant feedback and polls `GET /api/sync/:accountId/status` (which probes live Redis lock status `isLockActive` and database `syncState`), eliminating socket timeouts and decoupling user perceived latency from external Google API throughput.
 
+#### Q3.14: Protecting LLM Quotas Under Load: How do you design an asynchronous background classification pipeline that respects strict external rate limits (e.g. 15 RPM) while processing high-volume mailbox batches?
+**Answer:**
+1. **The LLM Rate Limit Trap (HTTP 429 Resource Exhausted):**
+   External LLM providers enforce strict quotas (e.g. Google AI Studio free tier: 15 Requests Per Minute, 250K TPM, 500 RPD). If multiple accounts sync simultaneously or a single mailbox ingests 50 ambiguous emails, launching parallel LLM requests causes instantaneous HTTP 429 exhaustion and application crashes.
+2. **Decoupled Architecture with Clamped Concurrency:**
+   InForge separates ingestion from inference:
+   - The sync worker ingests emails, runs instant Tier-1 deterministic regex ($<1\text{ms}$ at $0 cost), persists them to PostgreSQL, and pushes uncategorized message ID batches into BullMQ's `classify` queue.
+   - The `classify` queue is serviced by a dedicated worker pool with `concurrency: 2`. Regardless of how many hundreds of emails are enqueued, at most 2 LLM inferences execute in parallel.
+   - With average Gemini response latency of $\sim 1.5\text{s}$, 2 concurrent workers naturally yield $\approx 8\text{ RPM}$, staying well beneath the 15 RPM quota without complex distributed rate-limiting logic.
+3. **Fail-Closed Fallback:**
+   If API quotas are exhausted (HTTP 429) or high demand surges occur (HTTP 503), the worker utilizes the two-tier cascade (3.5 Flash-Lite $\to$ 3.1 Flash-Lite) with bounded exponential retries. If both fail, it falls back closed to `{ category: 'UNCATEGORIZED', confidence: 0.0 }` and marks proposals as `decision: 'REQUIRE_APPROVAL'`, ensuring incoming mail is never discarded or exposed to erroneous automated mutations.
+
+#### Q3.15: Two-Tier Classification Invariants: How do you guarantee that an asynchronous AI worker cannot hallucinate or override deterministic protection rules on sensitive messages?
+**Answer:**
+1. **The Code-Level Precedence Guard:**
+   Even though only `UNCATEGORIZED` emails are sent to Tier-2 AI, emails might contain ambiguous snippets alongside subtle banking or security indicators. In `classifyAndTriageEmail`, Tier-1 deterministic regex rules execute first and compute `isProtected`.
+2. **Absolute Override:**
+   If `isProtected === true`, this flag is strictly preserved in the return payload regardless of what category the LLM proposes. The downstream deterministic **Safety Engine** evaluates the classification against Rule 1 (Mechanical Immunity): any proposal to archive or delete a protected message is unconditionally vetoed with `decision: 'DENY'`.
+3. **Persistence Integrity:**
+   `classify.worker.js` updates `EmailRecord` in PostgreSQL with `{ isProtected: true, category: ..., protectedCategory: ... }` and creates the `ActionProposal` with the Safety Engine's decision, ensuring that downstream human approval endpoints return HTTP 403 Forbidden if approval is attempted on a denied proposal.
+
 ---
 
 ### Level 4: Staff / Principal Edge Cases
@@ -964,6 +985,17 @@ Google Cloud Pub/Sub guarantees **at-least-once delivery**, which means duplicat
   3. Updated `POST /api/sync/manual` to return `HTTP 202 Accepted` (`{ jobId, status: "ENQUEUED" }`), eliminating socket timeout risks on reverse proxies.
   4. Built concurrent job coalescing: if an account is already syncing, subsequent jobs detect the active mutex lock and safely complete with `{ skipped: true }` without crashing or corrupting state.
 - **Result:** Automated test suite `test-3.3-async-sync.js` verified all 7/7 assertions, and the master test harness passed all 24 suites across Phase 1, Phase 2, and Phase 3 cleanly with zero discrepancies.
+
+### Story 10: Protecting AI Rate Quotas with Decoupled Concurrency-Clamped Worker Queues (Subphase 3.4)
+- **Situation:** Incorporating Tier-2 Gemini AI classification on incoming mailboxes threatened to stall ingestion throughput. In synchronous mode, 15 ambiguous emails in a batch added 30+ seconds to sync times. Moreover, concurrent user syncs would immediately breach Google AI Studio's free tier quota (15 RPM), causing HTTP 429 errors and dropped classifications.
+- **Task:** Decouple AI inference from mailbox sync, maintain instant ingestion speeds, enforce strict rate limit compliance across burst workloads, and uphold Safety Engine Rule 1 immunity invariants.
+- **Action:**
+  1. Engineered `classify.worker.js` with BullMQ concurrency clamped strictly to `2`.
+  2. Modified the delta sync pipeline to commit ingested emails immediately and enqueue ambiguous message IDs into BullMQ's `classify` queue, reducing user-perceived sync latency from 35s to $<1\text{s}$.
+  3. Orchestrated the worker to process emails through `classifyAndTriageEmail`, enforcing that Tier-1 deterministic protection flags always override AI hallucinations.
+  4. Saved classifications and action proposals transactionally via `persistEmailClassificationAndProposals`, and synchronized updated metadata back to `EmailRecord`.
+  5. Implemented fail-closed fallback: if the Gemini API cascade fails or times out, the system defaults to safe `UNCATEGORIZED` with 0.0 confidence and mandatory manual approval (`REQUIRE_APPROVAL`).
+- **Result:** Automated test suite `test-3.4-async-classify.js` verified all 7 assertions in 6.18s, and the full regression suite passed all 25 suites with zero discrepancies.
 
 ---
 

@@ -223,7 +223,7 @@ This document is the **authoritative technical execution specification** for **P
 - [x] **3.1**: Redis infrastructure establishes resilient reconnection and circuit breaker degrades to HTTP 503 during outages.
 - [x] **3.2**: BullMQ multi-queue scaffold instantiates 5 queues with worker lifecycle management and graceful shutdown.
 - [x] **3.3**: Async delta sync offloads from HTTP thread to BullMQ with per-account concurrency locks and fast HTTP 202 ACK.
-- [ ] **3.4**: Async Tier-2 AI classification processes `UNCATEGORIZED` messages with rate-limited worker pools and fail-closed persistence.
+- [x] **3.4**: Async Tier-2 AI classification processes `UNCATEGORIZED` messages with rate-limited worker pools and fail-closed persistence.
 - [ ] **3.5**: Actions queue executes approved Gmail mutations off the request thread with cryptographic idempotency keys.
 - [ ] **3.6**: Reliability engine enforces bounded exponential backoff with jitter and moves exhausted jobs to Dead-Letter Queues.
 - [ ] **3.7**: Google Cloud Pub/Sub push webhook decodes base64 notifications, deduplicates events, and ACKs in $<200\text{ ms}$.

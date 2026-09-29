@@ -5,6 +5,7 @@ import {
   evaluateProposalActions,
   DECISIONS,
 } from "./safetyEngine.service.js";
+import { getClassifyQueue } from "./queue.service.js";
 
 /**
  * InForge Tier-1 & Tier-2 Hybrid Email Classifier & Safety Engine Bridge
@@ -378,6 +379,7 @@ export async function classifyAndTriageEmail({ email, policies = null, options =
 
   const finalClassification = {
     category: isProtected ? "PROTECTED" : aiResult.category,
+    isProtected,
     protectedCategory,
     priority: aiResult.priority,
     confidence: aiResult.confidence,
@@ -462,3 +464,45 @@ export async function persistEmailClassificationAndProposals({
     return { classificationRecord, proposals };
   });
 }
+
+/**
+ * Enqueues a batch of email IDs for background Tier-2 AI classification.
+ *
+ * @param {Object} params
+ * @param {string[]} params.emailIds - List of EmailRecord IDs
+ * @param {string} [params.accountId] - Target EmailAccount UUID
+ * @param {string} [params.userId] - Authenticated User UUID
+ * @returns {Promise<{ jobId?: string, status: string, count: number }>}
+ */
+export async function enqueueClassifyJob({ emailIds = [], accountId = null, userId = null }) {
+  if (!Array.isArray(emailIds) || emailIds.length === 0) {
+    return { status: "SKIPPED", count: 0 };
+  }
+
+  const classifyQueue = getClassifyQueue();
+
+  if (!classifyQueue) {
+    console.warn("⚠️ [ClassifierService] classifyQueue unavailable. Skipping async enqueue.");
+    return { status: "UNAVAILABLE", count: emailIds.length };
+  }
+
+  const job = await classifyQueue.add(
+    "classifyBatch",
+    { emailIds, accountId, userId },
+    {
+      attempts: 3,
+      backoff: {
+        type: "exponential",
+        delay: 2000,
+      },
+    }
+  );
+
+  return {
+    jobId: String(job.id),
+    status: "ENQUEUED",
+    count: emailIds.length,
+  };
+}
+
+

@@ -428,8 +428,8 @@ One-click rollback for reversible actions using the stored previousState snapsho
 ### Phase 3 Subphase Breakdown & Execution Tracker
 - [x] **3.1**: Redis infrastructure establishes resilient reconnection and a 3-state circuit breaker degrades cleanly to HTTP 503 during outages.
 - [x] **3.2**: BullMQ multi-queue scaffold instantiates 5 dedicated queues with worker lifecycle management and graceful shutdown.
-- [ ] **3.3**: Async delta sync offloads from the HTTP thread to BullMQ with per-account concurrency locks and fast HTTP 202 ACK.
-- [ ] **3.4**: Async Tier-2 AI classification processes `UNCATEGORIZED` messages with rate-limited worker pools and fail-closed persistence.
+- [x] **3.3**: Async delta sync offloads from the HTTP thread to BullMQ with per-account concurrency locks and fast HTTP 202 ACK.
+- [x] **3.4**: Async Tier-2 AI classification processes `UNCATEGORIZED` messages with rate-limited worker pools and fail-closed persistence.
 - [ ] **3.5**: Actions queue executes approved Gmail mutations off the request thread with cryptographic idempotency keys.
 - [ ] **3.6**: Reliability engine enforces bounded exponential backoff with jitter and moves exhausted jobs to Dead-Letter Queues.
 - [ ] **3.7**: Google Cloud Pub/Sub push webhook decodes base64 notifications, deduplicates events, and ACKs in <200ms.

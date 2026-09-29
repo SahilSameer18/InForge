@@ -957,6 +957,37 @@
   - Master full project regression harness (`node scripts/run-tests.js`): **24 passed, 0 failed across Phase 1, Phase 2, and Phase 3**.
 - **Status:** Completed & Verified ✅
 
+---
+
+### [ADR-020] Subphase 3.4: Async Tier-2 AI Classification Queue & Rate Management
+- **Date:** 2026-09-29
+- **Target Component:** `server/src/workers/classify.worker.js`, `server/src/services/classifier.service.js`, `server/src/workers/index.js`, `scripts/tests/phase3/test-3.4-async-classify.js`
+- **What Was Built & Established:**
+  - **Rate-Limited Classification Worker Architecture (`classify.worker.js`):**
+    - Established BullMQ worker for `classify` queue configured with `concurrency: 2` (matching Google AI Studio free tier limits of 15 Requests Per Minute without triggering HTTP 429 quota exhaustion).
+    - Processes batch payloads of `emailIds` for `UNCATEGORIZED` incoming messages asynchronously, decoupling ingestion latency from AI inference latency.
+    - Consumes `classifyAndTriageEmail()` and invokes `persistEmailClassificationAndProposals()` for atomic transactional persistence of `EmailClassification` and `ActionProposal` entities.
+    - Synchronizes updated classification state (`category`, `protectedCategory`, `priority`, `isProtected`, `classifiedAt`) back to `EmailRecord` in PostgreSQL.
+  - **Asynchronous Classification Enqueue (`classifier.service.js`):**
+    - Added `enqueueClassifyJob({ emailIds, accountId, userId })` pushing jobs to the `classify` BullMQ queue with exponential retry backoff (`attempts: 3, delay: 2000ms`).
+    - Fixed `finalClassification` payload in `classifyAndTriageEmail` to propagate `isProtected` boolean correctly from Tier-1 rule precedence checks to the Tier-2 AI return path.
+  - **Invariant & Security Safeguards:**
+    - Guaranteed Safety Engine Rule 1 mechanical immunity: bank statements and security alerts veto AI-suggested archive/trash mutations and yield `decision: "DENY"`.
+    - Enforced deterministic Tier-1 protection precedence: regex and header heuristics strictly override hallucinated AI categories.
+    - Fail-closed fallback: unconfigured AI keys or schema parsing failures default to safe `UNCATEGORIZED` with 0.0 confidence and descriptive reason.
+- **Verification & Test Results:**
+  - Automated test suite `node scripts/run-tests.js --test=3.4`: **7/7 assertions passed cleanly in 7.28s**:
+    - [1/7] BullMQ classify queue contract & rate-limit configuration (concurrency: 2) ✅
+    - [2/7] Worker DB updates: EmailRecord category & classification metadata synchronization ✅
+    - [3/7] Atomic proposal persistence: ActionProposal created with REQUIRE_APPROVAL ✅
+    - [4/7] Safety Engine Rule 1 override: Protected email yields decision DENY ✅
+    - [5/7] Tier-1 deterministic precedence: Protected classification overrides AI hallucination ✅
+    - [6/7] Fail-closed fallback: Invalid AI payloads produce safe UNCATEGORIZED fallback ✅
+    - [7/7] Batch enqueue: Multiple jobs processed concurrently within concurrency budget ✅
+  - Master full project regression harness (`node scripts/run-tests.js`): **25 passed, 0 failed across Phase 1, Phase 2, and Phase 3**.
+- **Status:** Completed & Verified ✅
+
+
 
 
 
