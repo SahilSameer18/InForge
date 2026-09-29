@@ -895,6 +895,37 @@
   - Full Phase 2 regression suite (`node scripts/run-tests.js --phase=2`): **8/8 suites passed with 0 failures in 63.01s**.
 - **Status:** Completed & Verified ✅
 
+---
+
+### [ADR-018] Subphase 3.2: BullMQ Queue Scaffold & Multi-Worker Architecture
+- **Date:** 2026-09-29
+- **Target Component:** `server/src/config/queue.config.js`, `server/src/services/queue.service.js`, `server/src/workers/index.js`, `server/src/config/redis.js`, `scripts/tests/phase3/test-3.2-queues.js`
+- **What Was Built & Established:**
+  - **Queue Topology & Memory Retention Configuration (`queue.config.js`):**
+    - Established 5 dedicated BullMQ queues: `sync`, `classify`, `actions`, `unsubscribe`, `maintenance`.
+    - Enforced segregated queues to eliminate Head-of-Line (HoL) blocking between heavy mailbox delta ingestion batches and critical real-time action proposals.
+    - Configured enterprise retention policies (`removeOnComplete: { age: 86400, count: 1000 }`, `removeOnFail: { age: 604800, count: 5000 }`) preventing Redis Out-Of-Memory (OOM) crashes on constrained memory tiers.
+  - **Queue Management Service (`queue.service.js`):**
+    - Built centralized queue factory ensuring singletons per queue name and dedicated `ioredis` connections.
+    - Implemented telemetry inspection (`getQueueMetrics`, `getAllQueuesMetrics`) exposing `waiting`, `active`, `completed`, `failed`, `delayed`, `paused` counters for observability.
+    - Implemented operational pause and resume controls (`pauseQueue`, `resumeQueue`) for maintenance and backpressure mitigation.
+    - Implemented `closeAllQueues` cleanly draining and closing all BullMQ queue clients and connection pools.
+  - **Master Worker Lifecycle Coordinator (`workers/index.js`):**
+    - Created worker factory with per-worker error isolation: unhandled job failures and worker errors emit structured warnings without crashing the parent Node.js runtime.
+    - Implemented `shutdownWorkers(signal, drainTimeoutMs)`: upon `SIGINT`/`SIGTERM`, pauses new job pickups, grants in-flight workers up to 10 seconds to finish, closes worker instances, and terminates both worker and queue dedicated Redis client connections.
+    - Optimized connection teardown in `server/src/config/redis.js` with `Promise.race` and forced socket disconnect fallback, reducing teardown from 120s to <1.5s.
+- **Verification & Test Results:**
+  - Automated test suite `node scripts/run-tests.js --test=3.2`: **7/7 assertions passed cleanly in 3.26s**:
+    - [1/7] Queue names and memory retention configuration ✅
+    - [2/7] All 5 dedicated BullMQ queues instantiated ✅
+    - [3/7] Queue telemetry inspection (`getQueueMetrics` & `getAllQueuesMetrics`) ✅
+    - [4/7] Queue pause and resume state machine ✅
+    - [5/7] Asynchronous job enqueue and worker execution ✅
+    - [6/7] Worker error isolation & failed job transition ✅
+    - [7/7] Graceful shutdown lifecycle (worker drain, queue closure, redis cleanup) ✅
+  - Master full project regression harness (`node scripts/run-tests.js`): **23 passed, 0 failed across Phase 1, Phase 2, and Phase 3 (61.09s total)**.
+- **Status:** Completed & Verified ✅
+
 
 
 

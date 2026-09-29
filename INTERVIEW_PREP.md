@@ -183,7 +183,7 @@ flowchart TD
 
     subgraph DataStore["Data & Persistence Tier"]
         Postgres[("Neon Serverless PostgreSQL<br/>(Prisma ORM + WebSocket Adapter - Shipped)")]
-        Redis[("Upstash Redis<br/>(BullMQ Queue - Phase 3 Planned)")]
+        Redis[("Upstash Redis<br/>(Resilient Client + Circuit Breaker + 5-Queue BullMQ Scaffold - Shipped 3.1/3.2)")]
         Vault[("AES-256-GCM Vault<br/>(Encrypted OAuth Tokens - Shipped)")]
     end
 
@@ -215,7 +215,7 @@ flowchart TD
     BodyProxy -->|Stream RAM to Client| UI
 ```
 
-> **Implementation Note on Scope:** Components marked *Shipped* reflect code active and tested in Phases 1 & 2. Background queue processing via Redis/BullMQ and Google Cloud Pub/Sub push listeners represent the scheduled Phase 3 scaling architecture.
+> **Implementation Note on Scope:** Components marked *Shipped* reflect code active and tested. As of Subphases 3.1–3.2, the Redis client (capped reconnection backoff, 3-state circuit breaker) and the 5-queue BullMQ scaffold (job options, worker lifecycle, graceful shutdown) are real, tested, running code — not a plan. What's still ahead (3.3–3.8): the domain workers that actually *consume* those queues (`sync.worker.js`, `classify.worker.js`, `actions.worker.js`, `unsubscribe.worker.js`, `maintenance.worker.js`) and the Google Cloud Pub/Sub push webhook receiver. In other words: the queue infrastructure exists and is proven; the pipelines that will run on top of it are the remaining work.
 
 ---
 
@@ -259,9 +259,9 @@ Why not feed every email directly to Gemini?
 | Dimension | Next.js API Routes (Serverless) | Express 5 Persistent Process | InForge Decision & Rationale |
 | :--- | :--- | :--- | :--- |
 | **Execution Model** | Ephemeral lambdas (spins up and terminates after 10–30s). | Long-running Node.js process. | **Express 5.** Long-lived connections, SSE streams, and persistent database pools require a stable runtime. |
-| **Queue Workers (Phase 3)** | Cannot run persistent BullMQ worker loops. | BullMQ workers run continuously in the background. | In Next.js, workers freeze when the request ends. Express allows persistent background workers. |
+| **Queue Workers (Shipped 3.2)** | Cannot run persistent BullMQ worker loops. | BullMQ workers run continuously in the background. | In Next.js, workers freeze when the request ends. Express allows persistent background workers — verified with a real BullMQ `Worker` processing jobs against live Upstash Redis in the 3.2 test suite. |
 | **Connection Pooling** | Re-opens DB connections on cold starts. | Maintains persistent connection pools to Neon. | Neon WebSocket pools stay hot, eliminating 300ms TLS cold-start penalties. |
-| **Gmail Watch Leases (Phase 3)**| Cannot run cron timers to renew 7-day Gmail watch subscriptions. | Persistent process hosts scheduled renewal timers (`node-cron`). | Autonomous watch renewal is mandatory for real-time sync in Phase 3. |
+| **Gmail Watch Leases (Phase 3.8 Planned)**| Cannot run cron timers to renew 7-day Gmail watch subscriptions. | Persistent process hosts scheduled renewal timers (`node-cron`). | Autonomous watch renewal is mandatory for real-time sync; `node-cron` is installed but not yet wired to a renewal job — scheduled for Subphase 3.8. |
 
 ---
 
@@ -275,9 +275,9 @@ Why not feed every email directly to Gemini?
 
 ---
 
-### 3.3 Architectural Decision Record (ADR): Queue & Asynchronous Engine Selection (Phase 3 Roadmap)
+### 3.3 Architectural Decision Record (ADR): Queue & Asynchronous Engine Selection (Shipped — 3.1/3.2)
 
-*Context: For Phase 3 background email synchronization and Google Cloud Pub/Sub webhook ingestion, which messaging queue architecture best fits InForge?*
+*Context: Which messaging queue architecture best fits InForge's background email synchronization and future Pub/Sub webhook ingestion? This decision is no longer a roadmap item — BullMQ was selected, and the 5-queue scaffold (`sync`, `classify`, `actions`, `unsubscribe`, `maintenance`) plus worker lifecycle management is implemented and passing tests against real Upstash Redis as of Subphase 3.2. The domain-specific workers that will consume these queues (Subphases 3.3–3.8) are still ahead.*
 
 | Criteria | Apache Kafka | AWS SQS | Redis + BullMQ | InForge Selection |
 | :--- | :--- | :--- | :--- | :--- |
@@ -820,6 +820,29 @@ When the user clicks "Undo":
 4. **Idempotency & Concurrent Race Protection (Atomic CAS Claim):**
    A check-then-act pattern (`if (auditLog.reverted) ... await modifyGmail() ... await markReverted()`) fails under concurrent execution because two simultaneous requests can both read `reverted: false` before either writes `true`. InForge eliminates this race condition via an **Atomic Compare-And-Swap (CAS)** claim (`prisma.auditLog.updateMany({ where: { id, reverted: false }, data: { reverted: true } })`) executed *prior* to dispatching any external Gmail mutations. Exactly one request claims the rollback (`count: 1`); concurrent requests get `count: 0` and are immediately rejected with **HTTP 409 Conflict**, guaranteeing zero duplicate external API mutations. If the subsequent Gmail call encounters a network failure, the claim is safely released in a catch block.
 
+#### Q3.10: Queue Segregation vs Single Shared Queue: Why partition into 5 dedicated queues (`sync`, `classify`, `actions`, `unsubscribe`, `maintenance`) instead of a single queue with `job.name` branching?
+**Answer:**
+1. **Head-of-Line (HoL) Blocking Mitigation:**
+   In a single shared queue, enqueuing a massive 500-message initial sync backfill or batch AI classification would starve time-critical jobs like user-approved 1-click label mutations (`actions`) or high-priority Pub/Sub webhook delta updates behind bulk processing. Dedicated queues allow distinct concurrency allocations and independent processing.
+2. **Independent Concurrency & Rate Limit Tuning:**
+   - `classify`: Max concurrency 2 to avoid exhausting Google AI Gemini 15 RPM / 250k TPM rate limits.
+   - `sync`: Max concurrency 1 per account (max 5 global) to prevent Gmail `historyId` race collisions.
+   - `actions`: Higher concurrency (5+) for responsive user-approved modifications.
+   - `maintenance`: Concurrency 1 for low-priority daily watch renewals.
+   With a single queue, throttling AI classification would inadvertently throttle Gmail label updates.
+3. **Dedicated Redis Client Isolation in BullMQ:**
+   BullMQ workers use Redis blocking commands (`BRPOPLPUSH` / `BLMOVE`). Each queue and worker requires dedicated Redis connections with `maxRetriesPerRequest: null`. Isolating queues ensures connection backpressure on one queue does not stall polling on another.
+
+#### Q3.11: Graceful Worker Shutdown & In-Flight Job Draining: How do you prevent orphaned or corrupted state during rolling deployments when a container receives `SIGTERM`?
+**Answer:**
+1. **The Problem of Ungraceful Kills:**
+   If a worker process terminates abruptly (`SIGKILL`) while executing a multi-step Gmail API mutation or database transaction, jobs can remain trapped in the `active` state until lock timeout, or worse, execute twice if re-picked up by another node.
+2. **The InForge Graceful Shutdown Protocol (`workers/index.js`):**
+   - **Pause Pickup:** The worker coordinator intercepts `SIGTERM` and `SIGINT`. It immediately pauses workers so no new jobs are pulled from Redis.
+   - **Bounded In-Flight Drain (10s):** `worker.close()` is called, which awaits active jobs up to a bounded timeout (10 seconds default).
+   - **Connection Pool Cleanup:** Once workers drain or time out, `closeAllQueues()` closes queue connection pools, and dedicated Redis clients (`worker._dedicatedRedisClient`) are cleanly disconnected.
+   - **Process Exit:** The process terminates with exit code 0, allowing container orchestrators (like Kubernetes, ECS, or Render) to cycle pods cleanly.
+
 ---
 
 ### Level 4: Staff / Principal Edge Cases
@@ -898,6 +921,16 @@ Google Cloud Pub/Sub guarantees **at-least-once delivery**, which means duplicat
   4. After a 10s cooldown, transitions to `HALF_OPEN` to permit a single probe to test recovery before resetting to `CLOSED`.
   5. Enhanced `/api/health` with a non-blocking Redis probe; if Redis is down, the server reports degraded status while returning HTTP 200, proving reads from PostgreSQL remain fully functional.
 - **Result:** Automated test suite `test-3.1-redis.js` verified 10/10 assertions (bounded backoff, fail-fast in 0ms, probe recovery, and live TLS ping to Upstash in 600ms) with zero regressions across Phase 1 and 2.
+
+### Story 8: Architecting a Segregated Multi-Queue Scaffold & Worker Lifecycle Coordinator (Subphase 3.2)
+- **Situation:** As InForge transitioned from synchronous endpoints to async background workers, handling heterogeneous workloads (high-volume Gmail delta backfills, rate-limited Gemini AI calls, time-sensitive 1-click user actions, RFC 2369 unsubscriptions, and watch renewals) on a single queue would cause severe head-of-line blocking and risk Redis memory exhaustion.
+- **Task:** Scaffold a robust BullMQ multi-queue infrastructure with segregated worker pools, configurable job retention policies to protect against OOM, full runtime telemetry, and a bulletproof graceful shutdown lifecycle.
+- **Action:**
+  1. Segregated tasks into 5 dedicated BullMQ queues (`sync`, `classify`, `actions`, `unsubscribe`, `maintenance`) configured with TTL/count-based retention (`removeOnComplete: 24h/1000`, `removeOnFail: 7d/5000`).
+  2. Built `queue.service.js` with singleton queue instantiation, telemetry counters (`getQueueMetrics`, `getAllQueuesMetrics`), and pause/resume backpressure controls.
+  3. Engineered `workers/index.js` featuring worker error isolation (worker failures log structured warnings without terminating the Node.js process) and a coordinated `shutdownWorkers` sequence: upon `SIGINT`/`SIGTERM`, active workers are given up to 10 seconds to finish in-flight jobs, queues are closed, and dedicated duplicate `ioredis` sockets are cleanly disconnected.
+  4. Optimized Redis client closing mechanics with `Promise.race` and forced socket disconnect fallback, reducing teardown latency from 120s to <1.5s.
+- **Result:** Automated test suite `test-3.2-queues.js` verified 7/7 assertions, and the master regression suite passed all 23 suites across Phases 1, 2, and 3 cleanly in 61s.
 
 ---
 

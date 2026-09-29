@@ -134,14 +134,24 @@ export async function closeRedis() {
     try {
       isReady = false;
       connectionState = "closed";
-      await redisClient.quit();
+      await Promise.race([
+        redisClient.quit(),
+        new Promise((resolve) => setTimeout(resolve, 1000)),
+      ]);
     } catch {
-      redisClient.disconnect();
+      // Ignored
     } finally {
+      try {
+        redisClient.disconnect();
+      } catch {
+        // Ignored
+      }
       redisClient = null;
     }
   }
 }
 
 export default getRedisClient;
+
+
 
