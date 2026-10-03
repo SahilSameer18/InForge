@@ -930,9 +930,31 @@ When the user clicks "Undo":
    Google Cloud Pub/Sub guarantees at-least-once delivery; network retries, connection resets, and subscriber acknowledgments crossing load-balancer boundaries frequently cause duplicate deliveries of the exact same event.
 2. **The Two-Tier Deduplication Defense:**
    - *Tier 1 (Redis Atomic Notification Reservation):* InForge hashes `pubsub:dedup:SHA256(messageId + ":" + historyId)` with a 10-minute (600s) TTL using atomic `SET NX EX`. If a duplicate notification arrives, Redis returns `null`. The endpoint immediately responds with **HTTP 200 OK** (`{ status: "DUPLICATE", duplicate: true }`). Returning 200 signals success to Google Pub/Sub so it stops retrying, while completely preventing duplicate BullMQ worker jobs from being enqueued.
-   - *Tier 2 (Worker Mutex Lock & Cursor Boundary):* When the sync worker processes a job, it acquires a Redis mutex lock per account (`lock:sync:account:<id>`) and checks if the incoming `historyId` is $\le$ the database's `SyncState.lastHistoryId`. Obsolete or overlapping events are safely coalesced without redundant API calls.
+#### Q3.20: Watch Lease Expiration & Proactive Maintenance: How do you prevent silent push notification dropouts when cloud subscriptions expire?
+**Answer:**
+1. **The 7-Day Push Expiration Problem:**
+   Google Cloud Pub/Sub push watch subscriptions on Gmail mailboxes (`users.watch`) automatically expire every 7 days. If an application relies on a passive cron that renews only on exact expiration, any transient network blip, API timeout, or scheduled maintenance window at day 7 causes the watch to lapse. Once lapsed, Google permanently stops delivering push notifications for that mailbox, silently blinding the application until a user notices and manually triggers a sync.
+2. **The InForge Proactive Rolling Window Solution:**
+   - **Threshold Scanning:** InForge executes a daily maintenance scan with a 2-day lookahead window:
+     $$\text{Cutoff} = \text{now} + 2 \text{ days}$$
+   - Any connected `EmailAccount` where `watchExpiration <= Cutoff` or `watchExpiration == null` is proactively renewed.
+   - **Graceful Refresh:** Calling `gmail.users.watch()` pushes the expiration timestamp forward another full 7 days without interrupting active deliveries or requiring user interaction.
+   - **Isolated Repeatable Queue:** The job is scheduled at `03:00 UTC` daily via BullMQ `maintenanceQueue` (`concurrency: 1`), keeping background resource consumption minimal while ensuring zero notification blackouts.
+
+#### Q3.21: Confirmed Unsubscription Assistant: Why require explicit human-in-the-loop confirmation, and how do you handle RFC 2369 / RFC 8058 protocols?
+**Answer:**
+1. **The Risk of Blind Automated Unsubscribes:**
+   Mailing lists frequently send critical security or transactional updates alongside promotional digests. If an AI or heuristic automatically fires unsubscription links without human oversight, a user could be permanently removed from hospital alerts, municipal notices, or bank updates.
+2. **The InForge Safety Guarantee:**
+   - The UI surfaces a confirmed unsubscription flow (`UnsubscribeModal`) only when valid `List-Unsubscribe` headers exist.
+   - The modal explicitly shows the sender, domain, detected mechanism, and safety invariants before executing.
+3. **Handling Dual Standards (RFC 2369 & RFC 8058):**
+   - **RFC 2369:** Parses angle-bracketed URIs (`<mailto:...>` and `<https:...>`). For mailto, it extracts recipient, subject, and body, dispatching via Gmail API `messages.send`. For web links, it performs standard HTTP GET.
+   - **RFC 8058 (One-Click):** If `List-Unsubscribe-Post: List-Unsubscribe=One-Click` is present, InForge dispatches an HTTP POST request with `List-Unsubscribe=One-Click` as mandated by modern inbox standards (Google/Yahoo 2024 compliance).
+   - **Audit Durability:** The execution writes an `UnsubscribeRequest` record (`status: "EXECUTED"`, `executedAt`) and creates an immutable `AuditLog` row (`actionType: "UNSUBSCRIBE"`).
 
 ---
+
 
 ### Level 4: Staff / Principal Edge Cases
 
@@ -1077,6 +1099,24 @@ Google Cloud Pub/Sub guarantees **at-least-once delivery**, which means duplicat
   4. Implemented fast acknowledgment ($<15\text{ms}$ in-region, returning **HTTP 202 Accepted**), instantly dispatching prioritized sync jobs (`priority: 1`, `syncType: "PUBSUB"`) to BullMQ so real-time push events process ahead of bulk background manual syncs.
   5. Handled edge cases: incoming webhooks for deleted or unregistered accounts safely return **HTTP 200 OK** (`{ status: "IGNORED" }`), preventing Google from retrying every 10 seconds for 7 days.
 - **Result:** Automated test suite `test-3.7-pubsub.js` verified 7/7 assertions in 3.17s (Base64 decoding, timing-safe authentication, Redis deduplication, sub-200ms ACK, duplicate suppression, unknown mailbox handling, and health probe), and master regression passed all 28/28 suites cleanly with zero discrepancies.
+
+### Story 14: Engineering Proactive Watch Lease Maintenance & Confirmed Unsubscribe Automation (Subphase 3.8 & Phase 3 Completion)
+- **Situation:** Finishing Phase 3 of InForge requires solving two mission-critical async lifecycle challenges:
+  1. Google Cloud Pub/Sub mailbox watch leases expire after 7 days, meaning users would experience silent push notification dropouts without automated lease maintenance.
+  2. Newsletters clutter user inboxes with divergent unsubscription protocols (RFC 2369 mailto and RFC 8058 One-Click HTTP POST); executing unsubscriptions automatically without human confirmation risks terminating wanted alerts, while synchronous execution stalls user interactions.
+- **Task:** Build a proactive watch renewal maintenance engine running daily on BullMQ, implement an RFC 2369 / RFC 8058 unsubscription parser and worker, provide an accessible confirmation modal in the client, and validate the entire distributed system with a comprehensive chaos/adversarial regression harness.
+- **Action:**
+  1. Engineered `maintenance.service.js` with `scanAndRenewExpiringWatches(thresholdDays = 2)` and `renewWatchLease(accountId)`. Proactively queries Neon DB for accounts expiring within 48 hours and pushes expiration forward 7 days with updated `historyId` cursors.
+  2. Scheduled a repeatable BullMQ daily job `scheduleDailyMaintenanceJob()` running at `03:00 UTC` on `maintenanceQueue` (`concurrency: 1`).
+  3. Built RFC 2369 / RFC 8058 parser (`parseListUnsubscribeHeader`): parses mailto recipient/subject, HTTP/HTTPS target URLs, and detects RFC 8058 `List-Unsubscribe-Post: List-Unsubscribe=One-Click`.
+  4. Implemented `unsubscribe.service.js`, `unsubscribe.worker.js` (`concurrency: 2`), and REST endpoints at `/api/unsubscribe` (`/options`, `/confirm`, `/status`). Created `UnsubscribeRequest` database lifecycle tracking and immutable `AuditLog` entries (`actionType: "UNSUBSCRIBE"`).
+  5. Built accessible frontend assistant `UnsubscribeModal.jsx` conforming to WAI-ARIA guidelines (`role="dialog"`, focus trap on Tab/Shift-Tab, ESC dismiss, `.stamp-press` buttons, touch targets $\ge 44\text{px}$) and integrated it with `EmailDetailDrawer.jsx`.
+  6. Authored comprehensive adversarial test suite `test-3.8-maintenance-suite.js` covering watch renewal, RFC parsing, unsubscription audit trail, and 4 chaos test scenarios:
+     - 5 simultaneous duplicate Pub/Sub pushes produce exactly 1 sync.
+     - Simulated worker crash mid-batch preserves database transactional consistency.
+     - Simulated Redis outage degrades gracefully to Postgres reads without process crashes.
+     - Safety Engine `DENY` invariant is never retried by queue workers.
+- **Result:** Automated test suite `test-3.8-maintenance-suite.js` passed all 8/8 assertions cleanly in 13.90s. All 8 Phase 3 test suites passed cleanly in 46.14s, and the repository-wide master regression harness passed all **29/29 test suites 100% green (186.60s total)**, marking Phase 3 100% complete.
 
 ---
 

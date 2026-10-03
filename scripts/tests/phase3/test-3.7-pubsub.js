@@ -20,6 +20,7 @@ export async function run() {
   let user = null;
   let account = null;
 
+  const originalToken = process.env.PUBSUB_VERIFICATION_TOKEN;
   const TEST_SECRET = "inforge_test_pubsub_secret_98765";
   process.env.PUBSUB_VERIFICATION_TOKEN = TEST_SECRET;
 
@@ -238,6 +239,7 @@ export async function run() {
     console.error("❌ Test 3.7 Execution Error:", err);
     throw err;
   } finally {
+    process.env.PUBSUB_VERIFICATION_TOKEN = originalToken;
     await shutdownWorkers("TEST", 3000).catch(() => {});
     if (testServer?.close) {
       await testServer.close().catch(() => {});

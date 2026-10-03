@@ -91,7 +91,10 @@ export function isPermanentError(error) {
     msg.includes("Invariant Violation") ||
     msg.includes("decision DENY") ||
     msg.includes("Safety Engine vetoed") ||
-    msg.includes("cannot be approved")
+    msg.includes("cannot be approved") ||
+    error.name === "SafetyDenyError" ||
+    (msg.includes("SafetyEngine") && msg.includes("DENY")) ||
+    (msg.includes("Safety Engine") && msg.includes("DENY"))
   ) {
     return true;
   }

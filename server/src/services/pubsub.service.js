@@ -138,8 +138,8 @@ export async function checkAndRecordDeduplication(
 export function verifyPubSubToken(req, expectedTokenOverride = null) {
   const expectedToken =
     expectedTokenOverride ??
-    env.PUBSUB_VERIFICATION_TOKEN ??
-    process.env.PUBSUB_VERIFICATION_TOKEN;
+    process.env.PUBSUB_VERIFICATION_TOKEN ??
+    env.PUBSUB_VERIFICATION_TOKEN;
 
   // If no verification token is configured in environment, allow with warning
   if (!expectedToken) {

@@ -8,12 +8,15 @@ import {
   Lock,
   Archive,
   AlertTriangle,
+  MailCheck,
 } from "lucide-react";
 import emailsApi from "../../api/emails.api.js";
 import { extractError } from "../../hooks/useAuth.js";
 import { SkeletonDrawer } from "../ui/Skeleton.jsx";
 import Badge from "../ui/Badge.jsx";
 import Button from "../ui/Button.jsx";
+import UnsubscribeModal from "./UnsubscribeModal.jsx";
+
 
 // Configure DOMPurify to safely open external links in a new tab without opener leakage
 DOMPurify.addHook("afterSanitizeAttributes", (node) => {
@@ -63,6 +66,7 @@ function EmailDetailContent({
   const [bodyError, setBodyError] = useState(null);
   const [copiedId, setCopiedId] = useState(false);
   const [showHeaders, setShowHeaders] = useState(false);
+  const [showUnsubModal, setShowUnsubModal] = useState(false);
 
   // Securely sanitize streamed HTML using DOMPurify
   const rawHtml = bodyData?.html;
@@ -288,12 +292,31 @@ function EmailDetailContent({
             <Archive className="w-3.5 h-3.5" />
             <span>Archive</span>
           </Button>
+
+          {email.hasUnsubscribe && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowUnsubModal(true)}
+            >
+              <MailCheck className="w-3.5 h-3.5 text-[var(--rust)]" />
+              <span>Unsubscribe</span>
+            </Button>
+          )}
         </div>
 
         <Button variant="ghost" size="sm" onClick={onClose}>
           Close
         </Button>
       </div>
+
+      {showUnsubModal && (
+        <UnsubscribeModal
+          isOpen={showUnsubModal}
+          onClose={() => setShowUnsubModal(false)}
+          email={email}
+        />
+      )}
     </>
   );
 }

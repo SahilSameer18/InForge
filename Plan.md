@@ -575,15 +575,11 @@ Redis/BullMQ is a performance and reliability layer for async work, not the sour
 
 ## DEFINITION OF DONE — PART 3
 
-- Sending the same Pub/Sub notification twice produces exactly one effective sync
-
-- A worker crash mid-batch leaves completed work auditable and remaining work still visible in the queue
-
-- New Gmail activity appears in the app within seconds, not minutes
-
-- Watch subscriptions renew automatically without manual intervention
-
-- A full Redis outage degrades gracefully (readable data stays readable) instead of crashing the app, and recovers without manual intervention
+- [x] Sending the same Pub/Sub notification twice produces exactly one effective sync
+- [x] A worker crash mid-batch leaves completed work auditable and remaining work still visible in the queue
+- [x] New Gmail activity appears in the app within seconds, not minutes
+- [x] Watch subscriptions renew automatically without manual intervention
+- [x] A full Redis outage degrades gracefully (readable data stays readable) instead of crashing the app, and recovers without manual intervention
 
 ## RESUME-READY CHECKPOINT
 

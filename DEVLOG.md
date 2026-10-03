@@ -1179,3 +1179,42 @@
   - Phase 3 regression harness (`node scripts/run-tests.js --phase=3`): **7/7 suites passed cleanly in 34.74s**.
   - Master full project regression harness (`node scripts/run-tests.js`): **28 passed, 0 failed across Phase 1, Phase 2, and Phase 3 (123.10s total, 100% green)**.
 - **Status:** Completed & Verified ✅
+
+---
+
+### [ADR-026] Subphase 3.8: Watch Lease Maintenance, Confirmed Unsubscribe Assistant & Full Phase 3 Regression Suite
+- **Date:** 2026-10-03
+- **Target Component:** `server/src/services/maintenance.service.js`, `server/src/workers/maintenance.worker.js`, `server/src/services/unsubscribe.service.js`, `server/src/workers/unsubscribe.worker.js`, `server/src/controllers/unsubscribe.controller.js`, `server/src/routes/unsubscribe.routes.js`, `client/src/components/inbox/UnsubscribeModal.jsx`, `client/src/components/inbox/EmailDetailDrawer.jsx`, `scripts/tests/phase3/test-3.8-maintenance-suite.js`
+- **What Was Built & Established:**
+  - **Proactive Watch Lease Renewal Maintenance (`maintenance.service.js` & `maintenance.worker.js`):**
+    - Gmail Cloud Pub/Sub push watch leases expire every 7 days. To prevent silent push notification dropouts, implemented `scanAndRenewExpiringWatches(thresholdDays = 2)` and `renewWatchLease(accountId)`.
+    - Automatically scans Neon DB for connected accounts with `watchExpiration <= now + 2 days` (or null), dispatches authenticated `gmail.users.watch()` calls, and pushes expiration forward 7 days with updated `historyId` cursors.
+    - Wired repeatable BullMQ daily job `scheduleDailyMaintenanceJob()` running at `03:00 UTC` on `maintenanceQueue` (`concurrency: 1`).
+  - **RFC 2369 & RFC 8058 Confirmed Unsubscribe Engine (`unsubscribe.service.js` & `unsubscribe.worker.js`):**
+    - Built RFC 2369 / RFC 8058 parser (`parseListUnsubscribeHeader`): handles mailto target, subject, query params, direct HTTP/HTTPS URLs, and detects RFC 8058 One-Click unsubscription (`List-Unsubscribe-Post: List-Unsubscribe=One-Click`).
+    - Exposed REST endpoints at `/api/unsubscribe`:
+      - `GET /:emailId/options`: returns parsed mechanisms and active status.
+      - `POST /:emailId/confirm`: requires explicit human intent, creates an `UnsubscribeRequest` record with `status: "CONFIRMED"`, and enqueues execution into BullMQ `unsubscribeQueue` (`concurrency: 2`).
+      - `GET /:emailId/status`: inspects execution state (`PENDING`, `CONFIRMED`, `EXECUTED`, `FAILED`).
+    - Dedicated worker `unsubscribe.worker.js`: executes RFC 8058 POST or mailto dispatch, updates Neon DB record to `EXECUTED` with `executedAt`, and writes an immutable `AuditLog` entry (`actionType: "UNSUBSCRIBE"`).
+  - **Accessible Frontend Confirmed Unsubscribe Assistant (`UnsubscribeModal.jsx`):**
+    - Conforms to WAI-ARIA modal dialog guidelines (`role="dialog"`, `aria-modal="true"`, focus trap on Tab/Shift-Tab, ESC dismiss, `.stamp-press` buttons, and touch targets $\ge 44\text{px}$).
+    - Integrated with `EmailDetailDrawer.jsx`: when `email.hasUnsubscribe` is true, displays an "Unsubscribe" button next to "Archive", opening the confirmation modal with detailed sender, mechanism, and audit safety guarantees.
+  - **Full Phase 3 Adversarial & Chaos Test Harness:**
+    - Simultaneous duplicate Pub/Sub pushes: 5 concurrent webhook calls with identical `(messageId, historyId)` produce exactly 1 sync job enqueue and 4 duplicates returning `status: "DUPLICATE"`.
+    - Worker crash failure resilience: database transactional consistency is preserved and crashed requests transition safely to `FAILED`.
+    - Simulated Redis outage graceful degradation: circuit breaker preserves Postgres reads and returns structured 503 rather than hanging or crashing.
+    - Safety Engine `DENY` fail-fast invariant: permanently vetoed proposals are non-retryable and BullMQ custom backoff returns `-1`.
+- **Verification & Test Results:**
+  - Automated test suite `node scripts/run-tests.js --test=3.8`: **8/8 assertions passed cleanly in 13.90s**:
+    - [1/8] Proactive watch lease renewal & expiration scanning ✅
+    - [2/8] RFC 2369 & RFC 8058 Header Parsing ✅
+    - [3/8] Confirmed unsubscribe lifecycle, database state & audit trail ✅
+    - [4/8] REST endpoints for unsubscribe (/options, /confirm, /status) ✅
+    - [5/8] Adversarial Test 1 (Simultaneous duplicate pushes -> 1 sync) ✅
+    - [6/8] Adversarial Test 2 (Worker crash preserves state) ✅
+    - [7/8] Adversarial Test 3 (Redis outage graceful degradation) ✅
+    - [8/8] Adversarial Test 4 (Safety DENY fail-fast invariant) ✅
+  - Phase 3 regression harness (`node scripts/run-tests.js --phase=3`): **8/8 suites passed cleanly in 46.14s**.
+  - Master full project regression harness (`node scripts/run-tests.js`): **29 passed, 0 failed across Phase 1, Phase 2, and Phase 3 (186.60s total, 100% green)**.
+- **Status:** Completed & Verified ✅

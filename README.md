@@ -11,7 +11,7 @@
 [![Google Gemini](https://img.shields.io/badge/Google_Gemini-Flash__Lite_Cascade-4285F4?style=flat&logo=googlegemini&logoColor=white)](https://ai.google.dev/)
 [![Redis](https://img.shields.io/badge/Redis-Upstash-DC382D?style=flat&logo=redis&logoColor=white)](https://upstash.com/)
 [![Security](https://img.shields.io/badge/Security-AES--256--GCM-4C5FA0?style=flat&logo=shield&logoColor=white)](https://en.wikipedia.org/wiki/Galois/Counter_Mode)
-[![Tests](https://img.shields.io/badge/Tests-28%2F28_Suites_Passing-success?style=flat)](scripts/run-tests.js)
+[![Tests](https://img.shields.io/badge/Tests-29%2F29_Suites_Passing-success?style=flat)](scripts/run-tests.js)
 [![Vercel](https://img.shields.io/badge/Frontend-Vercel-black?style=flat&logo=vercel&logoColor=white)](https://inforge-s.vercel.app/)
 [![Render](https://img.shields.io/badge/Backend-Render-46E3B7?style=flat&logo=render&logoColor=white)](https://inforge-fgdb.onrender.com)
 
@@ -369,14 +369,14 @@ node scripts/run-tests.js --phase=1
 # Run all Phase 2 AI & Safety Engine suites (8 suites, 60+ assertions)
 node scripts/run-tests.js --phase=2
 
-# Run Phase 3 async queue & scaling suites (6 suites active, 45 assertions)
+# Run Phase 3 async queue & scaling suites (8 suites complete, 60+ assertions)
 node scripts/run-tests.js --phase=3
 
-# Run full regression test suite (27 suites, 205+ assertions)
+# Run full regression test suite (29 suites, 220+ assertions)
 node scripts/run-tests.js
 
 # Run a specific subphase test
-node scripts/run-tests.js --test=3.6
+node scripts/run-tests.js --test=3.8
 ```
 
 ### Automated Verification Matrix:
@@ -409,6 +409,7 @@ node scripts/run-tests.js --test=3.6
 | **Actions Queue & Idempotency (3.5)** | Offloads Gmail mutations (`ARCHIVE`, `LABEL`, `MARK_READ`) to BullMQ worker pool (`concurrency: 5`), SHA-256 cryptographic idempotency keys (`proposalId:actionType:userId`), Redis atomic claim (`SET NX EX 300`) with 24h completed TTL, fast `HTTP 202 Accepted` response contract, Rule 1 `DENY` fatal mechanical immunity, and pre-mutation `AuditLog.previousState` snapshots for 1-click Undo reversibility. |
 | **Reliability Engine & DLQ (3.6)** | Transient vs permanent error classification, bounded decorrelated jitter calculation ($\le 30000\text{ms}$), BullMQ custom backoff abort hook (`-1`), Redis Dead-Letter Queue persistence, and admin REST APIs (`GET /summary`, `GET /failed`, `POST /retry`, `DELETE /purge`). |
 | **Pub/Sub Real-Time Push Webhook (3.7)** | Base64 notification decoding, timing-safe secret token verification (HTTP 401 on forged pushes), Redis notification deduplication (`pubsub:dedup:<sha256>` with 10-minute TTL), sub-200ms fast acknowledgment SLA (HTTP 202 Accepted), prioritized BullMQ sync dispatch, and safe HTTP 200 handling of unknown mailboxes. |
+| **Watch Maintenance & Unsubscribe Suite (3.8)** | Proactive Gmail 7-day watch lease renewal (2-day lookahead), BullMQ repeatable daily maintenance job (03:00 UTC), RFC 2369 / RFC 8058 One-Click unsubscription parsing, confirmed unsubscription workflow with immutable AuditLog snapshotting, accessible WAI-ARIA UnsubscribeModal, and full Phase 3 adversarial resilience (simultaneous duplicate Pub/Sub suppression, worker crash transactional safety, Redis outage graceful degradation, and Safety Engine DENY fail-fast). |
 
 ---
 
