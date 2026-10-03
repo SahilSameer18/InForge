@@ -49,6 +49,7 @@ const PHASE_3_TESTS = [
   { id: "3.6", name: "Reliability: Bounded Jitter Backoff & DLQ", path: "./tests/phase3/test-3.6-retry-dlq.js" },
   { id: "3.7", name: "Pub/Sub Real-Time Push Webhook & Fast ACK", path: "./tests/phase3/test-3.7-pubsub.js" },
   { id: "3.8", name: "Watch Maintenance, Unsubscribe & Phase 3 Adversarial Suite", path: "./tests/phase3/test-3.8-maintenance-suite.js" },
+  { id: "3.9", name: "Production Hardening: Real-Queue Retry, SSRF, AuthZ & Crash Recovery", path: "./tests/phase3/test-3.9-hardening.js" },
 ];
 
 const ALL_TESTS = [...PHASE_1_TESTS, ...PHASE_2_TESTS, ...PHASE_3_TESTS];

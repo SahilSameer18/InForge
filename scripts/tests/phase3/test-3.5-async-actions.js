@@ -366,7 +366,12 @@ export async function run() {
     }
     await shutdownWorkers("TEST", 3000).catch(() => {});
     if (user) {
-      await cleanupTestEntities(user.id).catch(() => {});
+      // cleanupTestEntities takes ID arrays; passing a bare id silently deleted nothing and
+      // leaked every fixture row into the shared database.
+      await cleanupTestEntities({
+        userIds: [user.id],
+        accountIds: account ? [account.id] : [],
+      });
     }
     if (testServer) {
       await testServer.close().catch(() => {});

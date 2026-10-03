@@ -7,6 +7,7 @@ import {
 } from "./gmail.service.js";
 import { classifyEmail } from "./classifier.service.js";
 import { getSyncQueue } from "./queue.service.js";
+import { JITTER_BACKOFF } from "../config/queue.config.js";
 
 const GMAIL_BASE_URL = "https://gmail.googleapis.com/gmail/v1/users/me";
 const MAX_INITIAL_SYNC_MESSAGES = 250;
@@ -439,10 +440,7 @@ export async function enqueueSyncJob({
 
   const jobOptions = {
     attempts: 3,
-    backoff: {
-      type: "exponential",
-      delay: 2000,
-    },
+    backoff: { ...JITTER_BACKOFF, delay: 2000 },
   };
 
   if (typeof priority === "number") {

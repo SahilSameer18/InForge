@@ -2,6 +2,7 @@ import prisma from "../lib/prisma.js";
 import env from "../config/env.js";
 import { getAuthenticatedClient, handleGmailApiError } from "./gmail.service.js";
 import { getMaintenanceQueue } from "./queue.service.js";
+import { JITTER_BACKOFF } from "../config/queue.config.js";
 
 /**
  * Custom watch requester hook override for test isolation.
@@ -22,7 +23,7 @@ export function setWatchRequesterOverride(fn = null) {
  * Gmail watch leases expire every 7 days; renewal pushes expiration forward another 7 days.
  *
  * @param {string} accountId - EmailAccount UUID
- * @returns {Promise<{ accountId: string, renewed: boolean, expiration?: Date, historyId?: string, reason?: string }>}
+ * @returns {Promise<{ accountId: string, renewed: boolean, expiration?: Date, watchHistoryId?: string, reason?: string }>}
  */
 export async function renewWatchLease(accountId) {
   if (!accountId) {
@@ -71,14 +72,18 @@ export async function renewWatchLease(accountId) {
     }
 
     const expirationDate = new Date(parseInt(watchData.expiration, 10));
-    const newHistoryId = watchData.historyId ? String(watchData.historyId) : account.historyId;
+    if (Number.isNaN(expirationDate.getTime())) {
+      throw new Error("Invalid response from Gmail watch API: unparseable expiration timestamp");
+    }
+
+    // IMPORTANT: only the lease expiration is persisted. The historyId returned by users.watch is
+    // the mailbox's CURRENT position; writing it into EmailAccount.historyId (the delta-sync cursor)
+    // would skip every message that arrived since the last sync. The cursor is owned by sync.service.
+    const watchHistoryId = watchData.historyId ? String(watchData.historyId) : undefined;
 
     await prisma.emailAccount.update({
       where: { id: accountId },
-      data: {
-        watchExpiration: expirationDate,
-        ...(newHistoryId ? { historyId: newHistoryId } : {}),
-      },
+      data: { watchExpiration: expirationDate },
     });
 
     console.log(
@@ -89,7 +94,7 @@ export async function renewWatchLease(accountId) {
       accountId,
       renewed: true,
       expiration: expirationDate,
-      historyId: newHistoryId,
+      watchHistoryId,
     };
   } catch (error) {
     console.error(`❌ [Maintenance] Failed to renew watch lease for account ${accountId}:`, error.message);
@@ -107,15 +112,19 @@ export async function renewWatchLease(accountId) {
  * whose lease expires within `thresholdDays` (default: 2 days), or have null expiration.
  *
  * @param {number} [thresholdDays=2]
+ * @param {Object} [options]
+ * @param {string[]} [options.accountIds] - Restrict the scan to these accounts (used by tests so a
+ *   scan never touches unrelated accounts in a shared database)
  * @returns {Promise<{ scanned: number, renewedCount: number, failedCount: number, results: Array<any> }>}
  */
-export async function scanAndRenewExpiringWatches(thresholdDays = 2) {
+export async function scanAndRenewExpiringWatches(thresholdDays = 2, { accountIds = null } = {}) {
   const cutoff = new Date(Date.now() + thresholdDays * 24 * 60 * 60 * 1000);
 
   // Query connected accounts expiring soon or without an active watch lease
   const accountsToRenew = await prisma.emailAccount.findMany({
     where: {
       status: "CONNECTED",
+      ...(Array.isArray(accountIds) ? { id: { in: accountIds } } : {}),
       OR: [
         { watchExpiration: null },
         { watchExpiration: { lte: cutoff } },
@@ -160,8 +169,9 @@ export async function scanAndRenewExpiringWatches(thresholdDays = 2) {
 }
 
 /**
- * Schedules or triggers a recurring daily maintenance job in the BullMQ maintenanceQueue.
- * Runs once every 24 hours at 03:00 UTC.
+ * Registers the recurring daily maintenance job (03:00 UTC) as a BullMQ Job Scheduler.
+ * upsertJobScheduler is idempotent: calling it on every boot (and from multiple instances)
+ * converges on exactly one schedule instead of stacking duplicates.
  *
  * @returns {Promise<import("bullmq").Job|null>}
  */
@@ -172,26 +182,76 @@ export async function scheduleDailyMaintenanceJob() {
     return null;
   }
 
-  // BullMQ repeatable job
-  const job = await queue.add(
+  const job = await queue.upsertJobScheduler(
     "daily-watch-maintenance",
-    { type: "ALL_ACCOUNTS", thresholdDays: 2 },
+    { pattern: "0 3 * * *", tz: "UTC" },
     {
-      repeat: {
-        pattern: "0 3 * * *", // 03:00 UTC daily
-      },
-      jobId: "daily-watch-maintenance",
-      removeOnComplete: true,
+      name: "daily-watch-maintenance",
+      data: { type: "ALL_ACCOUNTS", thresholdDays: 2 },
+      opts: { removeOnComplete: true, attempts: 3, backoff: { ...JITTER_BACKOFF } },
     }
   );
 
-  console.log("⏱️ [Maintenance] Daily watch lease maintenance job scheduled (03:00 UTC).");
+  console.log("⏱️ [Maintenance] Daily watch lease maintenance scheduled (03:00 UTC).");
   return job;
+}
+
+/**
+ * Enqueues an immediate maintenance scan. Called on boot because free-tier hosts sleep: a 03:00 cron
+ * can be missed entirely, so every cold start re-checks leases. The hourly job id collapses
+ * simultaneous boots / restarts into a single scan.
+ *
+ * @returns {Promise<import("bullmq").Job|null>}
+ */
+export async function enqueueMaintenanceScan() {
+  const queue = getMaintenanceQueue();
+  if (!queue) return null;
+
+  const hourBucket = Math.floor(Date.now() / 3_600_000);
+  return queue.add(
+    "watch-maintenance-startup",
+    { type: "ALL_ACCOUNTS", thresholdDays: 2 },
+    {
+      jobId: `watch-maintenance-startup-${hourBucket}`,
+      removeOnComplete: true,
+      attempts: 3,
+      backoff: { ...JITTER_BACKOFF },
+    }
+  );
+}
+
+/**
+ * Registers the Gmail watch for a newly connected / reconnected account right away, so real-time
+ * Pub/Sub delivery starts immediately rather than at the next daily scan. Best-effort and a no-op
+ * when Pub/Sub is not configured or the queue is unavailable.
+ *
+ * @param {string} accountId
+ * @returns {Promise<import("bullmq").Job|null>}
+ */
+export async function enqueueWatchRegistration(accountId) {
+  if (!accountId || !env.PUBSUB_TOPIC) return null;
+
+  const queue = getMaintenanceQueue();
+  if (!queue) return null;
+
+  return queue.add(
+    "renew-single-account",
+    { accountId },
+    {
+      jobId: `watch-register-${accountId}`,
+      removeOnComplete: true,
+      removeOnFail: true,
+      attempts: 3,
+      backoff: { ...JITTER_BACKOFF },
+    }
+  );
 }
 
 export default {
   renewWatchLease,
   scanAndRenewExpiringWatches,
   scheduleDailyMaintenanceJob,
+  enqueueMaintenanceScan,
+  enqueueWatchRegistration,
   setWatchRequesterOverride,
 };

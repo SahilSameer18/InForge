@@ -160,6 +160,7 @@ This document is the **authoritative technical execution specification** for **P
   - Cryptographic idempotency key: `idempotencyKey = SHA256(proposalId + actionType + userId)`.
   - Atomic deduplication: checks Redis `SETNX` / DB status before dispatching external Gmail API calls; duplicate jobs return safe `ACK`.
   - Atomic `AuditLog` snapshots preserving 1-click Undo reversibility.
+  - Crash-safe claims: the Redis claim value carries the owning job id (`PROCESSING:<jobId>`), so a stalled-job redelivery of the SAME job resumes while a different job is a true duplicate. The final `PROPOSED/APPROVED -> EXECUTED` transition is a DB compare-and-swap inside the transaction (exactly one `AuditLog` per execution). Job payload identifiers are verified against the proposal's real owner; mismatches are permanent failures. A failed approve/enqueue releases the proposal back to `PROPOSED`.
 - **Verification**: Run `node scripts/run-tests.js --test=3.5` testing asynchronous action execution, duplicate job suppression, and audit trail snapshot integrity.
 
 ---
@@ -174,15 +175,16 @@ This document is the **authoritative technical execution specification** for **P
 - **Key Deliverables**:
   - Error classifier function:
     - Transient (`ECONNRESET`, `ETIMEDOUT`, HTTP 429, HTTP 503) $\rightarrow$ Retry with exponential backoff + random jitter.
-    - Permanent (Safety Engine `DENY`, Zod validation error, 404, 401) $\rightarrow$ Non-retryable fail-fast.
+    - Permanent (Safety Engine `DENY`, Zod validation error, 404, 401, genuine 403) $\rightarrow$ Non-retryable fail-fast. Google rate limits reported as HTTP 403 (`rateLimitExceeded`) are classified transient.
+  - **Wiring (verified against real BullMQ 6.x):** retry policy is the shared `JITTER_BACKOFF` (`{ type: "jitter" }`) from `queue.config.js`, resolved by the worker option `settings.backoffStrategy` (singular; `backoffStrategies` is silently ignored). `createWorker()` converts permanent errors to `UnrecoverableError` so BullMQ never retries them, and dead-letters permanent failures on their first attempt.
   - Bounded jitter calculation: Prevents the "thundering herd" problem when upstream services recover.
-  - Dead-Letter Queue (DLQ) service: inspects failed jobs, logs root causes, and exposes `GET /api/admin/queues/failed` and `POST /api/admin/queues/failed/:id/retry`.
+  - Dead-Letter Queue (DLQ) service: inspects failed jobs, logs root causes, and exposes `GET /api/admin/queues/failed` and `POST /api/admin/queues/failed/:queue/:id/retry`. **Admin-only:** routes sit behind `authMiddleware` + `requireAdmin` (`ADMIN_EMAILS` allowlist, fail-closed when empty); queue names and job ids are validated against the fixed queue set before any queue is touched.
 - **Verification**: Run `node scripts/run-tests.js --test=3.6` testing backoff math, permanent failure rejection, and DLQ capture.
 
 ---
 
 ### Subphase 3.7: Google Cloud Pub/Sub Real-Time Push Webhook & Fast Acknowledgment
-- **Objective**: Build the public HTTPS webhook receiver that validates Google Pub/Sub push messages, deduplicates notifications, and triggers real-time delta sync in $<200\text{ ms}$.
+- **Objective**: Build the public HTTPS webhook receiver that validates Google Pub/Sub push messages, deduplicates notifications, and triggers real-time delta sync with a fast acknowledgment (design target $<200\text{ ms}$ in-region; see the measured-latency note below).
 - **Files Involved**:
   - `server/src/routes/webhook.routes.js`
   - `server/src/controllers/webhook.controller.js`
@@ -192,8 +194,9 @@ This document is the **authoritative technical execution specification** for **P
   - `POST /api/webhooks/gmail/pubsub`: receives Google push body, decodes base64 `message.data` (`{ emailAddress, historyId }`).
   - Pub/Sub authentication: validates query/header secret token to reject forged webhooks.
   - Notification deduplication: `SHA256(messageId + historyId)` cached in Redis with a 10-minute TTL. Duplicate pushes immediately return `HTTP 200` without re-enqueuing.
-  - Fast acknowledgment: returns `HTTP 202 Accepted` in $<150\text{ ms}$ while enqueueing a prioritized job in `syncQueue`.
-- **Verification**: Run `node scripts/run-tests.js --test=3.7` validating base64 decoding, token verification, $<200\text{ms}$ ACK latency, and duplicate push suppression.
+  - Fast acknowledgment: returns `HTTP 202 Accepted` after one Redis dedup write, one indexed account lookup and one enqueue into `syncQueue` (priority 1). **Measured:** ~480 ms from a remote dev machine to Upstash/Neon over TLS (round-trip dominated); the suite asserts under 1200 ms server-side. The sub-200 ms figure is a same-region deployment target, not a verified result.
+  - Fail-closed authentication: with no `PUBSUB_VERIFICATION_TOKEN` configured the endpoint rejects every push (HTTP 401). The dedup reservation is released if handling fails after reservation, so Google's retry of a 5xx is processed rather than swallowed as a duplicate. Pushes missing `messageId` dedupe on a hash of their payload.
+- **Verification**: Run `node scripts/run-tests.js --test=3.7` validating base64 decoding, token verification, bounded ACK latency, and duplicate push suppression.
 
 ---
 
@@ -206,15 +209,20 @@ This document is the **authoritative technical execution specification** for **P
   - `client/src/components/inbox/UnsubscribeModal.jsx`
   - `scripts/tests/phase3/test-3.8-maintenance-suite.js`
 - **Key Deliverables**:
-  - Repeatable BullMQ maintenance job running daily: checks `EmailAccount.watchExpiration` and proactively calls `users.watch()` for accounts expiring in $\le 2$ days.
+  - Repeatable BullMQ maintenance job (Job Scheduler, 03:00 UTC, idempotent upsert) plus an immediate scan on every boot (free-tier hosts sleep and can miss the cron) and a watch registration enqueued at OAuth connect: checks `EmailAccount.watchExpiration` and calls `users.watch()` for accounts expiring in $\le 2$ days. Renewal writes **only** `watchExpiration`; the `historyId` returned by `users.watch` is NEVER stored in `EmailAccount.historyId`, which is the delta-sync cursor (overwriting it would permanently skip unsynced mail).
   - `UnsubscribeRequest` database model tracking `{ emailId, mechanism: 'MAILTO'|'HEADER_LINK', status: 'PENDING'|'CONFIRMED'|'EXECUTED' }`.
-  - Confirmed Unsubscribe Assistant: detects valid `List-Unsubscribe` headers, presents an accessible confirmation modal in the UI, and dispatches the unsubscription worker.
+  - Confirmed Unsubscribe Assistant: detects valid `List-Unsubscribe` headers, presents an accessible confirmation modal in the UI, and dispatches the unsubscription worker. Header values are untrusted: only `https://` targets that pass the SSRF policy (`utils/safeHttp.js`: https/443 only, no credentials, no private/loopback/link-local IPs, re-checked at DNS-connect time, every redirect re-validated) are ever fetched; mailto recipients must be a single valid address and subject/body are CR/LF-stripped (RFC 2047/base64 encoded) so header injection is impossible. The requested mechanism must be one the live header offers; a request is only `EXECUTED` after a real delivery succeeds, confirms are idempotent per email, and every state change commits with its `AuditLog`.
   - Full Phase 3 Adversarial Test Suite:
     1. Simultaneous duplicate Pub/Sub pushes produce exactly 1 sync.
     2. Simulated worker crash mid-batch preserves transactional state.
     3. Simulated Redis outage degrades gracefully to Postgres reads without crashing.
     4. Safety Engine `DENY` is never retried by queue workers.
-- **Verification**: Run `node scripts/run-tests.js --phase=3` verifying all 8 Phase 3 suites pass with 100% clean assertions.
+- **Verification**: Run `node scripts/run-tests.js --phase=3` verifying all 9 Phase 3 suites (3.1-3.8 plus the 3.9 hardening suite) pass with 100% clean assertions.
+
+### Subphase 3.9: Production Hardening (post-review remediation)
+- **Objective**: Close defects found by the 3.5-3.8 audit, each proven against real infrastructure rather than helper functions.
+- **Files Involved**: `server/src/utils/safeHttp.js`, `server/src/middlewares/admin.middleware.js`, `server/src/workers/index.js`, `server/src/utils/retryStrategy.js`, `scripts/tests/phase3/test-3.9-hardening.js`.
+- **Verification**: `node scripts/run-tests.js --test=3.9`: real BullMQ workers prove DENY runs exactly once, transient errors retry with jitter, exhaustion dead-letters; SSRF/CRLF adversarial inputs; admin authorization; crash redelivery; concurrent-execution CAS; boot wiring; end-to-end unsubscribe and maintenance jobs through real queues.
 
 ---
 
@@ -226,6 +234,7 @@ This document is the **authoritative technical execution specification** for **P
 - [x] **3.4**: Async Tier-2 AI classification processes `UNCATEGORIZED` messages with rate-limited worker pools and fail-closed persistence.
 - [x] **3.5**: Actions queue executes approved Gmail mutations off the request thread with cryptographic idempotency keys.
 - [x] **3.6**: Reliability engine enforces bounded exponential backoff with jitter and moves exhausted jobs to Dead-Letter Queues.
-- [x] **3.7**: Google Cloud Pub/Sub push webhook decodes base64 notifications, deduplicates events, and ACKs in $<200\text{ ms}$.
-- [x] **3.8**: Maintenance worker renews 7-day watch leases, Confirmed Unsubscribe assistant processes RFC 2369 headers, and adversarial suite passes 100%.
+- [x] **3.7**: Google Cloud Pub/Sub push webhook decodes base64 notifications, deduplicates events, and ACKs fast (design target $<200\text{ ms}$ in-region; measured ~480 ms cross-internet, asserted under 1200 ms).
+- [x] **3.8**: Maintenance worker renews 7-day watch leases (without touching the sync cursor), Confirmed Unsubscribe assistant processes RFC 2369 headers behind an SSRF/CRLF-safe delivery path, and the adversarial suite passes 100%.
+- [x] **3.9**: Production hardening suite proves real-queue retry/DLQ semantics, admin authorization, crash recovery, and wiring of all five workers.
 

@@ -430,10 +430,11 @@ One-click rollback for reversible actions using the stored previousState snapsho
 - [x] **3.2**: BullMQ multi-queue scaffold instantiates 5 dedicated queues with worker lifecycle management and graceful shutdown.
 - [x] **3.3**: Async delta sync offloads from the HTTP thread to BullMQ with per-account concurrency locks and fast HTTP 202 ACK.
 - [x] **3.4**: Async Tier-2 AI classification processes `UNCATEGORIZED` messages with rate-limited worker pools and fail-closed persistence.
-- [ ] **3.5**: Actions queue executes approved Gmail mutations off the request thread with cryptographic idempotency keys.
-- [ ] **3.6**: Reliability engine enforces bounded exponential backoff with jitter and moves exhausted jobs to Dead-Letter Queues.
-- [ ] **3.7**: Google Cloud Pub/Sub push webhook decodes base64 notifications, deduplicates events, and ACKs in <200ms.
-- [ ] **3.8**: Maintenance worker renews Gmail watch leases, Confirmed Unsubscribe assistant processes RFC 2369 headers, and the full adversarial suite passes 100%.
+- [x] **3.5**: Actions queue executes approved Gmail mutations off the request thread with cryptographic idempotency keys, crash-safe owner claims and a DB compare-and-swap commit.
+- [x] **3.6**: Reliability engine enforces bounded exponential backoff with jitter (verified on real BullMQ), never retries permanent errors, and dead-letters failed jobs behind an admin-only API.
+- [x] **3.7**: Google Cloud Pub/Sub push webhook decodes base64 notifications, authenticates fail-closed, deduplicates events, and ACKs fast (design target <200ms in-region; measured ~480ms cross-internet).
+- [x] **3.8**: Maintenance worker renews Gmail watch leases without touching the sync cursor, Confirmed Unsubscribe assistant processes RFC 2369 headers through an SSRF/CRLF-safe path, and the adversarial suite passes 100%.
+- [x] **3.9**: Production hardening: real-queue retry/DLQ semantics, admin authorization, crash recovery, and all five workers wired at boot, proven by `test-3.9-hardening.js`.
 
 ## RESUME-READY CHECKPOINT
 

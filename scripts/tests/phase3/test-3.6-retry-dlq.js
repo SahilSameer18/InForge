@@ -27,6 +27,10 @@ export async function run() {
   let testServer = null;
   let user = null;
   let account = null;
+  let outsider = null;
+  let outsiderAccount = null;
+  const originalAdminEmails = process.env.ADMIN_EMAILS;
+  delete process.env.ADMIN_EMAILS; // start fail-closed: nobody is an admin
 
   try {
     testServer = await startTestServer();
@@ -39,11 +43,58 @@ export async function run() {
     user = fixture.user;
     account = fixture.account;
 
+    const outsiderFixture = await createTestUserWithAccount({
+      prefix: "retry_dlq_outsider",
+      status: "CONNECTED",
+    });
+    outsider = outsiderFixture.user;
+    outsiderAccount = outsiderFixture.account;
+
     const userCookie = createSessionCookie({
       userId: user.id,
       email: user.email,
       activeAccountId: account.id,
     });
+    const outsiderCookie = createSessionCookie({
+      userId: outsider.id,
+      email: outsider.email,
+      activeAccountId: outsiderAccount.id,
+    });
+
+    // =========================================================================
+    // 0. AUTHORIZATION: /api/admin/queues is operator-only and fail-closed
+    // =========================================================================
+    const adminRoutes = [
+      ["GET", "/api/admin/queues/failed"],
+      ["GET", "/api/admin/queues/failed/summary"],
+      ["GET", "/api/admin/queues/failed/maintenance/any-job"],
+      ["POST", "/api/admin/queues/failed/maintenance/any-job/retry"],
+      ["DELETE", "/api/admin/queues/failed/maintenance/any-job"],
+    ];
+    for (const [method, route] of adminRoutes) {
+      // No allowlist configured at all -> even an authenticated user is rejected
+      const unconfigured = await fetch(`${baseUrl}${route}`, { method, headers: { Cookie: userCookie } });
+      assert.strictEqual(unconfigured.status, 403, `${method} ${route} must be 403 when ADMIN_EMAILS is unset`);
+    }
+
+    process.env.ADMIN_EMAILS = ` ${user.email.toUpperCase()} , someone-else@example.com `;
+    for (const [method, route] of adminRoutes) {
+      const forbidden = await fetch(`${baseUrl}${route}`, { method, headers: { Cookie: outsiderCookie } });
+      assert.strictEqual(forbidden.status, 403, `${method} ${route} must be 403 for a non-admin user`);
+    }
+    const anonymous = await fetch(`${baseUrl}/api/admin/queues/failed/summary`);
+    assert.strictEqual(anonymous.status, 401, "Unauthenticated callers must get 401");
+
+    // Unknown queue names are rejected before any BullMQ queue / Redis connection is created
+    const unknownQueue = await fetch(`${baseUrl}/api/admin/queues/failed/not-a-real-queue/job-1`, {
+      headers: { Cookie: userCookie },
+    });
+    assert.strictEqual(unknownQueue.status, 400, "Unknown queue name must be rejected with 400");
+    const unknownFilter = await fetch(`${baseUrl}/api/admin/queues/failed?queue=../../etc`, {
+      headers: { Cookie: userCookie },
+    });
+    assert.strictEqual(unknownFilter.status, 400, "Unknown ?queue filter must be rejected with 400");
+    console.log("  [0/7] Admin authorization (fail-closed allowlist, 403 for non-admin, 400 for unknown queue): PASSED");
 
     const redis = getRedisClient();
 
@@ -143,7 +194,8 @@ export async function run() {
     // =========================================================================
     // 4. DLQ CAPTURE & DIAGNOSTIC RECORD PERSISTENCE
     // =========================================================================
-    const testQueueName = "test-reliability-dlq";
+    // Must be a real queue name: the admin API refuses to touch unknown queues.
+    const testQueueName = "maintenance";
     const testJobId = `job-test-dlq-${Date.now()}`;
     const testError = new Error("Simulated 3x transient network failure");
 
@@ -256,9 +308,14 @@ export async function run() {
     console.log("--- Test 3.6 Completed: 7/7 Assertions Passed ---");
   } finally {
     await shutdownWorkers("TEST", 3000).catch(() => {});
-    if (user) {
-      await cleanupTestEntities(user.id).catch(() => {});
+    if (originalAdminEmails === undefined) {
+      delete process.env.ADMIN_EMAILS;
+    } else {
+      process.env.ADMIN_EMAILS = originalAdminEmails;
     }
+    const userIds = [user, outsider].filter(Boolean).map((u) => u.id);
+    const accountIds = [account, outsiderAccount].filter(Boolean).map((a) => a.id);
+    await cleanupTestEntities({ userIds, accountIds });
     if (testServer) {
       await testServer.close().catch(() => {});
     }

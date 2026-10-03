@@ -1,9 +1,35 @@
 import { sendSuccess, sendError } from "../utils/response.js";
-import prisma from "../lib/prisma.js";
 import {
   getUnsubscribeDetails,
+  getUnsubscribeStatus,
   createUnsubscribeRequest,
 } from "../services/unsubscribe.service.js";
+
+const GMAIL_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+const CLIENT_ERROR_STATUSES = [400, 404, 409, 422, 502, 503];
+
+/**
+ * Maps service-level client errors (carrying a statusCode) to their HTTP response; anything
+ * unexpected goes to the centralized error handler so details stay gated by DEBUG_ERRORS.
+ */
+function respondOrForward(res, next, error) {
+  if (CLIENT_ERROR_STATUSES.includes(error?.statusCode)) {
+    return sendError(res, {
+      statusCode: error.statusCode,
+      message: error.message,
+      errors: [{ message: error.message }],
+    });
+  }
+  return next(error);
+}
+
+function rejectInvalidEmailId(res, emailId) {
+  if (!GMAIL_ID_PATTERN.test(String(emailId || ""))) {
+    sendError(res, { statusCode: 400, message: "Invalid email id." });
+    return true;
+  }
+  return false;
+}
 
 /**
  * GET /api/unsubscribe/:emailId/options
@@ -12,58 +38,47 @@ import {
 export async function getOptions(req, res, next) {
   try {
     const { emailId } = req.params;
-    const userId = req.user.id;
+    if (rejectInvalidEmailId(res, emailId)) return undefined;
 
-    const details = await getUnsubscribeDetails(emailId, userId);
+    const details = await getUnsubscribeDetails(emailId, req.user.id);
 
     return sendSuccess(res, {
       message: "Unsubscribe options retrieved successfully",
       data: details,
     });
   } catch (error) {
-    if (error.statusCode === 404) {
-      return sendError(res, {
-        statusCode: 404,
-        message: error.message,
-        errors: [{ message: error.message }],
-      });
-    }
-    return next(error);
+    return respondOrForward(res, next, error);
   }
 }
 
 /**
  * POST /api/unsubscribe/:emailId/confirm
- * User explicitly confirms unsubscription. Enqueues background worker job.
+ * User explicitly confirms unsubscription. Enqueues a background worker job.
  */
 export async function confirmUnsubscribe(req, res, next) {
   try {
     const { emailId } = req.params;
-    const { mechanism } = req.body;
-    const userId = req.user.id;
+    if (rejectInvalidEmailId(res, emailId)) return undefined;
 
-    const result = await createUnsubscribeRequest(emailId, userId, mechanism);
+    const mechanism = typeof req.body?.mechanism === "string" ? req.body.mechanism : null;
+    const result = await createUnsubscribeRequest(emailId, req.user.id, mechanism);
 
     return sendSuccess(res, {
-      statusCode: 202,
-      message: "Unsubscription request confirmed and queued for execution",
+      statusCode: result.alreadyExecuted ? 200 : 202,
+      message: result.alreadyExecuted
+        ? "Already unsubscribed from this sender."
+        : "Unsubscription request confirmed and queued for execution",
       data: {
         requestId: result.request.id,
         emailId,
         mechanism: result.request.mechanism,
         status: result.request.status,
         jobId: result.jobId,
+        alreadyExecuted: Boolean(result.alreadyExecuted),
       },
     });
   } catch (error) {
-    if (error.statusCode === 404) {
-      return sendError(res, {
-        statusCode: 404,
-        message: error.message,
-        errors: [{ message: error.message }],
-      });
-    }
-    return next(error);
+    return respondOrForward(res, next, error);
   }
 }
 
@@ -74,39 +89,16 @@ export async function confirmUnsubscribe(req, res, next) {
 export async function getStatus(req, res, next) {
   try {
     const { emailId } = req.params;
-    const userId = req.user.id;
+    if (rejectInvalidEmailId(res, emailId)) return undefined;
 
-    const email = await prisma.emailRecord.findUnique({
-      where: { id: emailId },
-      include: {
-        account: true,
-        unsubscribeRequests: {
-          orderBy: { id: "desc" },
-          take: 1,
-        },
-      },
-    });
-
-    if (!email || email.account.userId !== userId) {
-      return sendError(res, {
-        statusCode: 404,
-        message: "Email not found or access denied",
-        errors: [{ message: "Email not found or access denied" }],
-      });
-    }
-
-    const latestRequest = email.unsubscribeRequests?.[0] || null;
+    const status = await getUnsubscribeStatus(emailId, req.user.id);
 
     return sendSuccess(res, {
       message: "Unsubscribe status retrieved successfully",
-      data: {
-        emailId,
-        hasRequest: Boolean(latestRequest),
-        request: latestRequest,
-      },
+      data: status,
     });
   } catch (error) {
-    return next(error);
+    return respondOrForward(res, next, error);
   }
 }
 

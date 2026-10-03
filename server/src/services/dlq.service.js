@@ -1,5 +1,5 @@
 import { getQueue, getActionsQueue, getSyncQueue, getClassifyQueue, getUnsubscribeQueue, getMaintenanceQueue } from "./queue.service.js";
-import { QUEUE_NAMES } from "../config/queue.config.js";
+import { QUEUE_NAMES, JITTER_BACKOFF } from "../config/queue.config.js";
 import { getRedisClient } from "../config/redis.js";
 import { isPermanentError, classifyError } from "../utils/retryStrategy.js";
 
@@ -14,6 +14,30 @@ import { isPermanentError, classifyError } from "../utils/retryStrategy.js";
 const DLQ_INDEX_KEY = "dlq:index";
 const DLQ_RECORD_PREFIX = "dlq:records:";
 const DLQ_RETENTION_SECONDS = 604800; // 7 days retention
+const JOB_ID_PATTERN = /^[A-Za-z0-9:_.-]{1,128}$/;
+
+/**
+ * Rejects queue names / job ids that are not part of this application's fixed queue set.
+ * getQueue() lazily creates a BullMQ Queue (plus a dedicated Redis connection) for ANY name, so
+ * unvalidated input from the admin API could be abused to spawn arbitrary queues and connections.
+ */
+function assertKnownQueue(queueName) {
+  if (!Object.values(QUEUE_NAMES).includes(queueName)) {
+    const error = new Error(
+      `Unknown queue '${String(queueName).slice(0, 64)}'. Valid queues: ${Object.values(QUEUE_NAMES).join(", ")}.`
+    );
+    error.statusCode = 400;
+    throw error;
+  }
+}
+
+function assertValidJobId(jobId) {
+  if (typeof jobId !== "string" || !JOB_ID_PATTERN.test(jobId)) {
+    const error = new Error("Invalid job id.");
+    error.statusCode = 400;
+    throw error;
+  }
+}
 
 /**
  * Records diagnostic metadata for an exhausted or dead-lettered job into Redis.
@@ -75,6 +99,7 @@ export async function getFailedJobs({ queueName = null, limit = 20, offset = 0 }
 
   // Scenario A: Filtered by specific queue
   if (queueName) {
+    assertKnownQueue(queueName);
     const queue = getQueue(queueName);
     if (!queue) {
       return { total: 0, limit: numLimit, offset: numOffset, jobs: [] };
@@ -202,6 +227,8 @@ export async function getFailedJobs({ queueName = null, limit = 20, offset = 0 }
  * @returns {Promise<Object|null>}
  */
 export async function getFailedJobById(queueName, jobId) {
+  assertKnownQueue(queueName);
+  assertValidJobId(jobId);
   const redis = getRedisClient();
   let dlqRecord = null;
 
@@ -248,6 +275,8 @@ export async function getFailedJobById(queueName, jobId) {
  * @returns {Promise<{ success: boolean, queueName: string, jobId: string, replayedJobId: string, status: string }>}
  */
 export async function replayFailedJob(queueName, jobId) {
+  assertKnownQueue(queueName);
+  assertValidJobId(jobId);
   const queue = getQueue(queueName);
   if (!queue) {
     throw new Error(`Queue '${queueName}' is not configured or unavailable.`);
@@ -281,16 +310,20 @@ export async function replayFailedJob(queueName, jobId) {
       await bullmqJob.retry();
       replayedJobId = String(bullmqJob.id);
     } else {
-      // Re-add to queue
+      // Re-add to queue. The original custom jobId is dropped: re-adding with an id that still
+      // exists is a silent no-op in BullMQ, which would report a replay that never happened.
+      const { jobId: _originalJobId, ...replayOpts } = bullmqJob.opts || {};
       const newJob = await queue.add(bullmqJob.name, bullmqJob.data, {
-        ...bullmqJob.opts,
+        ...replayOpts,
         attempts: 3,
+        backoff: { ...JITTER_BACKOFF },
       });
       replayedJobId = String(newJob.id);
     }
   } else if (dlqRecord) {
     const newJob = await queue.add(dlqRecord.jobName || "replayedJob", dlqRecord.payload || {}, {
       attempts: 3,
+      backoff: { ...JITTER_BACKOFF },
     });
     replayedJobId = String(newJob.id);
   }
@@ -320,6 +353,8 @@ export async function replayFailedJob(queueName, jobId) {
  * @returns {Promise<{ success: boolean, queueName: string, jobId: string, deleted: boolean }>}
  */
 export async function purgeFailedJob(queueName, jobId) {
+  assertKnownQueue(queueName);
+  assertValidJobId(jobId);
   const queue = getQueue(queueName);
   if (queue) {
     try {

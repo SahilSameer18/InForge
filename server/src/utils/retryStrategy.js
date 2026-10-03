@@ -6,6 +6,39 @@
  * retry storms ("thundering herd" problem) when recovering from upstream outages.
  */
 
+const RATE_LIMIT_REASONS = [
+  "ratelimitexceeded",
+  "userratelimitexceeded",
+  "quotaexceeded",
+  "dailylimitexceeded",
+  "resource_exhausted",
+];
+
+/**
+ * Detects rate-limit / quota errors regardless of HTTP status. Google APIs report many
+ * rate limits as HTTP 403 (reason "rateLimitExceeded" / "userRateLimitExceeded"), which a
+ * naive "403 = forbidden = permanent" rule would wrongly fail-fast instead of retrying.
+ *
+ * @param {Error|Object|string} error
+ * @returns {boolean}
+ */
+export function isRateLimitError(error) {
+  if (!error || typeof error !== "object") {
+    return /rate ?limit|quota exceeded|too many requests/i.test(String(error || ""));
+  }
+
+  const apiError = error.response?.data?.error;
+  const reasons = [
+    ...(Array.isArray(apiError?.errors) ? apiError.errors : []),
+    ...(Array.isArray(error.errors) ? error.errors : []),
+  ].map((e) => String(e?.reason || "").toLowerCase());
+
+  if (reasons.some((r) => RATE_LIMIT_REASONS.includes(r))) return true;
+  if (String(apiError?.status || "").toLowerCase() === "resource_exhausted") return true;
+
+  return /rate ?limit|quota exceeded|too many requests/i.test(String(error.message || ""));
+}
+
 /**
  * Classifies whether an error is transient (retryable via queue backoff).
  * Examples: Network drops, socket timeouts, HTTP 429 rate limits, HTTP 500/502/503/504.
@@ -21,6 +54,8 @@ export function isTransientError(error) {
 
   // If explicitly marked transient
   if (error.isTransient === true) return true;
+
+  if (isRateLimitError(error)) return true;
 
   // Check HTTP status or error code
   const code = error.code || error.status || error.statusCode || error.response?.status;
@@ -108,6 +143,9 @@ export function isPermanentError(error) {
     return true;
   }
 
+  // Rate limits are retryable even when Google reports them as HTTP 403
+  if (isRateLimitError(error)) return false;
+
   // Check HTTP status or database error code
   const code = error.code || error.status || error.statusCode || error.response?.status;
   if (code) {
@@ -180,22 +218,27 @@ export function calculateBackoffWithJitter(
 }
 
 /**
- * BullMQ custom backoff strategy callback.
+ * BullMQ custom backoff strategy callback (registered as `settings.backoffStrategy`).
  * If the error is classified as permanent, returns -1 to abort retry immediately.
- * Otherwise returns calculated delay with jitter.
+ * Otherwise returns calculated delay with jitter. The base delay comes from the job's
+ * own `backoff.delay` option (default 1000ms).
  *
  * @param {number} attemptsMade - Number of attempts made so far
  * @param {string} type - Backoff type name
  * @param {Error} err - Error that caused the job failure
+ * @param {import("bullmq").Job} [job] - Failed job (supplies per-job base delay)
  * @returns {number} Delay in milliseconds, or -1 to fail immediately
  */
-export function bullmqBackoffStrategy(attemptsMade, type, err) {
+export function bullmqBackoffStrategy(attemptsMade, type, err, job) {
   if (isPermanentError(err)) {
     return -1; // BullMQ convention: -1 immediately moves job to FAILED state
   }
 
-  return calculateBackoffWithJitter(attemptsMade, {
-    baseDelay: 1000,
+  const jobDelay = Number(job?.opts?.backoff?.delay);
+  const baseDelay = Number.isFinite(jobDelay) && jobDelay > 0 ? jobDelay : 1000;
+
+  return calculateBackoffWithJitter(Math.max(0, attemptsMade - 1), {
+    baseDelay,
     maxDelay: 30000,
     factor: 2,
     jitterRatio: 0.5,
@@ -203,6 +246,7 @@ export function bullmqBackoffStrategy(attemptsMade, type, err) {
 }
 
 export default {
+  isRateLimitError,
   isTransientError,
   isPermanentError,
   classifyError,

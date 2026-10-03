@@ -58,7 +58,12 @@ const envSchema = z.object({
   GCP_PROJECT_ID: z.string().optional(),
   PUBSUB_TOPIC: z.string().optional(),
   WEBHOOK_BASE_URL: z.string().optional(),
-  PUBSUB_VERIFICATION_TOKEN: z.string().optional(),
+  PUBSUB_VERIFICATION_TOKEN: z
+    .string()
+    .optional()
+    .refine((val) => !val || val.length >= 16, "PUBSUB_VERIFICATION_TOKEN must be at least 16 characters when set."),
+  // Comma-separated emails allowed to use /api/admin/* (queue/DLQ operations). Empty = nobody.
+  ADMIN_EMAILS: z.string().optional().default(""),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

@@ -2,6 +2,7 @@ import prisma from "../lib/prisma.js";
 import { classifyEmailWithAI } from "./gemini.service.js";
 import { evaluateProposalActions } from "./safetyEngine.service.js";
 import { getClassifyQueue } from "./queue.service.js";
+import { JITTER_BACKOFF } from "../config/queue.config.js";
 
 /**
  * InForge Tier-1 & Tier-2 Hybrid Email Classifier & Safety Engine Bridge
@@ -487,10 +488,7 @@ export async function enqueueClassifyJob({ emailIds = [], accountId = null, user
     { emailIds, accountId, userId },
     {
       attempts: 3,
-      backoff: {
-        type: "exponential",
-        delay: 2000,
-      },
+      backoff: { ...JITTER_BACKOFF, delay: 2000 },
     }
   );
 

@@ -3,6 +3,7 @@ import prisma from "../lib/prisma.js";
 import { getAuthenticatedClient, modifyMessageLabels, getOrCreateLabel } from "./gmail.service.js";
 import { getAuditLogById } from "./audit.service.js";
 import { getActionsQueue } from "./queue.service.js";
+import { JITTER_BACKOFF } from "../config/queue.config.js";
 
 /**
  * InForge Action Execution Service
@@ -116,15 +117,28 @@ export async function executeAction({ accountId, emailId, actionType, proposalId
 
   const { emailRecord: updatedEmailRecord, proposal: updatedProposal, auditLog } = await prisma.$transaction(
     async (tx) => {
+      // Compare-and-swap the proposal into EXECUTED from the exact status we validated above.
+      // If a concurrent worker (e.g. a stalled-job redelivery) already finished it, this claims
+      // nothing and the whole transaction aborts — so exactly one AuditLog is ever written.
+      const claimed = await tx.actionProposal.updateMany({
+        where: { id: proposalId, status: proposal.status, decision: { not: "DENY" } },
+        data: { status: "EXECUTED" },
+      });
+      if (claimed.count === 0) {
+        const raceError = new Error(
+          `executeAction: ActionProposal ${proposalId} was already executed by a concurrent worker.`
+        );
+        raceError.code = "ALREADY_EXECUTED";
+        raceError.isPermanent = true;
+        throw raceError;
+      }
+
       const updatedEmailRecord = await tx.emailRecord.update({
         where: { id: emailId },
         data: { labels: gmailResult.labelIds },
       });
 
-      const updatedProposal = await tx.actionProposal.update({
-        where: { id: proposalId },
-        data: { status: "EXECUTED" },
-      });
+      const updatedProposal = await tx.actionProposal.findUnique({ where: { id: proposalId } });
 
       const auditLog = await tx.auditLog.create({
         data: {
@@ -288,10 +302,7 @@ export async function enqueueActionJob({
     },
     {
       attempts: 3,
-      backoff: {
-        type: "exponential",
-        delay: 1000,
-      },
+      backoff: { ...JITTER_BACKOFF },
       jobId: `action:${proposalId}:${idempotencyKey.slice(0, 16)}`,
       ...options,
     }

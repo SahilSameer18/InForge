@@ -159,56 +159,66 @@ export async function approveRecommendation(req, res, next) {
       req.body?.async === true ||
       req.headers["x-async-execution"] === "true";
 
-    if (isAsync) {
-      // 4. Enqueue to BullMQ actions queue with cryptographic idempotency key
-      const queueResult = await enqueueActionJob({
-        proposalId: id,
-        actionType: proposal.proposedAction,
-        userId: req.user.id,
-        accountId: proposal.email.accountId,
-        emailId: proposal.emailId,
-      });
+    try {
+      if (isAsync) {
+        // 4. Enqueue to BullMQ actions queue with cryptographic idempotency key
+        const queueResult = await enqueueActionJob({
+          proposalId: id,
+          actionType: proposal.proposedAction,
+          userId: req.user.id,
+          accountId: proposal.email.accountId,
+          emailId: proposal.emailId,
+        });
 
-      if (queueResult.status === "ENQUEUED") {
+        if (queueResult.status === "ENQUEUED") {
+          return sendSuccess(res, {
+            statusCode: 202,
+            message: `Action ${proposal.proposedAction} accepted and queued for execution.`,
+            data: {
+              jobId: queueResult.jobId,
+              proposalId: id,
+              idempotencyKey: queueResult.idempotencyKey,
+              status: "ENQUEUED",
+            },
+          });
+        }
+
+        // Fallback if Redis queue was offline
         return sendSuccess(res, {
-          statusCode: 202,
-          message: `Action ${proposal.proposedAction} accepted and queued for execution.`,
+          message: `Action ${proposal.proposedAction} executed successfully.`,
           data: {
-            jobId: queueResult.jobId,
-            proposalId: id,
-            idempotencyKey: queueResult.idempotencyKey,
-            status: "ENQUEUED",
+            proposal: queueResult.proposal,
+            email: queueResult.emailRecord,
+            auditLog: queueResult.auditLog,
           },
         });
       }
 
-      // Fallback if Redis queue was offline
+      // 4. Synchronous execution (Phase 2 backward compatibility)
+      const execResult = await executeAction({
+        accountId: proposal.email.accountId,
+        emailId: proposal.emailId,
+        actionType: proposal.proposedAction,
+        proposalId: id,
+      });
+
       return sendSuccess(res, {
         message: `Action ${proposal.proposedAction} executed successfully.`,
         data: {
-          proposal: queueResult.proposal,
-          email: queueResult.emailRecord,
-          auditLog: queueResult.auditLog,
+          proposal: execResult.proposal,
+          email: execResult.emailRecord,
+          auditLog: execResult.auditLog,
         },
       });
+    } catch (execError) {
+      // The CAS above already moved the proposal to APPROVED. If the action could not be queued or
+      // executed, release it back to PROPOSED so the user can retry instead of being stuck on a
+      // permanent 409. A proposal that a concurrent worker already EXECUTED is left untouched.
+      await prisma.actionProposal
+        .updateMany({ where: { id, status: "APPROVED" }, data: { status: "PROPOSED" } })
+        .catch(() => {});
+      throw execError;
     }
-
-    // 4. Synchronous execution (Phase 2 backward compatibility)
-    const execResult = await executeAction({
-      accountId: proposal.email.accountId,
-      emailId: proposal.emailId,
-      actionType: proposal.proposedAction,
-      proposalId: id,
-    });
-
-    return sendSuccess(res, {
-      message: `Action ${proposal.proposedAction} executed successfully.`,
-      data: {
-        proposal: execResult.proposal,
-        email: execResult.emailRecord,
-        auditLog: execResult.auditLog,
-      },
-    });
   } catch (error) {
     return next(error);
   }

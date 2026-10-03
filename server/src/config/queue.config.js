@@ -27,7 +27,17 @@ export const DEFAULT_JOB_OPTIONS = {
   },
 };
 
+/**
+ * Standard retry policy for every queue. `type: "jitter"` is NOT a BullMQ built-in, so it is
+ * resolved by the worker's `settings.backoffStrategy` (utils/retryStrategy.js), which applies
+ * bounded exponential backoff with random jitter. `delay` is the base delay in milliseconds.
+ * Permanent errors never reach this strategy — createWorker() converts them to
+ * UnrecoverableError so BullMQ fails them immediately without retrying.
+ */
+export const JITTER_BACKOFF = Object.freeze({ type: "jitter", delay: 1000 });
+
 export default {
   QUEUE_NAMES,
   DEFAULT_JOB_OPTIONS,
+  JITTER_BACKOFF,
 };

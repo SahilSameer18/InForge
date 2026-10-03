@@ -1218,3 +1218,27 @@
   - Phase 3 regression harness (`node scripts/run-tests.js --phase=3`): **8/8 suites passed cleanly in 46.14s**.
   - Master full project regression harness (`node scripts/run-tests.js`): **29 passed, 0 failed across Phase 1, Phase 2, and Phase 3 (186.60s total, 100% green)**.
 - **Status:** Completed & Verified ✅
+
+---
+
+### [ADR-027] Subphase 3.9: Production Hardening After Independent Audit of 3.5-3.8
+- **Date:** 2026-10-03
+- **Target Component:** `server/src/workers/index.js`, `server/src/utils/retryStrategy.js`, `server/src/utils/safeHttp.js` (new), `server/src/middlewares/admin.middleware.js` (new), `server/src/services/{unsubscribe,maintenance,pubsub,actions,dlq,gmail,sync,classifier}.service.js`, `server/src/workers/{actions,unsubscribe}.worker.js`, `server/src/controllers/{dlq,webhook,unsubscribe,recommendations,auth}.controller.js`, `server/server.js`, `server/src/app.js`, `client/src/components/inbox/UnsubscribeModal.jsx`, `scripts/tests/phase3/test-3.{5,6,7,8,9}-*.js`
+- **Why:** An independent line-by-line review found that, although every suite was green, ADR-023 to ADR-026 contained claims that were not true of the running system. This entry corrects the record (earlier entries are intentionally left unedited).
+- **Corrections to earlier entries:**
+  - ADR-024 / ADR-026 "BullMQ custom backoff returns -1 on DENY": the strategy was registered under `settings.backoffStrategies` (BullMQ's option is `backoffStrategy`) and every queue used the built-in `exponential` type, so it never ran; a DENY job was executed 3 times (reproduced on BullMQ 6.3.9). The 3.8 "DENY is never retried" assertion called the function directly and could not detect this.
+  - ADR-026 "renewal pushes expiration forward with updated historyId cursors": overwriting `EmailAccount.historyId` with the watch response skips every message that arrived since the last sync. Removed; renewal now writes only `watchExpiration`.
+  - ADR-025 "sub-200ms ACK": measured ~480 ms from a remote dev machine; the suite asserted < 1200 ms. Documentation now distinguishes the in-region design target from the measured value.
+  - ADR-026 "workers wired": maintenance and unsubscribe workers were never started in `server.js` and the daily job was never scheduled.
+- **What Was Fixed:**
+  - **Retries/DLQ:** `createWorker()` registers `settings.backoffStrategy`, converts permanent errors to `UnrecoverableError`, merges caller settings instead of overwriting; shared `JITTER_BACKOFF` used by sync, classify, actions, unsubscribe, maintenance and DLQ replay; permanent failures are dead-lettered on the first attempt; Google HTTP 403 `rateLimitExceeded` is transient; `executeWithRetry` no longer retries permanent errors.
+  - **Security:** `/api/admin/queues` requires `ADMIN_EMAILS` (fail-closed) and validates queue names/job ids (no arbitrary queue/connection creation); Pub/Sub token verification is fail-closed; SSRF-safe outbound client for unsubscribe links (DNS-connect-time IP policy, https/443 only, per-hop redirect validation); CRLF-safe mailto MIME; tokenised unsubscribe URL no longer returned to the client; `trust proxy` enabled in production so rate limits are per client rather than per proxy.
+  - **Correctness:** Pub/Sub dedup reservation released on handler failure and payload-derived id when `messageId` is missing; actions use owner-aware idempotency claims (crash redelivery resumes), a DB compare-and-swap commit, and tenant-integrity checks; failed approve/enqueue releases the proposal to `PROPOSED`; unsubscribe validates the mechanism against the live header, is idempotent per email, reports `EXECUTED` only after real delivery, commits status+AuditLog atomically, and falls back to synchronous execution if the queue is down; maintenance uses an idempotent Job Scheduler, scans on boot, and registers the watch on OAuth connect.
+  - **Boot wiring:** `server.js` starts all five workers and schedules maintenance.
+  - **Client:** UnsubscribeModal shows the destination host/recipient, disables confirmation when no safe mechanism exists, handles "already unsubscribed", and no longer calls setState synchronously inside an effect (React 19 lint).
+  - **Test hygiene (shared Neon DB):** 3.5/3.6 passed a bare id to `cleanupTestEntities` (silently leaked 24 fixture accounts, purged); 3.8 scoped its maintenance scan to its own fixtures; 3.7 no longer restores `process.env` to the string "undefined"; hardcoded fallback webhook secret removed.
+- **Verification & Test Results:**
+  - New `node scripts/run-tests.js --test=3.9`: 10/10 sections passed, driving real BullMQ workers, a real HTTP server and the live database (DENY runs once; transient retried with jitter; exhaustion dead-lettered; SSRF/CRLF vectors rejected; concurrent execution commits once; crash redelivery resumes; tenant mismatch rejected; unsubscribe and maintenance executed end-to-end by real workers).
+  - Master regression (`node scripts/run-tests.js`): **30 passed, 0 failed (150.41s)**. Client `eslint src`: clean.
+- **Known limits (honest):** Pub/Sub ACK latency target (< 200 ms) is unverified in-region; the Actions queue is opt-in via `?async=true` and the UI still approves synchronously for instant Undo; Render's free tier sleeps, so real-time delivery depends on the on-boot maintenance scan.
+- **Status:** Completed & Verified ✅

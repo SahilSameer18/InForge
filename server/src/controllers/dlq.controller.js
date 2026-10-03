@@ -2,16 +2,30 @@ import { sendSuccess, sendError } from "../utils/response.js";
 import dlqService from "../services/dlq.service.js";
 
 /**
+ * Dead-Letter Queue admin controller. Mounted behind authMiddleware + requireAdmin.
+ *
+ * Client errors raised by the service (statusCode 400 for unknown queue / bad job id) are mapped
+ * to their HTTP status; anything unexpected is delegated to the centralized error handler so
+ * error details stay gated by DEBUG_ERRORS like every other endpoint.
+ */
+function respondOrForward(res, next, error) {
+  if (error?.statusCode === 400) {
+    return sendError(res, { statusCode: 400, message: error.message });
+  }
+  return next(error);
+}
+
+/**
  * Lists all dead-lettered / failed jobs with pagination.
  * Supports filtering by ?queue=sync|classify|actions|unsubscribe|maintenance
  *
  * GET /api/admin/queues/failed
  */
-export async function listFailedJobs(req, res) {
+export async function listFailedJobs(req, res, next) {
   try {
     const { queue, limit, offset } = req.query;
     const result = await dlqService.getFailedJobs({
-      queueName: queue || null,
+      queueName: typeof queue === "string" && queue ? queue : null,
       limit: limit ? Number(limit) : 20,
       offset: offset ? Number(offset) : 0,
     });
@@ -21,11 +35,7 @@ export async function listFailedJobs(req, res) {
       data: result,
     });
   } catch (error) {
-    return sendError(res, {
-      statusCode: 500,
-      message: "Failed to retrieve failed queue jobs",
-      errors: [{ message: error.message }],
-    });
+    return respondOrForward(res, next, error);
   }
 }
 
@@ -34,7 +44,7 @@ export async function listFailedJobs(req, res) {
  *
  * GET /api/admin/queues/failed/summary
  */
-export async function getDLQSummary(req, res) {
+export async function getDLQSummary(req, res, next) {
   try {
     const summary = await dlqService.getDLQSummary();
     return sendSuccess(res, {
@@ -42,11 +52,7 @@ export async function getDLQSummary(req, res) {
       data: summary,
     });
   } catch (error) {
-    return sendError(res, {
-      statusCode: 500,
-      message: "Failed to retrieve DLQ summary",
-      errors: [{ message: error.message }],
-    });
+    return respondOrForward(res, next, error);
   }
 }
 
@@ -55,7 +61,7 @@ export async function getDLQSummary(req, res) {
  *
  * GET /api/admin/queues/failed/:queue/:id
  */
-export async function getFailedJobDetails(req, res) {
+export async function getFailedJobDetails(req, res, next) {
   try {
     const { queue, id } = req.params;
     const job = await dlqService.getFailedJobById(queue, id);
@@ -72,11 +78,7 @@ export async function getFailedJobDetails(req, res) {
       data: job,
     });
   } catch (error) {
-    return sendError(res, {
-      statusCode: 500,
-      message: "Failed to retrieve job details",
-      errors: [{ message: error.message }],
-    });
+    return respondOrForward(res, next, error);
   }
 }
 
@@ -85,7 +87,7 @@ export async function getFailedJobDetails(req, res) {
  *
  * POST /api/admin/queues/failed/:queue/:id/retry
  */
-export async function retryFailedJob(req, res) {
+export async function retryFailedJob(req, res, next) {
   try {
     const { queue, id } = req.params;
     const result = await dlqService.replayFailedJob(queue, id);
@@ -95,12 +97,10 @@ export async function retryFailedJob(req, res) {
       data: result,
     });
   } catch (error) {
-    const isNotFound = error.message?.includes("not found");
-    return sendError(res, {
-      statusCode: isNotFound ? 404 : 500,
-      message: error.message || "Failed to retry job",
-      errors: [{ message: error.message }],
-    });
+    if (error.message?.includes("not found")) {
+      return sendError(res, { statusCode: 404, message: error.message });
+    }
+    return respondOrForward(res, next, error);
   }
 }
 
@@ -109,7 +109,7 @@ export async function retryFailedJob(req, res) {
  *
  * DELETE /api/admin/queues/failed/:queue/:id
  */
-export async function purgeFailedJob(req, res) {
+export async function purgeFailedJob(req, res, next) {
   try {
     const { queue, id } = req.params;
     const result = await dlqService.purgeFailedJob(queue, id);
@@ -119,11 +119,7 @@ export async function purgeFailedJob(req, res) {
       data: result,
     });
   } catch (error) {
-    return sendError(res, {
-      statusCode: 500,
-      message: "Failed to purge dead job",
-      errors: [{ message: error.message }],
-    });
+    return respondOrForward(res, next, error);
   }
 }
 

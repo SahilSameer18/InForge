@@ -11,7 +11,7 @@
 [![Google Gemini](https://img.shields.io/badge/Google_Gemini-Flash__Lite_Cascade-4285F4?style=flat&logo=googlegemini&logoColor=white)](https://ai.google.dev/)
 [![Redis](https://img.shields.io/badge/Redis-Upstash-DC382D?style=flat&logo=redis&logoColor=white)](https://upstash.com/)
 [![Security](https://img.shields.io/badge/Security-AES--256--GCM-4C5FA0?style=flat&logo=shield&logoColor=white)](https://en.wikipedia.org/wiki/Galois/Counter_Mode)
-[![Tests](https://img.shields.io/badge/Tests-29%2F29_Suites_Passing-success?style=flat)](scripts/run-tests.js)
+[![Tests](https://img.shields.io/badge/Tests-30%2F30_Suites_Passing-success?style=flat)](scripts/run-tests.js)
 [![Vercel](https://img.shields.io/badge/Frontend-Vercel-black?style=flat&logo=vercel&logoColor=white)](https://inforge-s.vercel.app/)
 [![Render](https://img.shields.io/badge/Backend-Render-46E3B7?style=flat&logo=render&logoColor=white)](https://inforge-fgdb.onrender.com)
 
@@ -369,14 +369,14 @@ node scripts/run-tests.js --phase=1
 # Run all Phase 2 AI & Safety Engine suites (8 suites, 60+ assertions)
 node scripts/run-tests.js --phase=2
 
-# Run Phase 3 async queue & scaling suites (8 suites complete, 60+ assertions)
+# Run Phase 3 async queue, reliability & hardening suites (9 suites, 100+ assertions)
 node scripts/run-tests.js --phase=3
 
-# Run full regression test suite (29 suites, 220+ assertions)
+# Run full regression test suite (30 suites, 250+ assertions)
 node scripts/run-tests.js
 
 # Run a specific subphase test
-node scripts/run-tests.js --test=3.8
+node scripts/run-tests.js --test=3.9
 ```
 
 ### Automated Verification Matrix:
@@ -406,10 +406,11 @@ node scripts/run-tests.js --test=3.8
 | **BullMQ Queue Scaffold & Multi-Worker (3.2)** | 5 segregated queues (`sync`, `classify`, `actions`, `unsubscribe`, `maintenance`) eliminating HoL blocking, TTL/count retention policies, queue depth & telemetry inspection, pause/resume controls, worker error isolation, graceful shutdown lifecycle with 10s worker drain and connection teardown. |
 | **Async Delta Sync & Concurrency Control (3.3)** | Distributed Redis mutex locking (`SET NX EX` + atomic Lua script release) enforcing 1 sync worker per account, fast `HTTP 202 Accepted` response contract, automatic stale lock recovery (5m TTL), live status probe (`isLockActive`), and concurrent job coalescing. |
 | **Async AI Classification Queue (3.4)** | Rate-limited BullMQ worker pool (`concurrency: 2`), decoupled inference ingestion, atomic `EmailClassification` & `ActionProposal` persistence, Safety Engine Rule 1 mechanical immunity override (`DENY`), Tier-1 protection precedence, and fail-closed fallback. |
-| **Actions Queue & Idempotency (3.5)** | Offloads Gmail mutations (`ARCHIVE`, `LABEL`, `MARK_READ`) to BullMQ worker pool (`concurrency: 5`), SHA-256 cryptographic idempotency keys (`proposalId:actionType:userId`), Redis atomic claim (`SET NX EX 300`) with 24h completed TTL, fast `HTTP 202 Accepted` response contract, Rule 1 `DENY` fatal mechanical immunity, and pre-mutation `AuditLog.previousState` snapshots for 1-click Undo reversibility. |
-| **Reliability Engine & DLQ (3.6)** | Transient vs permanent error classification, bounded decorrelated jitter calculation ($\le 30000\text{ms}$), BullMQ custom backoff abort hook (`-1`), Redis Dead-Letter Queue persistence, and admin REST APIs (`GET /summary`, `GET /failed`, `POST /retry`, `DELETE /purge`). |
-| **Pub/Sub Real-Time Push Webhook (3.7)** | Base64 notification decoding, timing-safe secret token verification (HTTP 401 on forged pushes), Redis notification deduplication (`pubsub:dedup:<sha256>` with 10-minute TTL), sub-200ms fast acknowledgment SLA (HTTP 202 Accepted), prioritized BullMQ sync dispatch, and safe HTTP 200 handling of unknown mailboxes. |
-| **Watch Maintenance & Unsubscribe Suite (3.8)** | Proactive Gmail 7-day watch lease renewal (2-day lookahead), BullMQ repeatable daily maintenance job (03:00 UTC), RFC 2369 / RFC 8058 One-Click unsubscription parsing, confirmed unsubscription workflow with immutable AuditLog snapshotting, accessible WAI-ARIA UnsubscribeModal, and full Phase 3 adversarial resilience (simultaneous duplicate Pub/Sub suppression, worker crash transactional safety, Redis outage graceful degradation, and Safety Engine DENY fail-fast). |
+| **Actions Queue & Idempotency (3.5)** | Offloads Gmail mutations (`ARCHIVE`, `LABEL`, `MARK_READ`) to a BullMQ worker pool (`concurrency: 5`), SHA-256 idempotency keys (`proposalId:actionType:userId`), owner-aware Redis claim (`PROCESSING:<jobId>`, `SET NX EX 300`) so a crashed worker's redelivery resumes instead of skipping, DB compare-and-swap commit (exactly one `AuditLog` per execution), tenant-integrity check of job payloads, Rule 1 `DENY` fatal mechanical immunity, failed approvals released back to `PROPOSED`, and pre-mutation snapshots for 1-click Undo. |
+| **Reliability Engine & DLQ (3.6)** | Transient vs permanent error classification (Google's HTTP 403 `rateLimitExceeded` is retryable), bounded jitter backoff ($\le 30000\text{ms}$) wired through `settings.backoffStrategy`, permanent errors converted to `UnrecoverableError` (never retried), immediate dead-lettering, Redis Dead-Letter Queue persistence, and an **admin-only** REST API (`ADMIN_EMAILS` allowlist, fail-closed) with queue/job-id validation. |
+| **Pub/Sub Real-Time Push Webhook (3.7)** | Base64 notification decoding, fail-closed timing-safe token verification (HTTP 401 on forged pushes or when no token is configured), Redis notification deduplication (`pubsub:dedup:<sha256>`, 10-minute TTL, released if handling fails so Google's retry is not lost), fast acknowledgment (HTTP 202; ~480 ms measured cross-internet, sub-200 ms is the unverified same-region target), prioritized BullMQ sync dispatch, and safe HTTP 200 handling of unknown mailboxes. |
+| **Watch Maintenance & Unsubscribe Suite (3.8)** | Proactive Gmail 7-day watch lease renewal (2-day lookahead; never touches the delta-sync cursor), idempotent BullMQ Job Scheduler (03:00 UTC) plus on-boot scan and on-connect registration, RFC 2369 / RFC 8058 parsing, SSRF-safe delivery (https/443 only, private ranges blocked at DNS-connect time, per-hop redirect validation), CRLF-injection-proof mailto, mechanism validation, idempotent confirms, `EXECUTED` only after a real delivery, immutable AuditLog, and the accessible WAI-ARIA UnsubscribeModal. |
+| **Production Hardening (3.9)** | Drives **real BullMQ workers**: Safety `DENY` runs exactly once, transient errors retry with jitter, exhaustion dead-letters; SSRF/CRLF adversarial inputs; admin authorization; concurrent-execution CAS; crash-redelivery resume; tenant mismatch rejection; all five workers wired at boot; end-to-end unsubscribe and maintenance jobs through real queues; fixtures purged on teardown. |
 
 ---
 
@@ -418,6 +419,8 @@ node scripts/run-tests.js --test=3.8
 - **The Core Invariant:** The AI proposes; the deterministic Safety Engine disposes. The AI never mutates Gmail directly.
 - **AES-256-GCM Token Vault:** Refresh tokens are never stored in plaintext. Encrypted using random 16-byte initialization vectors and verified with 16-byte authentication tags before decryption.
 - **Least-Privilege Scopes:** V1 requests `gmail.readonly` and `gmail.modify` (label mutations and archiving). Unrestricted super-scopes (`mail.google.com`) and permanent deletion (`messages.delete`) are strictly excluded at both protocol and application levels.
+- **Untrusted Header Handling:** URLs from `List-Unsubscribe` headers are only dereferenced through an SSRF-safe client (https/443, no credentials, private/loopback/link-local/mapped-IPv6 blocked inside the DNS lookup to defeat rebinding, every redirect re-validated); mailto values are CR/LF-stripped and encoded so email header injection is impossible.
+- **Operator Access & Fail-Closed Defaults:** `/api/admin/*` is limited to the `ADMIN_EMAILS` allowlist (empty = nobody); the Pub/Sub webhook rejects every request unless `PUBSUB_VERIFICATION_TOKEN` is configured.
 - **Human Approval Bypass Protection:** Proposals vetoed by the Safety Engine (`decision: 'DENY'`) can NEVER be approved by human users or API endpoints (rejected with HTTP 403 Forbidden).
 - **Concurrency & Race Condition Safety:** Approval actions utilize database-level atomic conditional updates (`UPDATE ... WHERE status = 'PROPOSED'`) and undo actions utilize atomic Compare-And-Swap (CAS) state claims (`UPDATE ... WHERE id = :id AND reverted = false`), guaranteeing single-winner execution and returning HTTP 409 Conflict to concurrent requests before any external Gmail mutation is initiated.
 - **Unified API Response Envelope:**

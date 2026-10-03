@@ -8,6 +8,7 @@ import {
   getGoogleUserInfo,
 } from "../services/googleOAuth.service.js";
 import { sendSuccess, sendError } from "../utils/response.js";
+import { enqueueWatchRegistration } from "../services/maintenance.service.js";
 
 /**
  * Default Safety Policies seeded upon new user signup
@@ -164,6 +165,12 @@ export async function handleGoogleCallback(req, res, next) {
 
       return { user: existingUser, account: existingAccount };
     });
+
+    // 4b. Start real-time Pub/Sub delivery for this mailbox immediately (best-effort; the daily
+    // maintenance scan is the safety net). Never blocks or fails the sign-in.
+    enqueueWatchRegistration(account.id).catch((err) =>
+      console.warn("[Auth] Could not enqueue Gmail watch registration:", err.message)
+    );
 
     // 5. Generate signed JWT session
     const sessionToken = jwt.sign(

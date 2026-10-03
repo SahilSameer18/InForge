@@ -239,7 +239,12 @@ export async function run() {
     console.error("❌ Test 3.7 Execution Error:", err);
     throw err;
   } finally {
-    process.env.PUBSUB_VERIFICATION_TOKEN = originalToken;
+    // Assigning undefined to process.env stores the string "undefined" — delete instead.
+    if (originalToken === undefined) {
+      delete process.env.PUBSUB_VERIFICATION_TOKEN;
+    } else {
+      process.env.PUBSUB_VERIFICATION_TOKEN = originalToken;
+    }
     await shutdownWorkers("TEST", 3000).catch(() => {});
     if (testServer?.close) {
       await testServer.close().catch(() => {});

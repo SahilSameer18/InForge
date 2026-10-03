@@ -42,10 +42,9 @@ export default function UnsubscribeModal({
   useEffect(() => {
     if (!isOpen || !email?.id) return;
 
-    setLoading(true);
-    setError(null);
-    setSuccessResult(null);
-
+    // No synchronous state resets here: the modal is mounted fresh on every open (the parent renders it
+    // conditionally), so loading/error/successResult already start in their initial values. Only
+    // async callbacks below call setState, which is what effects are meant for.
     const controller = new AbortController();
 
     getUnsubscribeOptions(email.id, controller.signal)
@@ -112,11 +111,16 @@ export default function UnsubscribeModal({
   const handleConfirm = async () => {
     if (!email?.id) return;
 
+    const mechanism = options?.options?.preferredMechanism;
+    if (!mechanism) {
+      setError("This email does not offer a safe automated unsubscribe option.");
+      return;
+    }
+
     setSubmitting(true);
     setError(null);
 
     try {
-      const mechanism = options?.options?.preferredMechanism || "HEADER_LINK";
       const result = await confirmUnsubscribe(email.id, mechanism);
       setSuccessResult(result);
       if (onSuccess) {
@@ -132,11 +136,24 @@ export default function UnsubscribeModal({
     }
   };
 
-  const detectedMechanism = options?.options?.isOneClick
+  const preferredMechanism = options?.options?.preferredMechanism || null;
+  const alreadyUnsubscribed =
+    options?.existingRequest?.status === "EXECUTED" || Boolean(successResult?.alreadyExecuted);
+  const canConfirm = Boolean(preferredMechanism) && !alreadyUnsubscribed;
+
+  const detectedMechanism = !preferredMechanism
+    ? "No safe option detected"
+    : options?.options?.isOneClick
     ? "RFC 8058 One-Click Header"
-    : options?.options?.preferredMechanism === "MAILTO"
+    : preferredMechanism === "MAILTO"
     ? "Automated Mailto Dispatch"
     : "RFC 2369 Direct Link";
+
+  // Show WHERE the request will go so the user's confirmation is informed (host only, never the full tokenised URL).
+  const destination =
+    preferredMechanism === "MAILTO"
+      ? options?.options?.mailtoRecipient
+      : options?.options?.httpHost;
 
   return (
     <div
@@ -192,10 +209,12 @@ export default function UnsubscribeModal({
                 <CheckCircle2 className="w-6 h-6" />
               </div>
               <h3 className="font-display font-semibold text-base text-[var(--text-primary)]">
-                Unsubscription Queued!
+                {successResult?.alreadyExecuted ? "Already Unsubscribed" : "Unsubscription Queued!"}
               </h3>
               <p className="text-xs text-[var(--text-secondary)] max-w-sm">
-                InForge has dispatched this unsubscription job to the background worker queue.
+                {successResult?.alreadyExecuted
+                  ? "This sender was already unsubscribed earlier."
+                  : "InForge has dispatched this unsubscription job to the background worker queue."}
               </p>
             </div>
           ) : (
@@ -221,7 +240,7 @@ export default function UnsubscribeModal({
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-[var(--text-muted)]">Mechanism:</span>
                   <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-subtle)] flex items-center gap-1.5">
-                    {options?.options?.preferredMechanism === "MAILTO" ? (
+                    {preferredMechanism === "MAILTO" ? (
                       <Mail className="w-3 h-3 text-[var(--brass)]" />
                     ) : (
                       <ExternalLink className="w-3 h-3 text-[var(--steel)]" />
@@ -229,6 +248,14 @@ export default function UnsubscribeModal({
                     {detectedMechanism}
                   </span>
                 </div>
+                {destination && (
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-[var(--text-muted)]">Sends to:</span>
+                    <span className="font-mono text-[11px] text-[var(--text-secondary)] truncate max-w-[280px]">
+                      {destination}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Safety & Audit Guarantee */}
@@ -241,6 +268,16 @@ export default function UnsubscribeModal({
                   </p>
                 </div>
               </div>
+
+              {!canConfirm && !error && (
+                <div role="status" className="p-3 rounded-xl bg-[var(--bg-tertiary)]/60 border border-[var(--border-subtle)] text-xs text-[var(--text-secondary)]">
+                  {alreadyUnsubscribed
+                    ? "You have already unsubscribed from this sender."
+                    : options?.options?.unavailable
+                    ? "Gmail could not be reached to verify this email's unsubscribe options. Please try again later."
+                    : "This sender did not provide a safe automated unsubscribe option (https link or mailto)."}
+                </div>
+              )}
 
               {error && (
                 <div className="p-3 rounded-xl bg-[var(--rust)]/10 border border-[var(--rust)]/30 text-[var(--rust)] text-xs flex items-center gap-2">
@@ -267,7 +304,7 @@ export default function UnsubscribeModal({
               variant="primary"
               size="sm"
               onClick={handleConfirm}
-              disabled={loading || submitting}
+              disabled={loading || submitting || !canConfirm}
             >
               {submitting ? (
                 <>

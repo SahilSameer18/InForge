@@ -53,7 +53,13 @@ export function decodePubSubMessage(body) {
     throw new Error("Invalid Pub/Sub payload: 'historyId' is required.");
   }
 
-  const messageId = String(message.messageId || message.message_id || `msg_${Date.now()}`);
+  // Google always supplies messageId; if a malformed/forged push omits it, derive a stable id from
+  // the payload itself so deduplication still works (a time-based id would make every replay unique).
+  const messageId = String(
+    message.messageId ||
+      message.message_id ||
+      `data_${crypto.createHash("sha256").update(message.data).digest("hex").slice(0, 32)}`
+  );
   const publishTime = String(message.publishTime || message.publish_time || new Date().toISOString());
   const subscription = body.subscription ? String(body.subscription) : null;
   const emailAddress = parsedData.emailAddress.toLowerCase().trim();
@@ -128,8 +134,31 @@ export async function checkAndRecordDeduplication(
 }
 
 /**
+ * Releases a deduplication reservation so a redelivered notification is processed again.
+ * Called when handling failed AFTER the key was reserved: without this, Google's retry of a
+ * failed push would be swallowed as a "duplicate" and the mailbox change would be lost.
+ *
+ * @param {string|null} key - Key returned by checkAndRecordDeduplication
+ * @param {import("ioredis").Redis} [redisOverride=null]
+ * @returns {Promise<void>}
+ */
+export async function releaseDeduplication(key, redisOverride = null) {
+  const redis = redisOverride || getRedisClient();
+  if (!redis || !key) return;
+
+  try {
+    await redis.del(key);
+  } catch (error) {
+    console.error(`❌ [PubSubService] Failed to release deduplication key (${key}):`, error.message);
+  }
+}
+
+/**
  * Timing-safe authentication token verification for Google Cloud Pub/Sub push webhooks.
  * Inspects query parameters (?token=...), custom headers, or Bearer auth.
+ *
+ * Fail-closed: if no PUBSUB_VERIFICATION_TOKEN is configured the endpoint rejects EVERY request,
+ * otherwise anyone who knows a user's email could forge pushes and trigger syncs for them.
  *
  * @param {import("express").Request} req
  * @param {string} [expectedTokenOverride=null] - For testing overrides
@@ -137,13 +166,15 @@ export async function checkAndRecordDeduplication(
  */
 export function verifyPubSubToken(req, expectedTokenOverride = null) {
   const expectedToken =
-    expectedTokenOverride ??
-    process.env.PUBSUB_VERIFICATION_TOKEN ??
+    expectedTokenOverride ||
+    process.env.PUBSUB_VERIFICATION_TOKEN ||
     env.PUBSUB_VERIFICATION_TOKEN;
 
-  // If no verification token is configured in environment, allow with warning
   if (!expectedToken) {
-    return true;
+    console.error(
+      "❌ [PubSubService] PUBSUB_VERIFICATION_TOKEN is not configured. Rejecting webhook (fail-closed)."
+    );
+    return false;
   }
 
   // Extract candidate token from query parameter or headers

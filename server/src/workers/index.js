@@ -1,6 +1,7 @@
 import env from "../config/env.js";
 import { createRedisClient, closeRedis } from "../config/redis.js";
 import { closeAllQueues } from "../services/queue.service.js";
+import { isPermanentError } from "../utils/retryStrategy.js";
 
 /**
  * Registry of all active BullMQ Worker instances.
@@ -28,9 +29,12 @@ export function registerWorker(worker) {
 
   worker.on("failed", async (job, err) => {
     const maxAttempts = job?.opts?.attempts || 1;
-    const isExhausted = job && job.attemptsMade >= maxAttempts;
+    // Permanent failures (UnrecoverableError) are final on the first attempt, so they must be
+    // dead-lettered immediately instead of waiting for attempts to be exhausted.
+    const isPermanent = err?.name === "UnrecoverableError" || isPermanentError(err);
+    const isExhausted = job && (isPermanent || job.attemptsMade >= maxAttempts);
     console.warn(
-      `⚠️ [Worker:${worker.name}] Job ${job?.id} failed (Attempt ${job?.attemptsMade || 1}/${maxAttempts}):`,
+      `⚠️ [Worker:${worker.name}] Job ${job?.id} failed (Attempt ${job?.attemptsMade || 1}/${maxAttempts}${isPermanent ? ", permanent — not retried" : ""}):`,
       err.message
     );
 
@@ -59,20 +63,34 @@ export function registerWorker(worker) {
  * @returns {Promise<import("bullmq").Worker>}
  */
 export async function createWorker(queueName, processor, options = {}) {
-  const { Worker } = await import("bullmq");
+  const { Worker, UnrecoverableError } = await import("bullmq");
   const { bullmqBackoffStrategy } = await import("../utils/retryStrategy.js");
   const redisClient = createRedisClient();
 
-  const worker = new Worker(queueName, processor, {
+  // Permanent errors (Safety Engine DENY, 4xx, validation, revoked tokens) must never be retried.
+  // BullMQ only skips retries for UnrecoverableError, so translate here — once — for every worker.
+  const guardedProcessor = async (job, token) => {
+    try {
+      return await processor(job, token);
+    } catch (err) {
+      if (err?.name === "UnrecoverableError" || !isPermanentError(err)) throw err;
+      const unrecoverable = new UnrecoverableError(err.message);
+      unrecoverable.cause = err;
+      unrecoverable.stack = err.stack || unrecoverable.stack;
+      throw unrecoverable;
+    }
+  };
+
+  const { settings: callerSettings, ...workerOptions } = options;
+
+  const worker = new Worker(queueName, guardedProcessor, {
     prefix: env.BULLMQ_PREFIX || "bull",
+    ...workerOptions,
     settings: {
-      backoffStrategies: {
-        jitter: bullmqBackoffStrategy,
-        custom: bullmqBackoffStrategy,
-      },
-      ...options.settings,
+      // BullMQ resolves non-built-in backoff types (e.g. "jitter") through this single callback.
+      backoffStrategy: bullmqBackoffStrategy,
+      ...callerSettings,
     },
-    ...options,
     connection: redisClient,
   });
 

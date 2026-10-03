@@ -17,11 +17,19 @@ import webhookRoutes from "./routes/webhook.routes.js";
 import unsubscribeRoutes from "./routes/unsubscribe.routes.js";
 import { getCurrentUser } from "./controllers/auth.controller.js";
 import { authMiddleware } from "./middlewares/auth.middleware.js";
+import { requireAdmin } from "./middlewares/admin.middleware.js";
 import { authLimiter, syncLimiter, generalLimiter, webhookLimiter } from "./middlewares/rateLimit.middleware.js";
 import { getRedisClient, getRedisState } from "./config/redis.js";
 import { withRedisFallback, redisCircuitBreaker } from "./utils/circuitBreaker.js";
 
 const app = express();
+
+// Render/Vercel-style hosting terminates TLS at one reverse proxy. Without this, req.ip is the
+// proxy's address, so every client shares ONE rate-limit bucket (and express-rate-limit warns about
+// untrusted X-Forwarded-For). Trust exactly one hop in production only.
+if (env.NODE_ENV === "production") {
+  app.set("trust proxy", 1);
+}
 
 // Security & Parsing Middlewares
 const allowedOrigins = [
@@ -119,7 +127,7 @@ app.use("/api/accounts", generalLimiter, accountsRoutes);
 app.use("/api/recommendations", generalLimiter, recommendationsRoutes);
 app.use("/api/safety", generalLimiter, safetyRoutes);
 app.use("/api/audit", generalLimiter, auditRoutes);
-app.use("/api/admin/queues", generalLimiter, authMiddleware, dlqRoutes);
+app.use("/api/admin/queues", generalLimiter, authMiddleware, requireAdmin, dlqRoutes);
 app.use("/api/webhooks", webhookLimiter, webhookRoutes);
 app.use("/api/unsubscribe", generalLimiter, authMiddleware, unsubscribeRoutes);
 app.get("/api/me", generalLimiter, authMiddleware, getCurrentUser);

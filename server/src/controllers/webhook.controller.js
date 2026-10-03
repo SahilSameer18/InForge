@@ -2,10 +2,12 @@ import { performance } from "node:perf_hooks";
 import {
   decodePubSubMessage,
   checkAndRecordDeduplication,
+  releaseDeduplication,
   verifyPubSubToken,
   handlePubSubNotification,
 } from "../services/pubsub.service.js";
 import { sendSuccess, sendError } from "../utils/response.js";
+import env from "../config/env.js";
 
 /**
  * Handles incoming Google Cloud Pub/Sub push webhooks for Gmail mailbox events.
@@ -39,7 +41,7 @@ export async function handleGmailPubSub(req, res) {
   }
 
   // 3. Check and record notification deduplication in Redis (10-minute TTL)
-  const { isDuplicate } = await checkAndRecordDeduplication(
+  const { isDuplicate, key: dedupKey } = await checkAndRecordDeduplication(
     decoded.messageId,
     decoded.historyId
   );
@@ -93,10 +95,14 @@ export async function handleGmailPubSub(req, res) {
     });
   } catch (error) {
     console.error("❌ [WebhookController] Error processing Pub/Sub notification:", error);
+
+    // Free the reservation so Google's retry of this 5xx is processed instead of dropped as a duplicate.
+    await releaseDeduplication(dedupKey);
+
     return sendError(res, {
       statusCode: 500,
       message: "Internal server error processing Pub/Sub notification",
-      errors: [{ message: error.message }],
+      errors: env.DEBUG_ERRORS === true ? [{ message: error.message }] : [],
     });
   }
 }

@@ -10,14 +10,19 @@ import { executeUnsubscription } from "../services/unsubscribe.service.js";
  * @returns {Promise<any>}
  */
 export async function processUnsubscribeJob(job) {
-  const { requestId, emailId, mechanism } = job.data;
+  const { requestId, mechanism } = job.data;
   console.log(`✉️ [UnsubscribeWorker] Processing unsubscription job ${job.id} for request ${requestId} (${mechanism})...`);
 
-  await job.updateProgress(10);
-  const result = await executeUnsubscription(requestId);
-  await job.updateProgress(100);
+  // Only the last allowed attempt may mark the request FAILED; earlier transient failures stay CONFIRMED
+  // so the UI never shows "failed" for a request that is still being retried.
+  const maxAttempts = job.opts?.attempts || 1;
+  const finalAttempt = (job.attemptsMade || 0) + 1 >= maxAttempts;
 
-  console.log(`✅ [UnsubscribeWorker] Unsubscription job ${job.id} finalized successfully.`);
+  await job.updateProgress?.(10);
+  const result = await executeUnsubscription(requestId, { finalAttempt });
+  await job.updateProgress?.(100);
+
+  console.log(`✅ [UnsubscribeWorker] Unsubscription job ${job.id} finalized.`);
   return result;
 }
 

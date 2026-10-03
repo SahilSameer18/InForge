@@ -48,24 +48,29 @@ export async function processActionJob(job) {
   const redis = getRedisClient();
 
   // 2. Cryptographic Idempotency Check in Redis
-  // Claim execution for 5 minutes (300 seconds) using atomic SET NX EX
+  // Claim execution for 5 minutes using atomic SET NX EX. The claim value carries the owning
+  // job id: if the SAME job is redelivered (stalled-job recovery after a worker crash) it must be
+  // allowed to resume, otherwise its own leftover claim would make it skip the work forever and
+  // the approved action would never execute. A claim owned by any other job is a true duplicate.
+  const claimKey = `idempotency:${idempotencyKey}`;
+  const claimOwner = `PROCESSING:${job.id ?? "inline"}`;
+
   if (redis) {
-    const claim = await redis.set(
-      `idempotency:${idempotencyKey}`,
-      "PROCESSING",
-      "NX",
-      "EX",
-      300
-    );
+    const claim = await redis.set(claimKey, claimOwner, "NX", "EX", 300);
 
     if (!claim) {
-      console.log(`[ActionsWorker] Duplicate action job suppressed by idempotency key: ${idempotencyKey}`);
-      return {
-        success: true,
-        skipped: true,
-        reason: "DUPLICATE",
-        idempotencyKey,
-      };
+      const current = await redis.get(claimKey);
+      if (current !== claimOwner) {
+        console.log(`[ActionsWorker] Duplicate action job suppressed by idempotency key: ${idempotencyKey}`);
+        return {
+          success: true,
+          skipped: true,
+          reason: "DUPLICATE",
+          idempotencyKey,
+        };
+      }
+      console.warn(`[ActionsWorker] Resuming redelivered job ${job.id} that still owns its idempotency claim.`);
+      await redis.expire(claimKey, 300);
     }
   }
 
@@ -77,7 +82,7 @@ export async function processActionJob(job) {
       where: { id: proposalId },
       include: {
         email: {
-          select: { id: true, accountId: true },
+          select: { id: true, accountId: true, account: { select: { userId: true } } },
         },
       },
     });
@@ -92,6 +97,20 @@ export async function processActionJob(job) {
         discarded: true,
         reason: `ActionProposal ${proposalId} not found in database.`,
       };
+    }
+
+    // 3b. Tenant integrity: job payload must agree with the database. Never trust queued
+    // identifiers over the proposal's real owner — a mismatched payload is rejected permanently.
+    const ownerMismatch =
+      (userId && proposal.email.account.userId !== userId) ||
+      (injectedAccountId && injectedAccountId !== proposal.email.accountId) ||
+      (injectedEmailId && injectedEmailId !== proposal.email.id);
+    if (ownerMismatch) {
+      const mismatchError = new Error(
+        `[ActionsWorker] ActionProposal ${proposalId} does not belong to the user/account/email named in the job payload.`
+      );
+      mismatchError.isPermanent = true;
+      throw mismatchError;
     }
 
     // 4. Hard Invariant Check (Rules 1 & 2): Safety Engine DENY can NEVER be executed
@@ -120,8 +139,8 @@ export async function processActionJob(job) {
 
     await job.updateProgress?.(40);
 
-    const resolvedAccountId = injectedAccountId || proposal.email.accountId;
-    const resolvedEmailId = injectedEmailId || proposal.email.id;
+    const resolvedAccountId = proposal.email.accountId;
+    const resolvedEmailId = proposal.email.id;
     const resolvedAction = actionType || proposal.proposedAction;
 
     console.log(`[ActionsWorker] Executing ${resolvedAction} for proposal ${proposalId} (Account: ${resolvedAccountId})...`);
@@ -147,6 +166,16 @@ export async function processActionJob(job) {
       ...result,
     };
   } catch (error) {
+    // A concurrent worker finished this proposal between our eligibility check and our commit.
+    // The DB compare-and-swap guarantees exactly one execution, so this is a safe no-op.
+    if (error.code === "ALREADY_EXECUTED") {
+      console.log(`[ActionsWorker] Proposal ${proposalId} was completed concurrently. Skipping.`);
+      if (redis) {
+        await redis.set(claimKey, "COMPLETED", "EX", 86400).catch(() => {});
+      }
+      return { success: true, skipped: true, reason: "ALREADY_EXECUTED", idempotencyKey };
+    }
+
     console.error(`[ActionsWorker] Error processing proposal ${proposalId}:`, error.message || error);
 
     // On transient execution failure, release lock so BullMQ retry can re-attempt

@@ -16,6 +16,7 @@ import {
   createUnsubscribeRequest,
   executeUnsubscription,
   setExecuteRequesterOverride,
+  setHeaderFetcherOverride,
 } from "../../../server/src/services/unsubscribe.service.js";
 import { shutdownWorkers } from "../../../server/src/workers/index.js";
 import { isTransientError, calculateBackoffWithJitter, bullmqBackoffStrategy } from "../../../server/src/utils/retryStrategy.js";
@@ -28,6 +29,8 @@ export async function run() {
   let user = null;
   let account = null;
   const createdUserIds = [];
+  const originalToken = process.env.PUBSUB_VERIFICATION_TOKEN;
+  process.env.PUBSUB_VERIFICATION_TOKEN = "inforge_test_pubsub_secret_38_abcdef";
   const createdAccountIds = [];
 
   try {
@@ -95,9 +98,13 @@ export async function run() {
     });
 
     // Execute scan with 2-day threshold
-    const scanResult = await scanAndRenewExpiringWatches(2);
-    assert.ok(scanResult.scanned >= 1, "Must scan at least 1 expiring account");
-    assert.ok(scanResult.renewedCount >= 1, "Must successfully renew expiring account");
+    // Scope the scan to this suite's fixtures: the database is shared, so an unscoped scan would
+    // rewrite watch state on every unrelated account.
+    const scanResult = await scanAndRenewExpiringWatches(2, {
+      accountIds: [expiringFixture.account.id, freshFixture.account.id],
+    });
+    assert.strictEqual(scanResult.scanned, 1, "Only the account expiring within 2 days must be selected");
+    assert.strictEqual(scanResult.renewedCount, 1, "Must successfully renew expiring account");
 
     // Verify database was updated for the expiring account
     const updatedExpiringAccount = await prisma.emailAccount.findUnique({
@@ -108,7 +115,11 @@ export async function run() {
       newExpirationMs,
       "Watch expiration must be updated to new lease expiration"
     );
-    assert.strictEqual(updatedExpiringAccount.historyId, "99999", "HistoryId cursor must be updated");
+    assert.strictEqual(
+      updatedExpiringAccount.historyId,
+      "9000",
+      "Watch renewal must NEVER touch the delta-sync cursor (it would skip unsynced mail)"
+    );
 
     // Verify the fresh account (> 2 days) was untouched
     const untouchedFreshAccount = await prisma.emailAccount.findUnique({
@@ -123,6 +134,8 @@ export async function run() {
     // Test direct single account renewal
     const singleRenewResult = await renewWatchLease(account.id);
     assert.strictEqual(singleRenewResult.renewed, true, "Single account lease renewal must succeed");
+    const afterSingle = await prisma.emailAccount.findUnique({ where: { id: account.id } });
+    assert.strictEqual(afterSingle.historyId, "8000", "Single-account renewal must preserve the sync cursor");
 
     // Test repeatable daily maintenance job scheduling
     const maintQueue = getMaintenanceQueue();
@@ -198,6 +211,12 @@ export async function run() {
       },
     });
 
+    // Live Gmail header fetch is replaced by a deterministic fixture (fixture tokens are not real).
+    setHeaderFetcherOverride(async () => ({
+      listUnsubscribe: "<https://marketing.org/unsub?token=secret123>, <mailto:unsub@marketing.org>",
+      listUnsubscribePost: "List-Unsubscribe=One-Click",
+    }));
+
     // Create unsubscribe request
     const unsubCreation = await createUnsubscribeRequest(testEmailId, user.id, "HEADER_LINK");
     assert.ok(unsubCreation.request, "Must create an UnsubscribeRequest");
@@ -254,6 +273,8 @@ export async function run() {
     assert.strictEqual(optionsJson.success, true);
     assert.strictEqual(optionsJson.data.emailId, testEmailId);
     assert.strictEqual(optionsJson.data.hasUnsubscribe, true);
+    assert.strictEqual(optionsJson.data.options.httpHost, "marketing.org", "Only the host is exposed to the client");
+    assert.ok(!JSON.stringify(optionsJson).includes("secret123"), "Tokenised unsubscribe URL must never be returned");
 
     // POST /api/unsubscribe/:emailId/confirm
     const confirmRes = await fetch(`${baseUrl}/api/unsubscribe/${testEmailId}/confirm`, {
@@ -264,10 +285,20 @@ export async function run() {
       },
       body: JSON.stringify({ mechanism: "HEADER_LINK" }),
     });
-    assert.strictEqual(confirmRes.status, 202, "Confirm endpoint must return HTTP 202 Accepted");
+    // The lifecycle step above already executed this email, so confirming again is an idempotent no-op.
+    assert.strictEqual(confirmRes.status, 200, "Re-confirming an executed unsubscribe must be an idempotent HTTP 200");
     const confirmJson = await confirmRes.json();
     assert.strictEqual(confirmJson.success, true);
-    assert.strictEqual(confirmJson.data.status, "CONFIRMED");
+    assert.strictEqual(confirmJson.data.status, "EXECUTED");
+    assert.strictEqual(confirmJson.data.alreadyExecuted, true);
+
+    // Unsupported / unavailable mechanisms are rejected, not silently "executed"
+    const badMechRes = await fetch(`${baseUrl}/api/unsubscribe/${testEmailId}/confirm`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: sessionCookie },
+      body: JSON.stringify({ mechanism: "DROP TABLE" }),
+    });
+    assert.strictEqual(badMechRes.status, 400, "Unknown mechanism must be rejected with 400");
 
     // GET /api/unsubscribe/:emailId/status
     const statusRes = await fetch(`${baseUrl}/api/unsubscribe/${testEmailId}/status`, {
@@ -285,7 +316,7 @@ export async function run() {
     // =========================================================================
     console.log("  [5/8] Adversarial Test 1: Testing 5 simultaneous duplicate Pub/Sub pushes...");
 
-    const pushSecret = process.env.PUBSUB_VERIFICATION_TOKEN || env.PUBSUB_VERIFICATION_TOKEN || "inforge_pubsub_prod_secret_2026";
+    const pushSecret = process.env.PUBSUB_VERIFICATION_TOKEN;
     const sharedMessageId = `adv_msg_${Date.now()}`;
     const sharedHistoryId = "88888";
 
@@ -328,11 +359,27 @@ export async function run() {
     // =========================================================================
     console.log("  [6/8] Adversarial Test 2: Verifying worker crash failure handling & transactional integrity...");
 
+    const crashEmailId = `msg_unsub_crash_${Date.now()}`;
+    await prisma.emailRecord.create({
+      data: {
+        id: crashEmailId,
+        accountId: account.id,
+        threadId: `thread_${crashEmailId}`,
+        sender: "Crash Test <crash@marketing.org>",
+        senderDomain: "marketing.org",
+        subject: "Crash scenario",
+        snippet: "...",
+        receivedAt: new Date(),
+        labels: ["INBOX"],
+        hasUnsubscribe: true,
+        category: "NEWSLETTER",
+      },
+    });
     const crashRequestId = `req_crash_${Date.now()}`;
     await prisma.unsubscribeRequest.create({
       data: {
         id: crashRequestId,
-        emailId: testEmailId,
+        emailId: crashEmailId,
         mechanism: "HEADER_LINK",
         status: "CONFIRMED",
       },
@@ -424,6 +471,12 @@ export async function run() {
   } finally {
     setWatchRequesterOverride(null);
     setExecuteRequesterOverride(null);
+    setHeaderFetcherOverride(null);
+    if (originalToken === undefined) {
+      delete process.env.PUBSUB_VERIFICATION_TOKEN;
+    } else {
+      process.env.PUBSUB_VERIFICATION_TOKEN = originalToken;
+    }
 
     if (testServer) {
       await testServer.close();

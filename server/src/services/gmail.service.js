@@ -1,6 +1,7 @@
 import prisma from "../lib/prisma.js";
 import { encrypt, decrypt } from "./crypto.service.js";
 import { getOAuth2Client } from "./googleOAuth.service.js";
+import { isPermanentError, isRateLimitError } from "../utils/retryStrategy.js";
 
 const GMAIL_BASE_URL = "https://gmail.googleapis.com/gmail/v1/users/me";
 
@@ -122,7 +123,7 @@ export async function handleGmailApiError(error, accountId) {
   }
 
   // 2. Detect rate limit / transient 429 or 503
-  const isRateLimited = errorCode === 429 || errorCode === 503;
+  const isRateLimited = errorCode === 429 || errorCode === 503 || isRateLimitError(error);
   let retryAfterMs = null;
 
   const retryHeader = error?.response?.headers?.["retry-after"];
@@ -160,8 +161,10 @@ export async function executeWithRetry(fn, options = {}) {
     } catch (error) {
       const { isRevoked, isRateLimited, retryAfterMs } = await handleGmailApiError(error, accountId);
 
-      // Never retry if access token/refresh token has been permanently revoked
-      if (isRevoked) {
+      // Never retry if access token/refresh token has been permanently revoked, or when the failure is
+      // permanent (400/401/404/422 ...): retrying cannot succeed and only burns quota and latency.
+      // Rate limits (including Google's HTTP 403 rateLimitExceeded) stay retryable.
+      if (isRevoked || isPermanentError(error)) {
         throw error;
       }
 
