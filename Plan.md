@@ -597,65 +597,68 @@ Add the features that make InForge genuinely useful day-to-day — Reply Radar, 
 
 ## 4.1 — Architecture (Additions)
 
+- **Reply Radar Engine**: Two-stage detection identifying unanswered threads awaiting response. Stage 1 executes a fast database filter (`requiresReply = true`, `inbox`, not `DISMISSED`); Stage 2 performs lazy Gmail metadata checks (`threads.get` with `format=METADATA`) to verify if the latest message was already sent by the user (`ANSWERED`).
+- **AI Draft Worker (`reply.worker.js`)**: Dedicated BullMQ worker for generating contextual email replies using Gemini with strict Zod structured output. Thread context is fetched transiently ($\le 4\text{k}$ characters) and discarded. Replies are saved strictly as **Gmail Drafts** (`users.drafts.create`); **InForge NEVER automatically sends emails (Rule 7)**.
+- **Advisory Sender Memory & Trust Engine**: Tracks sender reputation using a bounded Exponential Moving Average ($w=0.1$). Trust scores are **strictly advisory** (displayed as UI badges and used to filter Clean Center suggestions) and **never alter Safety Engine decisions or unlock `ALLOW_AUTO` on ANY category**. Manual overrides: `ALWAYS_PROTECT` (restrictive `DENY` override) and `ALWAYS_TRUST` (advisory badge + exclusion from cleanup suggestions).
+- **Weekly Inbox Health Analytics**: Idempotent scheduled cron running every Sunday at 00:00 UTC computing volume reduction %, newsletter accumulation, and reply velocity metrics per `(accountId, weekOf)`. Cleans up draft bodies older than 14 days.
+
 ## 4.2 — Database Schema (New in Part 4)
+
+- **Enums**:
+  - `ReplyUrgency`: `CRITICAL`, `TODAY`, `THIS_WEEK`, `FLEXIBLE`
+  - `ReplyState`: `NEEDS_REPLY`, `ANSWERED`, `DISMISSED`
+  - `DraftStatus`: `GENERATING`, `GENERATED`, `FAILED`, `SAVED_TO_GMAIL`, `DISMISSED`
+  - `DraftTone`: `PROFESSIONAL`, `CASUAL`, `FORMAL`, `DIRECT`
+- **Models**:
+  - `ReplyThread`: Tracks actionable threads with `@@unique([accountId, threadId])`, urgency, state, and lazy verification timestamps.
+  - `DraftProposal`: One-to-one relation with `ReplyThread` (`@unique([replyThreadId])`), storing the generated draft, tone, key points, confidence, and `gmailDraftId`. Body is cleared upon saving to Gmail, dismissal, or after 14 days of inactivity.
+- **Model Extensions**:
+  - `SenderProfile`: Added `lastNewsletterSignalAt DateTime?` to enforce the at-most-once-per-day newsletter trust signal.
+  - `InboxHealthReport`: Added `timeSavedSeconds Int @default(0)`, `cleanRate Float @default(0)`, and `replyVelocityHours Float?`.
 
 ## 4.3 — Trust Scoring Engine Internals
 
-Sender trust is computed as a bounded exponential moving average, so no single email — good or bad — swings the score too far in one step.
+Sender trust is computed as a bounded exponential moving average, so no single email — good or bad — swings the score too far in one step:
 
+```javascript
+function updateTrustScore(sender, action) {
+  const weight = 0.1;
+  const signal = action === "user_marked_safe" ? 1.0
+    : action === "user_approved_action" ? 1.0
+    : action === "user_marked_spam" ? 0.0
+    : action === "user_rejected_action" ? 0.0
+    : action === "auto_classified_newsletter" ? 0.6
+    : 0.5;
+  sender.trustScore = sender.trustScore * (1 - weight) + signal * weight;
+  sender.trustScore = Math.min(1.0, Math.max(0.0, Math.round(sender.trustScore * 1000) / 1000));
+
+  // INVARIANT: Trust score is strictly advisory and NEVER alters Safety Engine permissiveness
+  // or grants ALLOW_AUTO on ANY category.
+  // ALWAYS_PROTECT acts strictly as a restrictive override (Rule 1: DENY).
+  // ALWAYS_TRUST is an advisory badge and excludes the sender from Clean Center bulk suggestions.
+}
 ```
-function updateTrustScore(sender, action):
-weight = 0.1
-signal = action == "user_marked_safe" ? 1.0
-: action == "user_marked_spam" ? 0.0
-: action == "auto_classified_newsletter" ? 0.6
-: 0.5
-sender.trustScore = sender.trustScore * (1 - weight) + signal * weight
-sender.trustScore = clamp(sender.trustScore, 0, 1)
-// explicit userOverride (ALWAYS_TRUST / ALWAYS_PROTECT) always short-circuits
-// this computed score in the Safety Engine — trust alone can never unlock
-// automation on a protected category.
-```
 
-## 4.4 — Build Phases
+## 4.4 — Build Phases (8-Subphase Execution Plan)
 
-1 Reply Radar & Draft Generation
-
-
-anything.
-
-## 2 Sender Memory & Trust Scoring
-
-Track sender behavior over time using the formula above to refine Tier-1 confidence, while always respecting explicit user overrides.
-
-## 3 Analytics & Weekly Inbox Health Report
-
-A scheduled job aggregates volume, newsletter accumulation, and reply-backlog trends into a simple dashboard — e.g. "Inbox volume reduced by 34% this month."
-
-## 4 Security Hardening
-
-Rate-limit OAuth/AI/webhook endpoints, audit token encryption end-to-end, scope every query to the authenticated user, and treat email body content as untrusted input so a malicious email can never trigger unintended server-side behavior.
-
-## 5 Full Testing Pass
-
-Unit tests for the Safety Engine, integration tests for queue processors and the Pub/Sub receiver, failure-injection tests (timeouts, duplicate events, worker crashes), and basic load testing on a large mailbox.
-
-## 6 Deployment
-
-Containerize with Docker, deploy frontend to Vercel, backend/workers to Render or Cloud Run, database to Neon, Redis to Upstash — all within free tiers, so anyone can actually try the live product. Update the OAuth redirect URI and Pub/Sub webhook URL from Part 0 to the production
-
-domain.
-
-## 7 Documentation & Portfolio Polish
-
-A README that documents the architecture, the safety model, and the tradeoffs made; an architecture diagram; screenshots or a short demo video; and finalized resume bullets.
+- [ ] **Subphase 4.1: Database Schema Expansion, Models & Data Access Layer**: `DraftProposal` model, reply urgency enums, Prisma client generation, and data access layer setup.
+- [ ] **Subphase 4.2: Reply Radar Detection Engine & AI Draft Generator**: Actionable thread detection, Gemini structured output draft generator, and RFC 5322 MIME draft saving to Gmail Drafts (zero auto-send).
+- [ ] **Subphase 4.3: Bounded EMA Sender Trust Scoring Engine (Advisory)**: Persistent sender memory with bounded exponential moving average ($w=0.1$) shown in the UI; trust never changes Safety Engine decisions (no trust-driven auto-actions), `ALWAYS_PROTECT` can only restrict, and `ALWAYS_TRUST` is a badge plus exclusion from Clean Center suggestions.
+- [ ] **Subphase 4.4: Inbox Health Analytics Engine & Weekly Report Aggregator**: Scheduled aggregation engine computing volume, noise reduction, and reply velocity metrics with idempotent weekly crons.
+- [ ] **Subphase 4.5: Frontend Reply Radar Studio & AI Draft Composer UI**: Urgent thread grid, interactive Draft Composer modal (WAI-ARIA accessible, tone selection, save to Gmail), and live sidebar notification badge.
+- [ ] **Subphase 4.6: Frontend Analytics Dashboard & Sender Memory Management UI**: Recharts-driven visual dashboard (VolumeChart, CategoryBreakdown, TimeSavedCounter) and sender reputation manager.
+- [ ] **Subphase 4.7: Full Security Hardening, Zero-Persistence Audit & Chaos Regression**: Comprehensive rate-limiting audit, zero-body persistence check, and multi-scenario chaos test suite across all 4 phases.
+- [ ] **Subphase 4.8: Production Deployment Verification, Documentation & Portfolio Launch**: Vercel + Render production build validation, master regression suite reaching 38/38 passing, and final portfolio documentation polish.
 
 ## 4.5 — Edge Cases This Part Must Handle
 
-|   | Severity Scenario How InForge Handles It MEDIUM Reply Radar drafts a reply for a thread the Re-check the thread's current state immediately before drafting; skip if a reply user already answered from their phone already exists. |
-| --- | --- |
-|   | HIGH A sender tries to "farm" trust with many Trust score alone never grants ALLOW_AUTO on a protected category — the Safety innocuous emails before a malicious one Engine's category rules always override trust score. LOW The weekly analytics job runs twice due to a Idempotent per (accountId, weekOf) via a unique constraint — a duplicate run scheduler misfire updates the existing row instead of creating a second one. LOW Free-tier backend host "cold starts" after Documented as a known limitation in the README rather than treated as a bug; a inactivity lightweight keep-alive ping can be added if it matters for a live demo. |
-|   | HIGH A secret (token, API key) needs to be rotated Tokens are encrypted with a rotatable master key; the rotation procedure is after exposure documented in the README so it's a known, rehearsed process, not a scramble. |
+| Severity | Scenario | How InForge Handles It |
+| :--- | :--- | :--- |
+| **MEDIUM** | Reply Radar drafts a reply for a thread the user already answered from phone | Re-checks thread state via lazy Gmail metadata check (`threads.get format=METADATA`) before drafting; marks as `ANSWERED` and skips drafting if latest message is from the user. |
+| **HIGH** | A sender tries to "farm" trust with many innocuous emails before an attack | Trust score is **strictly advisory and never grants `ALLOW_AUTO` on ANY category**. Incoming volume never moves trust score (signals originate only from authenticated user actions and at most 1 newsletter signal/day). Safety Engine rules remain completely independent of trust score. |
+| **LOW** | The weekly analytics job runs twice due to a scheduler misfire | Idempotent per `(accountId, weekOf)` via a database unique constraint — a duplicate run updates the existing row instead of creating a second one. |
+| **LOW** | Free-tier backend host "cold starts" after inactivity | Documented as a known limitation in the README rather than treated as a bug; lightweight keep-alive ping can be added if needed for a live demo. |
+| **HIGH** | A secret (token, API key) needs to be rotated after exposure | Tokens are encrypted with a rotatable master key; the rotation procedure is documented in the README as a rehearsed, known operational process. |
 
 ## DEFINITION OF DONE — FULL PROJECT
 
@@ -781,6 +784,34 @@ enum AuditActionType {
   TRASH
   RESTORE
   UNSUBSCRIBE
+}
+
+enum ReplyUrgency {
+  CRITICAL
+  TODAY
+  THIS_WEEK
+  FLEXIBLE
+}
+
+enum ReplyState {
+  NEEDS_REPLY
+  ANSWERED
+  DISMISSED
+}
+
+enum DraftStatus {
+  GENERATING
+  GENERATED
+  FAILED
+  SAVED_TO_GMAIL
+  DISMISSED
+}
+
+enum DraftTone {
+  PROFESSIONAL
+  CASUAL
+  FORMAL
+  DIRECT
 }
 
 // =============================================================
@@ -911,29 +942,65 @@ model UnsubscribeRequest {
 }
 
 model SenderProfile {
-  id            String          @id @default(uuid())
-  accountId     String
-  account       EmailAccount    @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  senderDomain  String
-  trustScore    Float           @default(0.5)
-  totalReceived Int             @default(0)
-  userOverride  SenderOverride?
+  id                    String          @id @default(uuid())
+  accountId             String
+  account               EmailAccount    @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  senderDomain          String
+  trustScore            Float           @default(0.5)
+  totalReceived         Int             @default(0)
+  lastNewsletterSignalAt DateTime?
+  userOverride          SenderOverride?
 
   @@unique([accountId, senderDomain])
 }
 
 model InboxHealthReport {
-  id               String       @id @default(uuid())
-  accountId        String
-  account          EmailAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  weekOf           DateTime
-  totalReceived    Int
-  newsletterCount  Int
-  replyBacklog     Int
-  cleanupSuggested Int
-  generatedAt      DateTime     @default(now())
+  id                  String       @id @default(uuid())
+  accountId           String
+  account             EmailAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  weekOf              DateTime
+  totalReceived       Int
+  newsletterCount     Int
+  replyBacklog        Int
+  cleanupSuggested    Int
+  timeSavedSeconds    Int          @default(0)
+  cleanRate           Float        @default(0)
+  replyVelocityHours  Float?
+  generatedAt         DateTime     @default(now())
 
   @@unique([accountId, weekOf])
+}
+
+model ReplyThread {
+  id            String         @id @default(uuid())
+  accountId     String
+  account       EmailAccount   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  threadId      String
+  latestEmailId String
+  urgency       ReplyUrgency   @default(FLEXIBLE)
+  state         ReplyState     @default(NEEDS_REPLY)
+  lastInboundAt DateTime
+  answeredAt    DateTime?
+  checkedAt     DateTime?
+  draft         DraftProposal?
+
+  @@unique([accountId, threadId])
+}
+
+model DraftProposal {
+  id            String       @id @default(uuid())
+  replyThreadId String       @unique
+  replyThread   ReplyThread  @relation(fields: [replyThreadId], references: [id], onDelete: Cascade)
+  tone          DraftTone    @default(PROFESSIONAL)
+  subject       String       @default("")
+  body          String       @default("")
+  keyPoints     String[]
+  confidence    Float        @default(0)
+  status        DraftStatus  @default(GENERATING)
+  failureCode   String?
+  gmailDraftId  String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
 }
 ```
 
@@ -964,9 +1031,15 @@ model InboxHealthReport {
 | PUT | /api/rules/:id | P2 | Update safety policy rule or confidence threshold |
 | POST | /api/webhooks/google/pubsub | P3 | Google Cloud Pub/Sub real-time push receiver |
 | POST | /api/unsubscribe/:emailId | P3 | Confirmed newsletter unsubscribe execution |
-| GET | /api/replies | P4 | Reply Radar prioritized response threads |
-| POST | /api/replies/:id/draft | P4 | Generate Gemini AI draft and push to Gmail drafts |
-| GET | /api/analytics/weekly | P4 | Weekly inbox health and cleanup analytics |
+| GET | /api/replies | P4 | List prioritized threads needing reply (with lazy metadata verification) |
+| GET | /api/replies/:threadId | P4 | Thread summary, urgency, and current draft proposal status |
+| POST | /api/replies/:threadId/generate | P4 | Enqueue AI draft generation in BullMQ worker (`202 Accepted`) |
+| POST | /api/replies/:threadId/save-draft | P4 | Push draft to Gmail Drafts (`users.drafts.create`); clears stored body |
+| DELETE | /api/replies/:threadId/dismiss | P4 | Mark thread dismissed and purge stored draft body |
+| GET | /api/senders | P4 | Paginated sender profiles with advisory trust scores and counts |
+| PUT | /api/senders/:domain/override | P4 | Set sender override (`ALWAYS_TRUST` / `ALWAYS_PROTECT` / null) |
+| GET | /api/analytics/summary | P4 | Lifetime triage, volume reduction, and time-saved metrics |
+| GET | /api/analytics/weekly | P4 | Weekly inbox health and cleanup analytics timeseries (`?weeks=`) |
 
 
 ## Appendix C — Final Target Architecture & Suggested Timeline

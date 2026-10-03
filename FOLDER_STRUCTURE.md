@@ -22,8 +22,9 @@ client/
 │   │   ├── proposals.api.js           # /api/recommendations (approve, reject, bulk batch)
 │   │   ├── actions.api.js             # /api/actions, /api/actions/:id/undo (Audit log & rollback)
 │   │   ├── safety.api.js              # /api/rules (policies, category protection, confidence gate)
-│   │   ├── replies.api.js             # /api/replies, /api/replies/:id/draft (Reply Radar)
-│   │   └── analytics.api.js           # /api/analytics/weekly (Inbox health report)
+│   │   ├── replies.api.js             # /api/replies (Reply Radar threads & draft workflows)
+│   │   ├── senders.api.js             # /api/senders (Sender profiles & reputation overrides)
+│   │   └── analytics.api.js           # /api/analytics (Weekly health metrics & lifetime summary)
 │   │
 │   ├── assets/                        # SVGs, icons, illustrations, brand logos
 │   │
@@ -77,12 +78,17 @@ client/
 │   │   │
 │   │   ├── replies/                   # Reply Radar (Part 4)
 │   │   │   ├── ReplyThreadCard.jsx    # Thread needing response with urgency indicator
-│   │   │   └── DraftEditorModal.jsx   # Gemini draft preview, edit, & push to Gmail
+│   │   │   └── DraftComposerModal.jsx # WAI-ARIA Gemini draft preview, tone selection & save to Gmail
+│   │   │
+│   │   ├── senders/                   # Sender Memory Management (Part 4)
+│   │   │   ├── SenderMemoryManager.jsx # Advisory trust score table & override editor
+│   │   │   └── SenderTrustBadge.jsx   # Visual trust pill (--brass / neutral)
 │   │   │
 │   │   └── analytics/                 # Inbox Health Dashboard (Part 4)
-│   │       ├── VolumeChart.jsx        # Email volume & classification breakdown chart
+│   │       ├── VolumeChart.jsx        # Email volume & classification breakdown chart (Recharts)
 │   │       ├── CategoryBreakdown.jsx  # Signal vs Noise ratio visualization
-│   │       └── MetricStatCard.jsx     # High-impact stat metric cards
+│   │       ├── ReplyVelocityCard.jsx  # Average response time indicator
+│   │       └── MetricStatCard.jsx     # High-impact stat metric cards (time saved, clean rate)
 │   │
 │   ├── routes/                        # Layout Routing Shells (Two-Zone Architecture)
 │   │   ├── PublicLayout.jsx           # Public Zone wrapper (Navbar + <Outlet /> + Footer)
@@ -165,6 +171,7 @@ server/
 │   │   ├── webhook.controller.js      # Google Cloud Pub/Sub push notification receiver (Part 3)
 │   │   ├── unsubscribe.controller.js  # Confirmed newsletter unsubscribe flow (Part 3)
 │   │   ├── replies.controller.js      # Reply Radar threads & draft creation (Part 4)
+│   │   ├── senders.controller.js      # Sender memory listing & reputation overrides (Part 4)
 │   │   └── analytics.controller.js    # Weekly health metrics aggregation (Part 4)
 │   │
 │   ├── routes/                        # Express API Sub-Routers (Directly mounted in app.js)
@@ -178,6 +185,7 @@ server/
 │   │   ├── webhook.routes.js          # /api/webhooks/*
 │   │   ├── unsubscribe.routes.js      # /api/unsubscribe/* (Part 3)
 │   │   ├── replies.routes.js          # /api/replies/*
+│   │   ├── senders.routes.js          # /api/senders/* (Part 4)
 │   │   └── analytics.routes.js        # /api/analytics/*
 │   │
 │   ├── services/                      # Core Business & Engine Logic
@@ -194,18 +202,22 @@ server/
 │   │   ├── replyRadar.service.js      # Reply Radar urgency detection & draft builder (Part 4)
 │   │   └── analytics.service.js       # Weekly inbox metric calculation & trends (Part 4)
 │   │
-│   ├── queues/                        # BullMQ Queue Definitions (Part 3)
+│   ├── queues/                        # BullMQ Queue Definitions (Parts 3 & 4)
 │   │   ├── sync.queue.js              # Background email sync job queue
 │   │   ├── classify.queue.js          # AI classification queue
 │   │   ├── action.queue.js            # Gmail mutation execution queue
-│   │   └── unsubscribe.queue.js       # Dedicated unsubscribe job queue
+│   │   ├── unsubscribe.queue.js       # Dedicated unsubscribe job queue
+│   │   ├── reply.queue.js             # Reply Radar draft generation queue (Part 4)
+│   │   └── analytics.queue.js         # Weekly analytics aggregation queue (Part 4)
 │   │
-│   ├── workers/                       # BullMQ Background Processors (Part 3)
+│   ├── workers/                       # BullMQ Background Processors (Parts 3 & 4)
 │   │   ├── sync.worker.js             # Delta fetch & upsert processor
 │   │   ├── classify.worker.js         # Async AI classifier worker
 │   │   ├── action.worker.js           # Approved Gmail mutation worker
 │   │   ├── unsubscribe.worker.js      # Unsubscribe execution worker
-│   │   └── maintenance.worker.js      # 7-day Gmail watch renewal cron
+│   │   ├── maintenance.worker.js      # 7-day Gmail watch renewal & draft cleanup cron
+│   │   ├── reply.worker.js            # Gemini AI draft generator worker (Part 4)
+│   │   └── analytics.worker.js        # Weekly inbox metric aggregator worker (Part 4)
 │   │
 │   ├── middlewares/                   # Request Interceptors
 │   │   ├── auth.middleware.js         # JWT session verification & req.user attachment
@@ -216,12 +228,15 @@ server/
 │   ├── validators/                    # Zod Request Schemas
 │   │   ├── auth.schema.js
 │   │   ├── emails.schema.js
-│   │   └── safety.schema.js
+│   │   ├── safety.schema.js
+│   │   ├── replies.schema.js          # Reply Radar draft generation schemas (Part 4)
+│   │   └── senders.schema.js          # Sender reputation override schemas (Part 4)
 │   │
 │   └── utils/                         # Shared Utilities
 │       ├── response.js                # Unified response formatter { success, message, data }
 │       ├── logger.js                  # Sanitized logger (masks tokens, credentials & PII)
 │       ├── circuitBreaker.js          # 3-state Redis circuit breaker & fail-fast fallback (Part 3)
+│       ├── mime.js                    # RFC 5322 MIME builder for drafts & mailto (Parts 3 & 4)
 │       └── constants.js               # Category enums, risk levels, action types
 │
 ├── .env                               # Server environment variables (GITIGNORED)
@@ -283,7 +298,9 @@ InForge/ (Root Documentation)
 ├── README.md                          # Project overview, quickstart & visual identity guide
 └── phases/                            # Active phase execution specifications
     ├── PHASE1.md                      # Phase 1: Foundation, Auth & Sync Engine (Authoritative)
-    └── PHASE2.md                      # Phase 2: AI Intelligence & Safety Engine (Authoritative)
+    ├── PHASE2.md                      # Phase 2: AI Intelligence & Safety Engine (Authoritative)
+    ├── PHASE3.md                      # Phase 3: Async at Scale — Queues & Real-Time (Authoritative)
+    └── PHASE4.md                      # Phase 4: Advanced Intelligence & Launch (Authoritative)
 ```
 
 

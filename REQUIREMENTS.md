@@ -111,10 +111,15 @@ Every endpoint MUST return a consistent JSON contract without exposing raw datab
 | `GET` | `/api/rules` | Yes | Retrieves user's safety policies and thresholds |
 | `PUT` | `/api/rules/:id` | Yes | Updates category sensitivity, auto-thresholds, and allowed actions |
 | `POST` | `/api/webhooks/google/pubsub` | No (Token Auth) | Ingests real-time Gmail change pushes (Lightweight: Enqueue & Ack) |
-| `POST` | `/api/unsubscribe/:emailId` | Yes | Initiates confirmed unsubscribe sequence |
-| `GET` | `/api/replies` | Yes | Lists active threads identified by Reply Radar |
-| `POST` | `/api/replies/:id/draft` | Yes | Generates and saves a Gmail draft response |
-| `GET` | `/api/analytics/weekly` | Yes | Retrieves weekly inbox volume and triage metrics |
+| `GET` | `/api/replies` | Yes | Lists active threads identified by Reply Radar (with lazy Gmail METADATA verification) |
+| `GET` | `/api/replies/:threadId` | Yes | Retrieves thread summary, urgency, and current draft proposal status |
+| `POST` | `/api/replies/:threadId/generate` | Yes | Enqueues draft generation in BullMQ reply.worker (202 Accepted) |
+| `POST` | `/api/replies/:threadId/save-draft` | Yes | Inserts draft into Gmail Drafts (users.drafts.create) and clears stored body |
+| `DELETE` | `/api/replies/:threadId/dismiss` | Yes | Dismisses thread from Reply Radar and purges draft body |
+| `GET` | `/api/senders` | Yes | Paginated sender profiles (advisory trust score, totalReceived, userOverride) |
+| `PUT` | `/api/senders/:domain/override` | Yes | Updates sender override (ALWAYS_TRUST / ALWAYS_PROTECT / null) |
+| `GET` | `/api/analytics/summary` | Yes | Retrieves lifetime triage, volume reduction, and time-saved metrics |
+| `GET` | `/api/analytics/weekly` | Yes | Retrieves weekly inbox health and cleanup analytics timeseries (?weeks=) |
 
 ---
 
@@ -221,6 +226,34 @@ enum AuditActionType {
   TRASH
   RESTORE
   UNSUBSCRIBE
+}
+
+enum ReplyUrgency {
+  CRITICAL
+  TODAY
+  THIS_WEEK
+  FLEXIBLE
+}
+
+enum ReplyState {
+  NEEDS_REPLY
+  ANSWERED
+  DISMISSED
+}
+
+enum DraftStatus {
+  GENERATING
+  GENERATED
+  FAILED
+  SAVED_TO_GMAIL
+  DISMISSED
+}
+
+enum DraftTone {
+  PROFESSIONAL
+  CASUAL
+  FORMAL
+  DIRECT
 }
 
 // =============================================================
@@ -351,29 +384,65 @@ model UnsubscribeRequest {
 }
 
 model SenderProfile {
-  id            String          @id @default(uuid())
-  accountId     String
-  account       EmailAccount    @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  senderDomain  String
-  trustScore    Float           @default(0.5)
-  totalReceived Int             @default(0)
-  userOverride  SenderOverride?
+  id                    String          @id @default(uuid())
+  accountId             String
+  account               EmailAccount    @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  senderDomain          String
+  trustScore            Float           @default(0.5)
+  totalReceived         Int             @default(0)
+  lastNewsletterSignalAt DateTime?
+  userOverride          SenderOverride?
 
   @@unique([accountId, senderDomain])
 }
 
 model InboxHealthReport {
-  id               String       @id @default(uuid())
-  accountId        String
-  account          EmailAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  weekOf           DateTime
-  totalReceived    Int
-  newsletterCount  Int
-  replyBacklog     Int
-  cleanupSuggested Int
-  generatedAt      DateTime     @default(now())
+  id                  String       @id @default(uuid())
+  accountId           String
+  account             EmailAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  weekOf              DateTime
+  totalReceived       Int
+  newsletterCount     Int
+  replyBacklog        Int
+  cleanupSuggested    Int
+  timeSavedSeconds    Int          @default(0)
+  cleanRate           Float        @default(0)
+  replyVelocityHours  Float?
+  generatedAt         DateTime     @default(now())
 
   @@unique([accountId, weekOf])
+}
+
+model ReplyThread {
+  id            String         @id @default(uuid())
+  accountId     String
+  account       EmailAccount   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  threadId      String
+  latestEmailId String
+  urgency       ReplyUrgency   @default(FLEXIBLE)
+  state         ReplyState     @default(NEEDS_REPLY)
+  lastInboundAt DateTime
+  answeredAt    DateTime?
+  checkedAt     DateTime?
+  draft         DraftProposal?
+
+  @@unique([accountId, threadId])
+}
+
+model DraftProposal {
+  id            String       @id @default(uuid())
+  replyThreadId String       @unique
+  replyThread   ReplyThread  @relation(fields: [replyThreadId], references: [id], onDelete: Cascade)
+  tone          DraftTone    @default(PROFESSIONAL)
+  subject       String       @default("")
+  body          String       @default("")
+  keyPoints     String[]
+  confidence    Float        @default(0)
+  status        DraftStatus  @default(GENERATING)
+  failureCode   String?
+  gmailDraftId  String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
 }
 ```
 
@@ -511,6 +580,28 @@ export const AI_MODELS = {
 };
 ```
 - **Rationale:** Standard Flash models (`gemini-2.5-flash`, `gemini-3.5-flash`) enforce a strict 20 RPD cap on the active project quota. Utilizing `gemini-3.5-flash-lite` and `gemini-3.1-flash-lite` expands free classification capacity to **1,000 requests/day** (a 25x capacity multiplier) while preserving low latency.
+
+### 4.5 Rule 7: The Draft-Only Invariant
+> *"AI-generated replies are never sent automatically. The only email InForge sends is a user-confirmed unsubscribe."*
+- **Gmail Drafts Isolation:** All AI-generated reply suggestions are inserted strictly as native Gmail Drafts via `users.drafts.create` (or previewed in-app). No background worker, cron job, or API route may ever invoke `users.messages.send` or `users.drafts.send` for email replies.
+- **The Human Senders Principle:** The human user retains sole agency to review, edit, and press "Send" in their native Gmail client.
+- **Unsubscribe Single Exception:** The only outbound mail permitted by InForge is the confirmed `mailto:` unsubscribe message (Phase 3.8), executed strictly after explicit interactive user confirmation.
+
+### 4.6 Advisory-Only Sender Trust & Override Invariant
+Sender reputation is tracked using a bounded Exponential Moving Average ($w=0.1$):
+$$T_{\text{new}} = \text{clamp}\left(T_{\text{old}} \times (1 - w) + S \times w, 0.0, 1.0\right)$$
+- **Strictly Advisory Semantics:** Trust scores are informational indicators presented in the UI to assist human triage and filter Clean Center suggestions.
+- **Safety Engine Immunity:** Trust scores **never alter Safety Engine decisions and never escalate or unlock `ALLOW_AUTO` on ANY category**.
+- **Override Boundaries:**
+  - `ALWAYS_PROTECT`: Strictly restrictive override. Forces the Safety Engine to return `DENY` (equivalent to Rule 1 mechanical immunity).
+  - `ALWAYS_TRUST`: Advisory badge and automatic exclusion from Clean Center bulk suggestions. **Zero effect on Safety Engine permissiveness.**
+- **Anti-Farming Resistance:** Inbound email volume cannot move the trust score. Signals originate exclusively from authenticated user actions (`USER_APPROVED`, `USER_MARKED_SAFE`, `USER_REJECTED`, `USER_REPORTED_SPAM`) plus at most one `AUTO_NEWSLETTER` signal per sender per calendar day.
+
+### 4.7 Zero-Persistence Email Body Invariant
+To guarantee data privacy and eliminate data breach exposure:
+- **No Body Persistence:** Raw inbound email bodies and HTML are **never persisted to PostgreSQL or application logs**.
+- **Transient Extraction:** When generating an AI draft, thread context (latest inbound message only, capped at 4,000 characters) is fetched on demand from Gmail, passed transiently to Gemini inside structured prompt delimiters, and immediately discarded from memory.
+- **Draft Body Ephemeral Lifecycle:** The generated reply body (`DraftProposal.body`) is treated as sensitive transient data: it is cleared from the database immediately when the draft is saved to Gmail or dismissed by the user. Any draft untouched for 14 days is automatically expunged by the scheduled maintenance job.
 
 ---
 

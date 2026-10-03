@@ -138,7 +138,7 @@ For emails marked `UNCATEGORIZED` by Tier-1, InForge orchestrates a structured A
 - **Prompt Injection Neutralization:** Untrusted email payloads (subject, sender, snippet) are isolated inside structured JSON delimiters (`<email_metadata>`). The AI model physically cannot return executable scripts or free-form markdown commands.
 - **Fail-Closed Principle:** Any schema parse failure, API timeout, or unconfigured state degrades gracefully to safe `UNCATEGORIZED` with 0.0 confidence and mandatory manual review (`REQUIRE_APPROVAL`).
 
-### 4. Deterministic Safety Engine & Mathematical Invariants (Rules 1–6)
+### 4. Deterministic Safety Engine & Mathematical Invariants (Rules 1–7)
 A pure, isolated decision algorithm (`evaluateSafetyDecision`) inspects every classification against user policies and database safety invariants before any mutation is permitted:
 - **Rule 1 (Protected Category Mechanical Immunity):** Hard **`DENY`** on archiving or deleting bank statements, 2FA codes, court notices, payroll letters, or government correspondence—regardless of AI confidence.
 - **Rule 2 (Permanent Deletion Hard Deny):** Permanent deletion (`TRASH` / Delete) is hard-denied across all automated routes in V1.
@@ -146,6 +146,8 @@ A pure, isolated decision algorithm (`evaluateSafetyDecision`) inspects every cl
 - **Rule 4 (Confidence Gating):** Proposals with confidence strictly below policy threshold (default 0.90) are routed to human review (**`REQUIRE_APPROVAL`**).
 - **Rule 5 (Action Allowlist):** Actions not in the user's policy allowlist are routed to human review (**`REQUIRE_APPROVAL`**).
 - **Rule 6 (High-Confidence Automation):** Non-protected, allowlisted actions with confidence $\ge$ threshold are cleared for auto-execution (**`ALLOW_AUTO`**).
+- **Rule 7 (Draft-Only Invariant):** AI-generated reply suggestions are saved strictly as native Gmail Drafts via `users.drafts.create` (or previewed in-app). InForge NEVER automatically sends an email.
+- **Advisory Sender Trust Invariant:** Sender trust scores (bounded EMA $w=0.1$) are strictly informational indicators and Clean Center suggestion filters. Trust scores NEVER alter Safety Engine decisions, and NEVER trigger or escalate any action to `ALLOW_AUTO`.
 
 ### 5. Reversible Action Execution & 1-Click Rollback State Machine
 The action execution layer bridges deterministic safety decisions with Google's Gmail API:
@@ -423,6 +425,7 @@ node scripts/run-tests.js --test=3.9
 - **Operator Access & Fail-Closed Defaults:** `/api/admin/*` is limited to the `ADMIN_EMAILS` allowlist (empty = nobody); the Pub/Sub webhook rejects every request unless `PUBSUB_VERIFICATION_TOKEN` is configured.
 - **Human Approval Bypass Protection:** Proposals vetoed by the Safety Engine (`decision: 'DENY'`) can NEVER be approved by human users or API endpoints (rejected with HTTP 403 Forbidden).
 - **Concurrency & Race Condition Safety:** Approval actions utilize database-level atomic conditional updates (`UPDATE ... WHERE status = 'PROPOSED'`) and undo actions utilize atomic Compare-And-Swap (CAS) state claims (`UPDATE ... WHERE id = :id AND reverted = false`), guaranteeing single-winner execution and returning HTTP 409 Conflict to concurrent requests before any external Gmail mutation is initiated.
+- **Draft-Only Email Replies (Rule 7):** Under no circumstances does InForge invoke `users.messages.send` or `users.drafts.send` for email replies. All generated drafts require explicit human review and dispatch from native Gmail.
 - **Unified API Response Envelope:**
   - Success: `{ "success": true, "message": "...", "data": { ... } }`
   - Failure: `{ "success": false, "message": "...", "errors": [ ... ] }`

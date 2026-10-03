@@ -106,7 +106,7 @@ flowchart LR
 
 ### Phase 4: Advanced Intelligence, Hardening & Launch
 - **FR-4.1 Reply Radar:** Detects inbound threads awaiting response, drafts contextual replies via **Gemini 3.5 Flash** (5 RPM, 20 RPD cap dedicated for high-reasoning drafting), and inserts them as **Gmail Drafts** (never auto-sends).
-- **FR-4.2 Sender Memory & Trust Scoring:** Bounded Exponential Moving Average ($0.0 \le \text{trust} \le 1.0$) updated per user interaction; respects manual overrides (`ALWAYS_TRUST`, `ALWAYS_PROTECT`).
+- **FR-4.2 Sender Memory & Trust Scoring:** Bounded Exponential Moving Average ($0.0 \le \text{trust} \le 1.0$) updated per user interaction; is advisory only and never makes the Safety Engine more permissive; manual overrides: `ALWAYS_PROTECT` (restrictive, forces protection) and `ALWAYS_TRUST` (badge and exclusion from cleanup suggestions).
 - **FR-4.3 Inbox Health Analytics:** Weekly aggregation report (volume reduction %, newsletter density, backlog clearance rate).
 - **FR-4.4 Security Hardening & Rate Limiting:** Sliding-window rate limits across auth, AI, and webhook endpoints; prompt injection defenses treating email bodies as untrusted data.
 
