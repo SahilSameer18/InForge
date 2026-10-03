@@ -148,6 +148,7 @@ export function setupGracefulShutdown() {
 
 export { startSyncWorker } from "./sync.worker.js";
 export { startClassifyWorker, processClassifyJob } from "./classify.worker.js";
+export { startActionsWorker, processActionJob } from "./actions.worker.js";
 
 export default {
   registerWorker,

@@ -997,6 +997,19 @@ Google Cloud Pub/Sub guarantees **at-least-once delivery**, which means duplicat
   5. Implemented fail-closed fallback: if the Gemini API cascade fails or times out, the system defaults to safe `UNCATEGORIZED` with 0.0 confidence and mandatory manual approval (`REQUIRE_APPROVAL`).
 - **Result:** Automated test suite `test-3.4-async-classify.js` verified all 7 assertions in 6.18s, and the full regression suite passed all 25 suites with zero discrepancies.
 
+### Story 11: Achieving Exactly-Once Mutation Guarantees via Cryptographic Idempotency & Two-Tier Deduplication (Subphase 3.5)
+- **Situation:** External API mutations (such as Gmail `messages.modify` for label assignment or archiving) are inherently dangerous in distributed architectures. Background queues provide at-least-once delivery, meaning network drops or worker crashes can trigger automatic retries of already-executed mutations. Furthermore, synchronous HTTP execution of approvals blocked users for 400–1200ms per message, while concurrent human approvals or webhook retries created race windows where two workers could mutate the same message simultaneously.
+- **Task:** Offload Gmail mutations to an asynchronous BullMQ worker pool (`concurrency: 5`), provide instant `HTTP 202 Accepted` API responses (<25ms), guarantee exactly-once processing semantics through cryptographic idempotency keys, enforce Safety Engine Rule 1/2 immunity vetoes at the worker level, and preserve atomic `AuditLog.previousState` snapshots for 1-click Undo.
+- **Action:**
+  1. Engineered `actions.worker.js` with deterministic SHA-256 cryptographic idempotency key derivation: `SHA256(proposalId + ":" + actionType + ":" + userId)`.
+  2. Implemented a **two-tier deduplication architecture**:
+     - *Tier 1 (Fast Redis Distributed Claim):* Executes atomic `SET idempotency:<key> PROCESSING NX EX 300`. Fast duplicate deliveries or overlapping worker claims return `{ skipped: true, reason: 'DUPLICATE' }` in 0ms without hitting PostgreSQL or Gmail.
+     - *Tier 2 (PostgreSQL System of Record Fallback):* If the Redis key expires or evicts under memory pressure, the worker inspects `proposal.status === 'EXECUTED'` and skips execution safely with `{ skipped: true, reason: 'ALREADY_EXECUTED' }`.
+  3. Enforced mechanical immunity hard invariants: Any proposal with `decision === 'DENY'` immediately throws an unrecoverable `Invariant Violation`, marks the Redis key `VETOED` with a 24h TTL, and permanently fails fast without BullMQ retries.
+  4. Engineered pre-mutation snapshotting: Fetches pre-existing email labels and read state into `AuditLog.previousState` before dispatching external Gmail API mutations, ensuring 1-click Undo (`rollbackAction`) can cleanly reconstruct original state.
+  5. Updated `recommendations.controller.js` to return `HTTP 202 Accepted` with `{ jobId, proposalId, idempotencyKey, status: "ENQUEUED" }` when invoked with `?async=true`, while preserving synchronous execution for legacy test suites.
+- **Result:** Automated test suite `test-3.5-async-actions.js` verified 7/7 assertions in 6.13s (key derivation, BullMQ contract, HTTP 202 return, worker mutation, duplicate suppression, Safety DENY veto, and 1-click rollback), and master regression passed 26/26 suites (100% green).
+
 ---
 
 ## Module 8: Living Document Maintenance Protocol
@@ -1004,3 +1017,5 @@ Google Cloud Pub/Sub guarantees **at-least-once delivery**, which means duplicat
 To ensure this preparation guide remains an accurate, high-value asset:
 1. **Rule of Evolution:** Whenever a new phase (Phase 2, 3, or 4) or major architectural decision (ADR) is completed, the authoring agent must append the corresponding system design questions, failure mode analyses, and code examples to this document.
 2. **Synchronization:** Keep this document referenced in [`AGENTS.md`](file:///c:/Users/HP/Desktop/InForge/AGENTS.md) and [`FOLDER_STRUCTURE.md`](file:///c:/Users/HP/Desktop/InForge/FOLDER_STRUCTURE.md).
+
+

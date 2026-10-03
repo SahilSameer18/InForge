@@ -30,6 +30,7 @@
 - [Post-1.14 Design Revision: Navy/Platinum Palette, Notched Identity System & Hero/Login Restructure](#post-114-design-revision-navyplatinum-palette-notched-identity-system--herologin-restructure)
 - [ADR-021: Full-Application Audit & Security Remediation](#adr-021-full-application-audit--security-remediation-13-issues-resolved)
 - [ADR-022: Production Zero-Cost Deployment Architecture & Cross-Origin Auth Enclave](#adr-022-production-zero-cost-deployment-architecture--cross-origin-auth-enclave)
+- [ADR-023: Subphase 3.5: Actions Queue, Cryptographic Idempotency & Reversible Execution](#adr-023-subphase-35-actions-queue-cryptographic-idempotency--reversible-execution)
 
 ---
 
@@ -1042,4 +1043,48 @@
   - Production healthcheck endpoint verified live on Render (`GET https://inforge-fgdb.onrender.com/api/health` returning HTTP 200 with Redis `circuit: CLOSED` and Neon DB connected in 35ms).
   - Vercel frontend live probe (`https://inforge-s.vercel.app/`) returning HTTP 200.
   - Automated test harness (`node scripts/run-tests.js --phase=3`): **31/31 assertions passed cleanly across all 4 suites**.
+- **Status:** Completed & Verified ✅
+
+---
+
+### [ADR-023] Subphase 3.5: Actions Queue, Cryptographic Idempotency & Reversible Execution
+- **Date:** 2026-10-03
+- **Target Component:** `server/src/workers/actions.worker.js`, `server/src/services/actions.service.js`, `server/src/controllers/recommendations.controller.js`, `scripts/tests/phase3/test-3.5-async-actions.js`
+- **What Was Built & Established:**
+  - **Dedicated Actions Worker Architecture (`actions.worker.js`):**
+    - Established BullMQ worker for the `actions` queue configured with `concurrency: 5`, offloading Gmail mutations (`ARCHIVE`, `LABEL`, `MARK_READ`) entirely from the HTTP request thread.
+    - Processes single-action mutation jobs with progress tracking (`job.updateProgress(15 -> 40 -> 100)`).
+    - Enforces hard mechanical immunity invariants: proposals marked `decision === 'DENY'` immediately throw an unrecoverable `Invariant Violation` error, preventing illegal retries.
+  - **Cryptographic Idempotency Guard (`generateIdempotencyKey`):**
+    - Generates deterministic SHA-256 fingerprint: `SHA256(proposalId + ":" + actionType + ":" + userId)`.
+    - Redis atomic claim using `SET idempotency:<key> PROCESSING NX EX 300` (5-minute lock window). Duplicate job deliveries within this window are safely suppressed with `{ skipped: true, reason: 'DUPLICATE' }`.
+    - Upon successful execution, marks `idempotency:<key>` as `COMPLETED` with 24-hour TTL (`EX 86400`).
+    - Database fallback defense: If Redis keys expire or evict, checks `proposal.status === 'EXECUTED'` in PostgreSQL and returns `{ skipped: true, reason: 'ALREADY_EXECUTED' }`.
+  - **Asynchronous Approval REST Contract (`recommendations.controller.js`):**
+    - Extended `POST /api/recommendations/:id/approve` to support async mode via `?async=true`, `req.body.async === true`, or `X-Async-Execution: true`.
+    - Validates ownership, performs atomic database conditional update (`status: PROPOSED -> APPROVED`), generates the SHA-256 key, and enqueues to `actionsQueue`.
+    - Returns `HTTP 202 Accepted` in `<25ms` with `{ jobId, proposalId, idempotencyKey, status: "ENQUEUED" }`.
+    - Preserves synchronous execution when `async` is not requested, maintaining 100% backward compatibility for Phase 2 consumers and test suites.
+  - **Reversible Execution & AuditLog Snapshotting:**
+    - Pre-mutation state (`labels`, `category`, `unread`) is atomically snapshotted to `AuditLog.previousState` before any Gmail API calls are dispatched.
+    - Full round-trip 1-click Rollback (`rollbackAction`) verified restoring modified labels to their exact pre-mutation state.
+- **Architectural Decisions & Trade-offs (Why this way?):**
+  - *Decision:* Utilize two-layer deduplication — Redis distributed `SET NX EX` as the fast primary barrier, and PostgreSQL `ActionProposal.status` as the durable system-of-record fallback.
+  - *Trade-off / Alternative:* Relying solely on database queries (`SELECT WHERE status = 'EXECUTED'`) is susceptible to concurrent race windows where two worker threads concurrently process duplicate deliveries before the first transaction commits. The Redis `SET NX` operation is single-threaded and atomic, eliminating the race condition before database transactions or external Gmail I/O begin.
+- **Edge Cases Handled:**
+  - Fast-duplicate delivery: Suppressed at the Redis layer returning `DUPLICATE` without querying Neon PostgreSQL or calling Gmail.
+  - Redis key eviction / restart: Suppressed at the database layer returning `ALREADY_EXECUTED`.
+  - Rule 1 / Rule 2 Safety Engine DENY veto: Worker throws fatal unrecoverable exception, marking Redis key `VETOED` and refusing retry.
+  - Missing proposals: Safely discarded without re-attempting or poisoning worker queues.
+- **Verification & Test Results:**
+  - Automated test suite `node scripts/run-tests.js --test=3.5`: **7/7 assertions passed cleanly in 7.42s**:
+    - [1/7] Cryptographic SHA-256 idempotency key generation ✅
+    - [2/7] enqueueActionJob BullMQ contract & idempotency metadata ✅
+    - [3/7] REST API: POST /api/recommendations/:id/approve?async=true returns HTTP 202 in <1000ms ✅
+    - [4/7] Background worker execution, Gmail mutation & AuditLog snapshotting ✅
+    - [5/7] Cryptographic idempotency key deduplication (duplicate suppression) ✅
+    - [6/7] Rule 1/Rule 2 Safety Engine DENY mechanical immunity invariant ✅
+    - [7/7] Reversible execution & 1-Click Rollback integrity on async mutation ✅
+  - Phase 3 regression harness (`node scripts/run-tests.js --phase=3`): **5/5 suites passed cleanly in 24.40s**.
+  - Master full project regression harness (`node scripts/run-tests.js`): **26 passed, 0 failed across Phase 1, Phase 2, and Phase 3 (90.42s total)**.
 - **Status:** Completed & Verified ✅

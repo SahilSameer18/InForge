@@ -1,6 +1,8 @@
+import { createHash } from "node:crypto";
 import prisma from "../lib/prisma.js";
 import { getAuthenticatedClient, modifyMessageLabels, getOrCreateLabel } from "./gmail.service.js";
 import { getAuditLogById } from "./audit.service.js";
+import { getActionsQueue } from "./queue.service.js";
 
 /**
  * InForge Action Execution Service
@@ -215,7 +217,97 @@ export async function rollbackAction({ auditLogId, userId }) {
   return { auditLog: updatedAuditLog, restoredEmailIds: auditLog.targetEmailIds };
 }
 
+/**
+ * Generates deterministic SHA-256 cryptographic idempotency key for action execution.
+ *
+ * @param {string} proposalId
+ * @param {string} actionType
+ * @param {string} userId
+ * @returns {string} Hex-encoded SHA-256 digest
+ */
+export function generateIdempotencyKey(proposalId, actionType, userId) {
+  return createHash("sha256")
+    .update(`${proposalId}:${actionType}:${userId}`)
+    .digest("hex");
+}
+
+/**
+ * Enqueues an approved proposal action into the BullMQ actions queue.
+ * Returns immediately with job metadata and cryptographic idempotency key.
+ *
+ * @param {Object} params
+ * @param {string} params.proposalId
+ * @param {string} params.actionType
+ * @param {string} params.userId
+ * @param {string} [params.accountId]
+ * @param {string} [params.emailId]
+ * @param {Object} [params.options]
+ * @returns {Promise<{ status: string, jobId?: string, proposalId: string, idempotencyKey: string, isFallback?: boolean }>}
+ */
+export async function enqueueActionJob({
+  proposalId,
+  actionType,
+  userId,
+  accountId,
+  emailId,
+  options = {},
+}) {
+  if (!proposalId) {
+    throw new Error("enqueueActionJob: proposalId is required.");
+  }
+
+  const idempotencyKey = generateIdempotencyKey(proposalId, actionType || "", userId || "");
+  const actionsQueue = getActionsQueue();
+
+  if (!actionsQueue) {
+    console.warn("⚠️ [ActionsService] actionsQueue unavailable. Falling back to synchronous execution.");
+    const result = await executeAction({
+      accountId,
+      emailId,
+      actionType,
+      proposalId,
+    });
+    return {
+      status: "COMPLETED",
+      isFallback: true,
+      proposalId,
+      idempotencyKey,
+      ...result,
+    };
+  }
+
+  const job = await actionsQueue.add(
+    "executeAction",
+    {
+      proposalId,
+      actionType,
+      userId,
+      accountId,
+      emailId,
+      idempotencyKey,
+    },
+    {
+      attempts: 3,
+      backoff: {
+        type: "exponential",
+        delay: 1000,
+      },
+      jobId: `action:${proposalId}:${idempotencyKey.slice(0, 16)}`,
+      ...options,
+    }
+  );
+
+  return {
+    status: "ENQUEUED",
+    jobId: String(job.id),
+    proposalId,
+    idempotencyKey,
+  };
+}
+
 export default {
   executeAction,
   rollbackAction,
+  generateIdempotencyKey,
+  enqueueActionJob,
 };

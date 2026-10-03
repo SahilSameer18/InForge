@@ -1,5 +1,5 @@
 import prisma from "../lib/prisma.js";
-import { executeAction } from "../services/actions.service.js";
+import { executeAction, enqueueActionJob } from "../services/actions.service.js";
 import { sendSuccess, sendError } from "../utils/response.js";
 
 /**
@@ -154,7 +154,46 @@ export async function approveRecommendation(req, res, next) {
       });
     }
 
-    // 4. Execute allowlisted mutation via Gmail API with pre-state snapshot
+    const isAsync =
+      req.query.async === "true" ||
+      req.body?.async === true ||
+      req.headers["x-async-execution"] === "true";
+
+    if (isAsync) {
+      // 4. Enqueue to BullMQ actions queue with cryptographic idempotency key
+      const queueResult = await enqueueActionJob({
+        proposalId: id,
+        actionType: proposal.proposedAction,
+        userId: req.user.id,
+        accountId: proposal.email.accountId,
+        emailId: proposal.emailId,
+      });
+
+      if (queueResult.status === "ENQUEUED") {
+        return sendSuccess(res, {
+          statusCode: 202,
+          message: `Action ${proposal.proposedAction} accepted and queued for execution.`,
+          data: {
+            jobId: queueResult.jobId,
+            proposalId: id,
+            idempotencyKey: queueResult.idempotencyKey,
+            status: "ENQUEUED",
+          },
+        });
+      }
+
+      // Fallback if Redis queue was offline
+      return sendSuccess(res, {
+        message: `Action ${proposal.proposedAction} executed successfully.`,
+        data: {
+          proposal: queueResult.proposal,
+          email: queueResult.emailRecord,
+          auditLog: queueResult.auditLog,
+        },
+      });
+    }
+
+    // 4. Synchronous execution (Phase 2 backward compatibility)
     const execResult = await executeAction({
       accountId: proposal.email.accountId,
       emailId: proposal.emailId,

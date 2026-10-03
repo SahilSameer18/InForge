@@ -4,6 +4,7 @@ import prisma from "./src/lib/prisma.js";
 import {
   startSyncWorker,
   startClassifyWorker,
+  startActionsWorker,
   shutdownWorkers,
 } from "./src/workers/index.js";
 
@@ -18,7 +19,8 @@ const server = app.listen(PORT, async () => {
     try {
       await startSyncWorker();
       await startClassifyWorker();
-      console.log("   ⚡ Background workers initialized (Sync & Classify).");
+      await startActionsWorker();
+      console.log("   ⚡ Background workers initialized (Sync, Classify & Actions).");
     } catch (err) {
       console.error("   ❌ Failed to initialize background workers:", err.message);
     }
