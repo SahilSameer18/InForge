@@ -31,6 +31,7 @@
 - [ADR-021: Full-Application Audit & Security Remediation](#adr-021-full-application-audit--security-remediation-13-issues-resolved)
 - [ADR-022: Production Zero-Cost Deployment Architecture & Cross-Origin Auth Enclave](#adr-022-production-zero-cost-deployment-architecture--cross-origin-auth-enclave)
 - [ADR-023: Subphase 3.5: Actions Queue, Cryptographic Idempotency & Reversible Execution](#adr-023-subphase-35-actions-queue-cryptographic-idempotency--reversible-execution)
+- [ADR-024: Subphase 3.6: Reliability Engine, Bounded Jitter Backoff & Dead-Letter Queues](#adr-024-subphase-36-reliability-engine-bounded-jitter-backoff--dead-letter-queues)
 
 ---
 
@@ -1087,4 +1088,49 @@
     - [7/7] Reversible execution & 1-Click Rollback integrity on async mutation ✅
   - Phase 3 regression harness (`node scripts/run-tests.js --phase=3`): **5/5 suites passed cleanly in 24.40s**.
   - Master full project regression harness (`node scripts/run-tests.js`): **26 passed, 0 failed across Phase 1, Phase 2, and Phase 3 (90.42s total)**.
+- **Status:** Completed & Verified ✅
+
+---
+
+### [ADR-024] Subphase 3.6: Reliability Engine, Bounded Jitter Backoff & Dead-Letter Queues (DLQ)
+- **Date:** 2026-10-03
+- **Target Component:** `server/src/utils/retryStrategy.js`, `server/src/services/dlq.service.js`, `server/src/controllers/dlq.controller.js`, `server/src/routes/dlq.routes.js`, `server/src/workers/index.js`, `scripts/tests/phase3/test-3.6-retry-dlq.js`
+- **What Was Built & Established:**
+  - **Deterministic Error Classification Engine (`retryStrategy.js`):**
+    - Classifies errors into **Transient** (retryable) vs **Permanent** (non-retryable / fail-fast).
+    - *Transient*: Socket errors (`ECONNRESET`, `ETIMEDOUT`, `EAI_AGAIN`, `ECONNREFUSED`), HTTP statuses (429, 500, 502, 503, 504), rate limit/quota messages.
+    - *Permanent*: Safety Engine `DENY` decision, Zod/Prisma validation errors (`ZodError`, `PrismaClientValidationError`), auth failures (`invalid_grant`, 401, 403), database constraints (`P2002`, `P2025`).
+  - **Bounded Decorrelated Jitter Calculation (`calculateBackoffWithJitter`):**
+    - Implemented randomized decorrelated jitter formula:
+      $$\text{delay} = \min(\text{maxDelay}, \text{baseDelay} \times \text{factor}^{\text{attempt}}) \times ((1 - \text{jitterRatio}) + \text{Math.random}() \times 2 \times \text{jitterRatio})$$
+    - Clamped strictly within `[baseDelay * 0.5, maxDelay]`, eliminating lockstep retry storms ("thundering herd" problem) against Google or Gemini APIs.
+  - **BullMQ Custom Backoff Strategy Hook (`bullmqBackoffStrategy`):**
+    - Configured on worker settings: returns `-1` on permanent errors to abort retries immediately, and positive jittered delays on transient errors.
+  - **Dead-Letter Queue (DLQ) Management Engine (`dlq.service.js`):**
+    - Captures exhausted jobs into Redis (`dlq:records:<queue>:<jobId>` with 7-day TTL and `dlq:index` sorted set) preserving error name, message, stack trace, timestamp, and attempts count.
+    - Provides administrative replay capability (`replayFailedJob`) that re-enqueues jobs to their origin queue, and permanent purge capability (`purgeFailedJob`).
+  - **Admin REST API Endpoints (`dlq.controller.js` & `dlq.routes.js` mounted at `/api/admin/queues`):**
+    - `GET /api/admin/queues/failed`: paginated listing of failed jobs across queues or by queue name.
+    - `GET /api/admin/queues/failed/summary`: aggregated failure counts across all 5 queues (`sync`, `classify`, `actions`, `unsubscribe`, `maintenance`).
+    - `GET /api/admin/queues/failed/:queue/:id`: detailed diagnostic metadata and stack traces.
+    - `POST /api/admin/queues/failed/:queue/:id/retry`: manual or automated job replay.
+    - `DELETE /api/admin/queues/failed/:queue/:id`: permanent job deletion.
+- **Architectural Decisions & Trade-offs (Why this way?):**
+  - *Decision:* Returning `-1` from BullMQ's backoff strategy on permanent errors (such as Safety Engine `DENY` or schema violations) immediately moves the job to the failed state without exhausting all 3 attempts.
+  - *Trade-off / Alternative:* Standard BullMQ exponential backoff retries every error blindly up to `attempts: 3`. For a Safety Engine `DENY`, this would waste 3 compute cycles and delay DLQ alerting by over 7 seconds. The fast-abort hook saves CPU and Redis bandwidth while immediately raising dead-letter alerts.
+- **Edge Cases Handled:**
+  - Socket / Connection drops during shutdown: DLQ recording checks `!isShuttingDown` to avoid writing to closed Redis connections.
+  - Thundering herd retry collision: 50% decorrelated random jitter guarantees distributed worker retry spacing.
+  - Replay of jobs cleared from BullMQ memory: `replayFailedJob` seamlessly reconstructs jobs from Redis DLQ records if BullMQ has already evicted them.
+- **Verification & Test Results:**
+  - Automated test suite `node scripts/run-tests.js --test=3.6`: **7/7 assertions passed cleanly in 8.51s**:
+    - [1/7] Error classification algorithm (transient network vs permanent policy) ✅
+    - [2/7] Bounded decorrelated jitter formula (clamped bounds & random variance) ✅
+    - [3/7] BullMQ backoff strategy: permanent errors abort with -1 ✅
+    - [4/7] Dead-Letter Queue diagnostic capture & Redis persistence ✅
+    - [5/7] Admin DLQ REST API endpoints (summary, paginated list, details) ✅
+    - [6/7] Admin DLQ Replay endpoint re-queues job to origin queue ✅
+    - [7/7] Admin DLQ Purge endpoint permanently removes dead-lettered job ✅
+  - Phase 3 regression harness (`node scripts/run-tests.js --phase=3`): **6/6 suites passed cleanly in 31.58s**.
+  - Master full project regression harness (`node scripts/run-tests.js`): **27 passed, 0 failed across Phase 1, Phase 2, and Phase 3 (82.39s total)**.
 - **Status:** Completed & Verified ✅

@@ -26,8 +26,24 @@ export function registerWorker(worker) {
     console.error(`❌ [Worker:${worker.name}] Unhandled worker error:`, err.message || err);
   });
 
-  worker.on("failed", (job, err) => {
-    console.warn(`⚠️ [Worker:${worker.name}] Job ${job?.id} failed:`, err.message);
+  worker.on("failed", async (job, err) => {
+    const maxAttempts = job?.opts?.attempts || 1;
+    const isExhausted = job && job.attemptsMade >= maxAttempts;
+    console.warn(
+      `⚠️ [Worker:${worker.name}] Job ${job?.id} failed (Attempt ${job?.attemptsMade || 1}/${maxAttempts}):`,
+      err.message
+    );
+
+    if (isExhausted && !isShuttingDown) {
+      try {
+        const { recordDeadLetterJob } = await import("../services/dlq.service.js");
+        await recordDeadLetterJob(worker.name, job, err);
+      } catch (recordErr) {
+        if (!isShuttingDown) {
+          console.error(`❌ [Worker:${worker.name}] Error recording dead-letter job:`, recordErr.message);
+        }
+      }
+    }
   });
 
   return worker;
@@ -44,10 +60,18 @@ export function registerWorker(worker) {
  */
 export async function createWorker(queueName, processor, options = {}) {
   const { Worker } = await import("bullmq");
+  const { bullmqBackoffStrategy } = await import("../utils/retryStrategy.js");
   const redisClient = createRedisClient();
 
   const worker = new Worker(queueName, processor, {
     prefix: env.BULLMQ_PREFIX || "bull",
+    settings: {
+      backoffStrategies: {
+        jitter: bullmqBackoffStrategy,
+        custom: bullmqBackoffStrategy,
+      },
+      ...options.settings,
+    },
     ...options,
     connection: redisClient,
   });

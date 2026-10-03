@@ -887,6 +887,30 @@ When the user clicks "Undo":
 3. **Persistence Integrity:**
    `classify.worker.js` updates `EmailRecord` in PostgreSQL with `{ isProtected: true, category: ..., protectedCategory: ... }` and creates the `ActionProposal` with the Safety Engine's decision, ensuring that downstream human approval endpoints return HTTP 403 Forbidden if approval is attempted on a denied proposal.
 
+#### Q3.16: Mitigating Thundering Herds with Bounded Decorrelated Jitter & BullMQ Fail-Fast Retries: Why is standard exponential backoff dangerous, and how do you prevent queue poison pills?
+**Answer:**
+1. **The Thundering Herd Trap of Deterministic Backoff:**
+   If upstream dependencies (like Google AI Studio or Gmail API) experience a temporary outage or rate limit (HTTP 429/503), naive exponential backoff ($T = \text{base} \times 2^{\text{attempt}}$) causes all concurrent failing jobs to wake up and fire their retry requests at the exact same millisecond. This burst immediately knocks the recovering service back down.
+2. **Bounded Decorrelated Jitter Algorithm:**
+   InForge applies bounded decorrelated jitter clamped within $[0.5 \times \text{baseDelay}, \text{maxDelay}]$:
+   $$\text{rawBackoff} = \min(\text{maxDelay}, \text{baseDelay} \times 2^{\text{attempt}})$$
+   $$\text{delay} = \text{clamp}(\text{rawBackoff} \times ((1 - \text{jitterRatio}) + \text{Math.random}() \times 2 \times \text{jitterRatio}), 0.5 \times \text{baseDelay}, \text{maxDelay})$$
+   Spreading retries randomly across a $\pm 25\%$ envelope completely de-synchronizes worker requests, ensuring a smooth, distributed retry curve during upstream recovery.
+3. **BullMQ Fail-Fast Hook (`-1`):**
+   BullMQ's default behavior retries every failed job up to `attempts: 3`. However, for permanent failures—such as a Safety Engine `DENY` invariant veto, invalid schemas, or revoked OAuth tokens—retrying is completely futile and wastes CPU, quota, and latency. InForge's custom BullMQ backoff strategy evaluates `classifyError(err)`. If `type === "PERMANENT"`, the function immediately returns `-1`. BullMQ interprets `-1` as an immediate abort, transitioning the job directly to `failed` without wasting any retries.
+
+#### Q3.17: Resilient Dead-Letter Queues (DLQ) & Job Resurrection: How do you build an administrative DLQ service without risking BullMQ memory leaks or losing evicted jobs?
+**Answer:**
+1. **The Volatility of Redis Queue Memory:**
+   In free-tier or memory-constrained Redis instances, completed and failed jobs in BullMQ are pruned or evicted according to `removeOnFail` count and age policies to prevent Redis Out-Of-Memory (OOM) crashes. If a job is evicted from BullMQ's native internal sets, an operator can no longer inspect or replay it.
+2. **Dedicated DLQ Persistence Layer:**
+   When a job exhausts all retries or fails permanently with `-1`, InForge's worker failure listener triggers `recordDeadLetterJob()`. It captures a comprehensive diagnostic snapshot into dedicated Redis structures:
+   - Hash `dlq:records:<queue>:<jobId>`: stores `{ queueName, jobId, jobName, payload, failedReason, stackTrace, attemptsMade, timestamp }`.
+   - Set `dlq:index`: maintains an index of active dead-letter job identifiers.
+   - Per-queue counters: tracks failure metrics across queues.
+3. **Transparent Job Resurrection:**
+   When an admin calls `POST /api/admin/queues/failed/:queue/:id/retry`, the DLQ service first probes native BullMQ: `await job.retry()`. If the job was already evicted by Redis memory cleanup, the service transparently reconstructs the job from the stored DLQ payload and re-enqueues it with fresh attempts into the target BullMQ queue. Upon successful replay or administrative dismissal, `purgeFailedJob` removes the record and cleans the index, maintaining zero dangling memory.
+
 ---
 
 ### Level 4: Staff / Principal Edge Cases
@@ -1009,6 +1033,18 @@ Google Cloud Pub/Sub guarantees **at-least-once delivery**, which means duplicat
   4. Engineered pre-mutation snapshotting: Fetches pre-existing email labels and read state into `AuditLog.previousState` before dispatching external Gmail API mutations, ensuring 1-click Undo (`rollbackAction`) can cleanly reconstruct original state.
   5. Updated `recommendations.controller.js` to return `HTTP 202 Accepted` with `{ jobId, proposalId, idempotencyKey, status: "ENQUEUED" }` when invoked with `?async=true`, while preserving synchronous execution for legacy test suites.
 - **Result:** Automated test suite `test-3.5-async-actions.js` verified 7/7 assertions in 6.13s (key derivation, BullMQ contract, HTTP 202 return, worker mutation, duplicate suppression, Safety DENY veto, and 1-click rollback), and master regression passed 26/26 suites (100% green).
+
+### Story 12: Mitigating Thundering Herds with Decorrelated Jitter Backoff & Resilient Dead-Letter Queues (Subphase 3.6)
+- **Situation:** Background worker queues operating against external cloud APIs (Google AI Studio and Gmail) inevitably encounter rate limits (HTTP 429), server dropouts (HTTP 503), or socket timeouts. Naive exponential backoff synchronizes retry requests, triggering destructive "thundering herds" that knock recovering services offline. Conversely, retrying permanent policy rejections (such as Safety Engine `DENY` or invalid schemas) wastes quota and delays error visibility. Furthermore, in memory-capped Redis instances, failed jobs get evicted, blinding operators to production failures.
+- **Task:** Build an enterprise reliability engine that categorizes errors deterministically, applies bounded decorrelated jitter to desynchronize retries, implements an immediate abort hook for permanent errors in BullMQ, and maintains an independent, durable Dead-Letter Queue (DLQ) with administrative inspection, replay, and purge capabilities.
+- **Action:**
+  1. Engineered `retryStrategy.js` with deterministic error classification (`isTransientError` vs `isPermanentError`), mapping socket errors and HTTP 429/503 to transient retries while immediately classifying Safety Engine `DENY`, authorization failures, and schema violations as permanent.
+  2. Implemented bounded decorrelated jitter backoff: $\text{delay} = \text{clamp}(\min(\text{maxDelay}, \text{baseDelay} \times 2^{\text{attempt}}) \times ((1 - \text{jitterRatio}) + \text{Math.random}() \times 2 \times \text{jitterRatio}), 0.5 \times \text{baseDelay}, \text{maxDelay})$, spreading retries randomly within a $\pm 25\%$ envelope to prevent synchronized retry waves.
+  3. Created a custom BullMQ backoff strategy that returns `-1` on permanent failures, triggering immediate job abortion without wasting attempts.
+  4. Engineered `dlq.service.js` with dedicated Redis persistence (`dlq:records:<queue>:<jobId>` and `dlq:index`), automatically capturing stack traces, error messages, and original payloads upon job exhaustion.
+  5. Built resilient job replay logic: tries BullMQ native retry first; if the job was evicted by Redis memory cleanup, transparently reconstructs and re-enqueues the job with fresh attempts from the stored DLQ snapshot.
+  6. Implemented administrative REST endpoints (`/api/admin/queues/failed`, `/summary`, `/:queue/:id`, `/retry`, `/purge`) with secure session authentication and rate limiting.
+- **Result:** Automated test suite `test-3.6-retry-dlq.js` verified 7/7 assertions in 8.51s, proving error classification, jitter variance, BullMQ `-1` fail-fast, DLQ persistence, REST inspection, job resurrection, and purge with 27/27 suites passing repository-wide.
 
 ---
 

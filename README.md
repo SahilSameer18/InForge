@@ -11,7 +11,7 @@
 [![Google Gemini](https://img.shields.io/badge/Google_Gemini-Flash__Lite_Cascade-4285F4?style=flat&logo=googlegemini&logoColor=white)](https://ai.google.dev/)
 [![Redis](https://img.shields.io/badge/Redis-Upstash-DC382D?style=flat&logo=redis&logoColor=white)](https://upstash.com/)
 [![Security](https://img.shields.io/badge/Security-AES--256--GCM-4C5FA0?style=flat&logo=shield&logoColor=white)](https://en.wikipedia.org/wiki/Galois/Counter_Mode)
-[![Tests](https://img.shields.io/badge/Tests-26%2F26_Suites_Passing-success?style=flat)](scripts/run-tests.js)
+[![Tests](https://img.shields.io/badge/Tests-27%2F27_Suites_Passing-success?style=flat)](scripts/run-tests.js)
 [![Vercel](https://img.shields.io/badge/Frontend-Vercel-black?style=flat&logo=vercel&logoColor=white)](https://inforge-s.vercel.app/)
 [![Render](https://img.shields.io/badge/Backend-Render-46E3B7?style=flat&logo=render&logoColor=white)](https://inforge-fgdb.onrender.com)
 
@@ -369,14 +369,14 @@ node scripts/run-tests.js --phase=1
 # Run all Phase 2 AI & Safety Engine suites (8 suites, 60+ assertions)
 node scripts/run-tests.js --phase=2
 
-# Run Phase 3 async queue & scaling suites (5 suites active, 38 assertions)
+# Run Phase 3 async queue & scaling suites (6 suites active, 45 assertions)
 node scripts/run-tests.js --phase=3
 
-# Run full regression test suite (26 suites, 200+ assertions)
+# Run full regression test suite (27 suites, 205+ assertions)
 node scripts/run-tests.js
 
 # Run a specific subphase test
-node scripts/run-tests.js --test=3.5
+node scripts/run-tests.js --test=3.6
 ```
 
 ### Automated Verification Matrix:
@@ -407,6 +407,7 @@ node scripts/run-tests.js --test=3.5
 | **Async Delta Sync & Concurrency Control (3.3)** | Distributed Redis mutex locking (`SET NX EX` + atomic Lua script release) enforcing 1 sync worker per account, fast `HTTP 202 Accepted` response contract, automatic stale lock recovery (5m TTL), live status probe (`isLockActive`), and concurrent job coalescing. |
 | **Async AI Classification Queue (3.4)** | Rate-limited BullMQ worker pool (`concurrency: 2`), decoupled inference ingestion, atomic `EmailClassification` & `ActionProposal` persistence, Safety Engine Rule 1 mechanical immunity override (`DENY`), Tier-1 protection precedence, and fail-closed fallback. |
 | **Actions Queue & Idempotency (3.5)** | Offloads Gmail mutations (`ARCHIVE`, `LABEL`, `MARK_READ`) to BullMQ worker pool (`concurrency: 5`), SHA-256 cryptographic idempotency keys (`proposalId:actionType:userId`), Redis atomic claim (`SET NX EX 300`) with 24h completed TTL, fast `HTTP 202 Accepted` response contract, Rule 1 `DENY` fatal mechanical immunity, and pre-mutation `AuditLog.previousState` snapshots for 1-click Undo reversibility. |
+| **Reliability Engine & DLQ (3.6)** | Transient vs permanent error classification, bounded decorrelated jitter calculation ($\le 30000\text{ms}$), BullMQ custom backoff abort hook (`-1`), Redis Dead-Letter Queue persistence, and admin REST APIs (`GET /summary`, `GET /failed`, `POST /retry`, `DELETE /purge`). |
 
 ---
 

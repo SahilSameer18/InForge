@@ -12,6 +12,7 @@ import accountsRoutes from "./routes/accounts.routes.js";
 import recommendationsRoutes from "./routes/recommendations.routes.js";
 import safetyRoutes from "./routes/safety.routes.js";
 import auditRoutes from "./routes/audit.routes.js";
+import dlqRoutes from "./routes/dlq.routes.js";
 import { getCurrentUser } from "./controllers/auth.controller.js";
 import { authMiddleware } from "./middlewares/auth.middleware.js";
 import { authLimiter, syncLimiter, generalLimiter } from "./middlewares/rateLimit.middleware.js";
@@ -116,6 +117,7 @@ app.use("/api/accounts", generalLimiter, accountsRoutes);
 app.use("/api/recommendations", generalLimiter, recommendationsRoutes);
 app.use("/api/safety", generalLimiter, safetyRoutes);
 app.use("/api/audit", generalLimiter, auditRoutes);
+app.use("/api/admin/queues", generalLimiter, authMiddleware, dlqRoutes);
 app.get("/api/me", generalLimiter, authMiddleware, getCurrentUser);
 
 // 404 Route Handler

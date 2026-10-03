@@ -35,7 +35,7 @@ Instead of doing heavy work inside the HTTP request-response cycle, we split our
 - [x] **Module 3.3**: Async Sync Pipeline & Per-Account Concurrency Control *(Completed ✅)*
 - [x] **Module 3.4**: Async AI Classification & Token Rate Management *(Completed ✅)*
 - [x] **Module 3.5**: Cryptographic Idempotency & Mutation Execution Queues *(Completed ✅)*
-- [ ] **Module 3.6**: Reliability Engine: Backoff, Jitter & Dead-Letter Queues (DLQ) *(Upcoming)*
+- [x] **Module 3.6**: Reliability Engine: Backoff, Jitter & Dead-Letter Queues (DLQ) *(Completed ✅)*
 - [ ] **Module 3.7**: Real-Time Webhook Pipeline & Pub/Sub Ingestion *(Upcoming)*
 - [ ] **Module 3.8**: Watch Renewal Maintenance & Confirmed Unsubscribe Automation *(Upcoming)*
 
@@ -459,7 +459,95 @@ To guarantee 1-click Undo integrity:
 ---
 
 # Module 3.6: Reliability Engine: Backoff, Jitter & Dead-Letter Queues (DLQ)
-*(To be populated and explored during Subphase 3.6 implementation)*
+
+### 1. What Are We Doing?
+Implementing an enterprise reliability engine that classifies transient vs permanent errors, computes bounded exponential backoff with decorrelated random jitter to prevent retry storms ("thundering herd" problem), and routes exhausted or fatal jobs to a Dead-Letter Queue (DLQ) with administrative inspection, replay, and purge APIs.
+
+### 2. Why Are We Doing This?
+In distributed background systems, network blips, upstream rate limits, and server restarts are inevitable:
+- **The Blind Retry Hazard:** A naive queue retries every error 3 times with a fixed delay (e.g. 5 seconds). If the error is a permanent policy failure (e.g. Safety Engine `DENY` or invalid OAuth grant), retrying 3 times wastes compute, burns API quota, delays error alerting, and could corrupt data.
+- **The Thundering Herd Problem:** If Google or Gemini API recovers after a 30-second outage, hundreds of failed worker jobs using standard deterministic backoff ($2^t$) wake up at the exact same millisecond. They hammer the recovering API in synchronized lockstep, instantly triggering HTTP 429 quota exhaustion and knocking the upstream service back down.
+- **Queue Poisoning & Silent Drops:** Without a Dead-Letter Queue (DLQ), exhausted jobs either disappear silently from memory (data loss) or remain in the active queue repeatedly failing and starving other jobs (queue poisoning).
+
+### 3. How It Works Under the Hood
+
+#### A. Deterministic Error Classification Algorithm
+Errors are partitioned into two strict categories before determining retry mechanics:
+```
+                              [ Error Occurred ]
+                                       │
+                ┌──────────────────────┴──────────────────────┐
+                ▼                                             ▼
+       [ Transient Error ]                           [ Permanent Error ]
+  - ECONNRESET, ETIMEDOUT                       - Safety Engine DENY veto
+  - HTTP 429 Rate Limit                         - Zod validation errors
+  - HTTP 500/502/503/504                        - 401/403 Invalid Grant
+  - Socket / Network drop                       - Prisma P2002 Unique Constraint
+                │                                             │
+                ▼                                             ▼
+  [ Exponential Backoff + Jitter ]               [ Abort Retry Immediately (-1) ]
+  (Retry attempts 1..3)                          (Move directly to DLQ)
+```
+
+#### B. Bounded Decorrelated Jitter Mathematics
+To break lockstep retry synchronization, each delay combines exponential growth with uniform random decorrelation:
+$$\text{exponential} = \min(\text{maxDelay}, \text{baseDelay} \times \text{factor}^{\text{attempt}})$$
+$$\text{jitterMultiplier} = (1 - \text{jitterRatio}) + (\text{Math.random}() \times 2 \times \text{jitterRatio})$$
+$$\text{delay} = \min(\text{maxDelay}, \max(\text{floor}, \text{Math.round}(\text{exponential} \times \text{jitterMultiplier})))$$
+- With $\text{baseDelay} = 1000\text{ms}$ and $\text{jitterRatio} = 0.5$:
+  - Attempt 0: delay $\in [500\text{ms}, 1500\text{ms}]$.
+  - Attempt 1: delay $\in [1000\text{ms}, 3000\text{ms}]$.
+  - Attempt 2: delay $\in [2000\text{ms}, 6000\text{ms}]$.
+  - Attempt 3: delay $\in [4000\text{ms}, 12000\text{ms}]$.
+  - Bound: Never exceeds $\text{maxDelay} = 30000\text{ms}$.
+
+#### C. BullMQ Custom Backoff Hook (`-1` Immediate Abort)
+BullMQ allows defining a custom `backoffStrategy` on workers. If the error is classified as permanent:
+```javascript
+export function bullmqBackoffStrategy(attemptsMade, type, err) {
+  if (isPermanentError(err)) {
+    return -1; // BullMQ convention: -1 immediately moves job to FAILED state
+  }
+  return calculateBackoffWithJitter(attemptsMade);
+}
+```
+Returning `-1` tells BullMQ to abort immediately without wasting subsequent attempts.
+
+#### D. Dead-Letter Queue (DLQ) Architecture
+When a job fails all allowed attempts (or aborts on permanent error):
+1. **Worker Failure Hook:** `worker.on("failed")` intercepts the exhausted job.
+2. **Diagnostic Snapshot (`recordDeadLetterJob`):**
+   - Stores `{ id, queueName, jobId, jobName, payload, errorName, errorMessage, stackTrace, failedAt, attemptsMade, status: "DEAD_LETTER" }` in Redis (`dlq:records:<queue>:<jobId>` with 7-day TTL).
+   - Adds member to `dlq:index` sorted set indexed by failure timestamp for paginated querying.
+3. **Replay Engine (`replayFailedJob`):**
+   - Retrieves the job from BullMQ or Redis record, cleans up the DLQ entry, and re-enqueues it with fresh attempts.
+4. **Purge Engine (`purgeFailedJob`):**
+   - Permanently deletes the job from BullMQ and removes the Redis diagnostic record.
+
+### 4. Alternatives & Trade-offs
+| Strategy | Thundering Herd Protection | Resource Efficiency | Complexity | Verdict |
+| :--- | :--- | :--- | :--- | :--- |
+| **Fixed Interval (e.g. 5s)** | Zero (Synchronized collisions) | Poor (Retries permanent errors) | Low | Rejected: Fragile in production. |
+| **Pure Exponential Backoff** | Low (Still synchronized) | Moderate | Low | Rejected: All clients retry at $2^t$ together. |
+| **Exponential + Full Jitter** | **Maximum (Uniform distribution)** | High | Medium | **Winner**: Mathematically prevents server hammering. |
+| **InForge Hybrid + DLQ + BullMQ `-1`** | **Maximum** | **Extreme (Fails fast on DENY)** | Medium | **Winner**: Saves quota and captures diagnostics. |
+
+### 5. Failure Modes & Edge Cases
+- **Scenario 1: Redis Connection Drops During Worker Teardown**:
+  - If a worker fails a job during server shutdown, trying to write to Redis throws `Connection is closed`.
+  - *Defense*: Guard `if (isExhausted && !isShuttingDown)` prevents attempting DLQ writes when connections are closing.
+- **Scenario 2: Job Evicted from BullMQ Memory Before Admin Replay**:
+  - Free-tier Redis instances evict old jobs after memory pressure or completed TTLs.
+  - *Defense*: `replayFailedJob` checks both BullMQ memory AND the Redis DLQ snapshot. If BullMQ has already evicted the job, it seamlessly reconstructs the job from the Redis payload.
+
+### 6. Empirical Observations, Gotchas & Lessons Learned (Subphase 3.6)
+- **Gotcha 1: BullMQ Backoff Strategy Conventions**:
+  - BullMQ's worker backoff strategy function receives `(attemptsMade, type, err, job)`. Returning `-1` is a powerful convention to halt retries immediately for permanent errors (like Safety Engine `DENY`), moving the job directly to the failed set.
+- **Gotcha 2: Jitter Bounds Floor Clamping**:
+  - When calculating decorrelated jitter, multiplying by `(0.5 + Math.random())` can theoretically produce very small numbers if the multiplier is low and `baseDelay` is small. Clamping with `Math.max(floor, computed)` ensures retries always respect a minimum delay.
+- **Empirical Measurement**:
+  - Test 3.6 (`test-3.6-retry-dlq.js`) passed all 7 assertions in **5.49s–8.51s**, confirming that 100 jitter samples maintained bounded limits ($\le 10000\text{ms}$), permanent errors aborted with `-1`, and the DLQ summary, list, replay, and purge REST endpoints operated cleanly.
+
 
 ---
 
