@@ -408,10 +408,18 @@ export async function syncMailbox(accountId) {
  * @param {Object} params
  * @param {string} params.accountId - EmailAccount UUID
  * @param {string} [params.userId] - Authenticated User UUID
- * @param {string} [params.syncType="MANUAL"] - Synchronization trigger type (MANUAL, DELTA, INITIAL)
+ * @param {string} [params.syncType="MANUAL"] - Synchronization trigger type (MANUAL, DELTA, INITIAL, PUBSUB)
+ * @param {string|number} [params.historyId] - Optional Google historyId cursor hint
+ * @param {number} [params.priority] - Optional BullMQ priority (lower number = higher priority)
  * @returns {Promise<{ accountId: string, jobId?: string, status: string, isFallback?: boolean }>}
  */
-export async function enqueueSyncJob({ accountId, userId = null, syncType = "MANUAL" }) {
+export async function enqueueSyncJob({
+  accountId,
+  userId = null,
+  syncType = "MANUAL",
+  historyId = null,
+  priority = undefined,
+}) {
   if (!accountId || typeof accountId !== "string") {
     throw new Error("enqueueSyncJob: accountId is required.");
   }
@@ -429,16 +437,22 @@ export async function enqueueSyncJob({ accountId, userId = null, syncType = "MAN
     };
   }
 
+  const jobOptions = {
+    attempts: 3,
+    backoff: {
+      type: "exponential",
+      delay: 2000,
+    },
+  };
+
+  if (typeof priority === "number") {
+    jobOptions.priority = priority;
+  }
+
   const job = await syncQueue.add(
     "syncMailbox",
-    { accountId, userId, syncType },
-    {
-      attempts: 3,
-      backoff: {
-        type: "exponential",
-        delay: 2000,
-      },
-    }
+    { accountId, userId, syncType, historyId: historyId ? String(historyId) : null },
+    jobOptions
   );
 
   return {

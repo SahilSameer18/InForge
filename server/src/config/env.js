@@ -58,6 +58,7 @@ const envSchema = z.object({
   GCP_PROJECT_ID: z.string().optional(),
   PUBSUB_TOPIC: z.string().optional(),
   WEBHOOK_BASE_URL: z.string().optional(),
+  PUBSUB_VERIFICATION_TOKEN: z.string().optional(),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

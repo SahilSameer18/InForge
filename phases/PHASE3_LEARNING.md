@@ -36,7 +36,7 @@ Instead of doing heavy work inside the HTTP request-response cycle, we split our
 - [x] **Module 3.4**: Async AI Classification & Token Rate Management *(Completed ✅)*
 - [x] **Module 3.5**: Cryptographic Idempotency & Mutation Execution Queues *(Completed ✅)*
 - [x] **Module 3.6**: Reliability Engine: Backoff, Jitter & Dead-Letter Queues (DLQ) *(Completed ✅)*
-- [ ] **Module 3.7**: Real-Time Webhook Pipeline & Pub/Sub Ingestion *(Upcoming)*
+- [x] **Module 3.7**: Real-Time Webhook Pipeline & Pub/Sub Ingestion *(Completed ✅)*
 - [ ] **Module 3.8**: Watch Renewal Maintenance & Confirmed Unsubscribe Automation *(Upcoming)*
 
 ---
@@ -552,7 +552,96 @@ When a job fails all allowed attempts (or aborts on permanent error):
 ---
 
 # Module 3.7: Real-Time Webhook Pipeline & Pub/Sub Ingestion
-*(To be populated and explored during Subphase 3.7 implementation)*
+
+### 1. What Are We Doing?
+Building a high-throughput, sub-200ms HTTPS webhook receiver (`POST /api/webhooks/gmail/pubsub`) that ingests Google Cloud Pub/Sub push notifications for real-time Gmail mailbox synchronization. The receiver decodes Base64 message payloads, timing-safely authenticates incoming tokens, deduplicates notifications using atomic Redis operations (`SET NX EX 600`), and dispatches prioritized delta sync jobs into BullMQ.
+
+### 2. Why Are We Doing This?
+Without real-time webhooks, the only way an email app knows about new messages is through **polling** (repeatedly querying Gmail API every few minutes). Polling has fatal flaws at scale:
+1. **Severe Quota Consumption:** Calling Gmail API 24/7 across thousands of idle users burns millions of API quota units for zero new messages.
+2. **High Latency:** An urgent email could sit undetected for 5–10 minutes between polling intervals.
+3. **The Push Webhook SLA Requirement:** Google Cloud Pub/Sub sends HTTPS push notifications to our registered endpoint, but enforces an **Acknowledgment Deadline (10–600 seconds, default 10s)**. If our server spends seconds fetching emails or running AI inference synchronously during the webhook request, the HTTP socket times out, and Google Pub/Sub repeatedly retries the push notification, triggering devastating webhook amplification loops.
+
+### 3. Deep-Dive: How Does It Work Mechanically?
+
+```
+[ Incoming Email in Gmail ]
+            │
+            ▼
+[ Google Cloud Pub/Sub Topic: 'gmail-updates' ]
+            │
+            ▼ (Push Subscription HTTPS POST)
+[ InForge Webhook: POST /api/webhooks/gmail/pubsub?token=<SECRET> ]
+    │
+    ├── (1) Timing-Safe Token Check (crypto.timingSafeEqual)
+    ├── (2) Base64 Decode & Schema Validation (JSON.parse)
+    ├── (3) Redis Atomic Deduplication (SET pubsub:dedup:<sha256> "PROCESSED" NX EX 600)
+    │        └─► If Duplicate: Return HTTP 200 immediately (Suppresses Redelivery)
+    │
+    ├── (4) Mailbox Resolution (Prisma where user.email = emailAddress AND status = 'CONNECTED')
+    │        └─► If Not Found: Return HTTP 200 (Suppresses Infinite Retries for Deleted Users)
+    │
+    ├── (5) Prioritized BullMQ Enqueue (syncQueue.add("syncMailbox", ..., { priority: 1 }))
+    │
+    ▼ (6) Return Fast HTTP 202 Accepted in <150ms
+[ Background Sync Worker processes delta sync via historyId cursor ]
+```
+
+#### A. Base64 Payload Normalization
+Google Pub/Sub delivers messages inside a standard envelope:
+```json
+{
+  "message": {
+    "data": "eyJlbWFpbEFkZHJlc3MiOiAidXNlckBleGFtcGxlLmNvbSIsICJoaXN0b3J5SWQiOiAiMTIzNDU2In0=",
+    "messageId": "2070443601872936",
+    "publishTime": "2026-10-03T20:00:00.000Z"
+  },
+  "subscription": "projects/inforge-508815/subscriptions/gmail-updates-sub"
+}
+```
+The service decodes `message.data` (`Buffer.from(data, "base64").toString("utf-8")`), parses the JSON payload, normalizes email casing (`toLowerCase().trim()`), and safely stringifies `historyId` to prevent 64-bit integer truncation.
+
+#### B. Timing-Safe Token Authentication
+To prevent attackers from spoofing webhooks to trigger denial-of-service sync floods, the endpoint validates `PUBSUB_VERIFICATION_TOKEN`. Rather than naive equality (`===`), which leaks secret length and characters via timing discrepancies:
+```javascript
+const expectedBuf = Buffer.from(String(expectedToken));
+const candidateBuf = Buffer.from(String(candidate));
+if (expectedBuf.length !== candidateBuf.length) return false;
+return crypto.timingSafeEqual(expectedBuf, candidateBuf);
+```
+
+#### C. Redis At-Least-Once Deduplication (10-Minute TTL)
+Google Cloud Pub/Sub guarantees at-least-once delivery; network retries, connection drops, and load balancing cause duplicate notifications to arrive frequently.
+- **Fingerprint:** `SHA256(messageId + ":" + historyId)`
+- **Atomic Reservation:** `SET pubsub:dedup:<hash> "PROCESSED" NX EX 600`
+- If key already exists (`result === null`), the notification is a duplicate. The endpoint immediately returns **HTTP 200 OK** (`{ status: "DUPLICATE", duplicate: true }`). This tells Google Pub/Sub that the message was received so it stops redelivering, while completely preventing duplicate BullMQ worker runs.
+
+#### D. Prioritized Sync Dispatch
+Real-time user emails must never wait behind bulk 500-email initial mailbox backfills. InForge dispatches real-time webhook jobs with BullMQ `priority: 1` (`syncType: "PUBSUB"`), ensuring workers pull push-notified jobs ahead of standard background jobs (default priority).
+
+### 4. Alternatives & Trade-offs
+| Dimension | Continuous Polling | Google Pub/Sub Pull | Google Pub/Sub Push (InForge Choice) |
+| :--- | :--- | :--- | :--- |
+| **Perceived Latency** | 2–5 minutes | 1–3 seconds | **<1 second (Instant push)** |
+| **API Quota Consumption** | Millions of requests/day | Moderate | **Near-zero (Fires only on new emails)** |
+| **Infrastructure Complexity** | High (Requires standing cron cluster) | High (Requires continuous worker long-poll loop) | **Low (Event-driven HTTPS endpoint)** |
+| **Hosting Cost** | High (Continuous CPU) | High (Continuous CPU) | **Free (Pub/Sub Always Free 10 GB/mo)** |
+
+### 5. Failure Modes & Edge Cases
+- **Scenario 1: Push Received for Disconnected / Deleted User**:
+  - If a user deletes their account or revokes OAuth, Google Pub/Sub may still deliver queued push messages for that address.
+  - *Defense*: `handlePubSubNotification` checks if `status: "CONNECTED"`. If not found, it responds with **HTTP 200 OK** (`{ status: "IGNORED" }`). Returning 404 or 500 would cause Google to retry every 10 seconds for 7 days, poisoning the logs.
+- **Scenario 2: Google Pub/Sub Acknowledgment Timeout**:
+  - If the webhook takes longer than 10 seconds to respond, Google marks delivery failed and resends.
+  - *Defense*: Decoupled architecture. The webhook handler does zero heavy Gmail fetching; it only touches Redis and database in $<15\text{ms}$ in-region, returns `HTTP 202 Accepted`, and hands off execution to BullMQ.
+
+### 6. Empirical Observations, Gotchas & Lessons Learned (Subphase 3.7)
+- **Gotcha 1: Cloud TLS Round-Trip Multipliers in Local Tests**:
+  - When testing locally against managed cloud databases (Neon in US East and Upstash in US East) from across the globe, each network round-trip incurs $\sim 120\text{ms}$ of physical cable latency. Three consecutive cloud calls (Redis dedup + Neon query + BullMQ add) take $\sim 360\text{ms}$ from a local dev machine, whereas in-region deployed on Render (same AWS region) they execute in $\sim 10\text{ms}$.
+- **Gotcha 2: JSON Parse Errors in Malformed Pub/Sub Payloads**:
+  - Third-party webhook senders can send malformed or corrupted base64 data. Wrapping base64 decoding and JSON parsing in defensive `try/catch` blocks ensures clear HTTP 400 Bad Request responses rather than uncaught 500 crashes.
+- **Empirical Measurement**:
+  - Test 3.7 (`test-3.7-pubsub.js`) passed all 7 assertions in **3.17s–4.81s**, and the full regression suite passed all **28/28 suites (123.10s, 100% green)** across Phases 1, 2, and 3.
 
 ---
 

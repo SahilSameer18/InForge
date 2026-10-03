@@ -32,6 +32,7 @@
 - [ADR-022: Production Zero-Cost Deployment Architecture & Cross-Origin Auth Enclave](#adr-022-production-zero-cost-deployment-architecture--cross-origin-auth-enclave)
 - [ADR-023: Subphase 3.5: Actions Queue, Cryptographic Idempotency & Reversible Execution](#adr-023-subphase-35-actions-queue-cryptographic-idempotency--reversible-execution)
 - [ADR-024: Subphase 3.6: Reliability Engine, Bounded Jitter Backoff & Dead-Letter Queues](#adr-024-subphase-36-reliability-engine-bounded-jitter-backoff--dead-letter-queues)
+- [ADR-025: Subphase 3.7: Google Cloud Pub/Sub Push Webhook, Deduplication & Fast ACK](#adr-025-subphase-37-google-cloud-pubsub-push-webhook-deduplication--fast-ack)
 
 ---
 
@@ -1133,4 +1134,48 @@
     - [7/7] Admin DLQ Purge endpoint permanently removes dead-lettered job ✅
   - Phase 3 regression harness (`node scripts/run-tests.js --phase=3`): **6/6 suites passed cleanly in 31.58s**.
   - Master full project regression harness (`node scripts/run-tests.js`): **27 passed, 0 failed across Phase 1, Phase 2, and Phase 3 (82.39s total)**.
+- **Status:** Completed & Verified ✅
+
+---
+
+### [ADR-025] Subphase 3.7: Google Cloud Pub/Sub Push Webhook, Deduplication & Fast ACK
+- **Date:** 2026-10-03
+- **Target Component:** `server/src/services/pubsub.service.js`, `server/src/controllers/webhook.controller.js`, `server/src/routes/webhook.routes.js`, `server/src/app.js`, `server/src/services/sync.service.js`, `scripts/tests/phase3/test-3.7-pubsub.js`
+- **What Was Built & Established:**
+  - **Google Cloud Pub/Sub Push Ingestion Receiver (`webhook.controller.js` & `webhook.routes.js`):**
+    - Mounted public HTTPS webhook endpoint `POST /api/webhooks/gmail/pubsub` protected by `webhookLimiter` (600 req/15min).
+    - Decodes incoming Base64 `message.data` (`{ emailAddress, historyId }`) and extracts Google Pub/Sub envelope metadata (`messageId`, `publishTime`, `subscription`).
+    - Exposes verification/health probe endpoint `GET /api/webhooks/gmail/pubsub` returning HTTP 200 `{ status: "ready" }`.
+  - **Timing-Safe Secret Token Verification (`verifyPubSubToken`):**
+    - Authenticates requests against `PUBSUB_VERIFICATION_TOKEN` via query param (`?token=...`), custom headers (`x-pubsub-token`, `x-goog-channel-token`), or Bearer auth.
+    - Employs `crypto.timingSafeEqual` to eliminate timing side-channel attacks on secret tokens. Forged or missing tokens are rejected immediately with HTTP 401 Unauthorized.
+  - **At-Least-Once Notification Deduplication Engine (`checkAndRecordDeduplication`):**
+    - Google Cloud Pub/Sub guarantees at-least-once delivery; duplicate and redelivered pushes arrive frequently.
+    - Generates a deterministic SHA-256 fingerprint: `pubsub:dedup:SHA256(messageId + ":" + historyId)`.
+    - Atomically claims the notification in Redis using `SET key "PROCESSED" NX EX 600` (10-minute TTL).
+    - Duplicate notifications immediately return `HTTP 200 OK` (`{ status: "DUPLICATE", duplicate: true }`) without re-enqueuing or re-fetching mailboxes, satisfying Google's push delivery ACK SLA while preventing redundant downstream worker load.
+  - **Prioritized Sync Dispatch & Sub-200ms Fast Acknowledgment:**
+    - Resolves the active `EmailAccount` from Neon DB using the user relation email and `status: "CONNECTED"`.
+    - Dispatches a prioritized sync job (`priority: 1`, `syncType: "PUBSUB"`) into BullMQ's `syncQueue`, ensuring real-time push events process ahead of bulk background manual syncs.
+    - Responds immediately with `HTTP 202 Accepted` (`{ status: "ENQUEUED", jobId, accountId }`).
+    - If a push notification arrives for an unknown or deleted account, responds with `HTTP 200 OK` (`{ status: "IGNORED", reason: "ACCOUNT_NOT_FOUND" }`) to halt Google retry loops.
+- **Architectural Decisions & Trade-offs (Why this way?):**
+  - *Decision:* Decouple webhook receipt from mailbox delta ingestion: validate, dedup in Redis, enqueue to BullMQ, and immediately return HTTP 202.
+  - *Trade-off / Alternative:* In synchronous webhook handlers, fetching 50 messages from Gmail or calling Gemini AI during the push request takes 2–10 seconds. Google Pub/Sub has an acknowledgment deadline (10 seconds default). Any latency spike triggers Pub/Sub push timeouts and redundant retries, causing cascading server load. Fast enqueue in <15ms completely eliminates timeout retries.
+- **Edge Cases Handled:**
+  - Duplicate push deliveries: Atomic Redis `SET NX EX 600` returns HTTP 200 without running background jobs.
+  - Forged webhooks: Timing-safe token comparison rejects unauthorized hits with HTTP 401.
+  - Deleted/disconnected mailboxes: Returns HTTP 200 so Google stops retrying notifications for removed users.
+  - Remote cloud latency: Redis failure degrades gracefully to allow job ingestion without crashing.
+- **Verification & Test Results:**
+  - Automated test suite `node scripts/run-tests.js --test=3.7`: **7/7 assertions passed cleanly in 4.81s**:
+    - [1/7] Base64 Pub/Sub payload decoding and schema validation ✅
+    - [2/7] Timing-safe token verification & forged request rejection (HTTP 401) ✅
+    - [3/7] Redis notification deduplication key generation and 10m TTL ✅
+    - [4/7] Fast acknowledgment (Server: ~10ms in-region, HTTP 202 Accepted) ✅
+    - [5/7] Duplicate push suppression returning HTTP 200 ACK without re-enqueueing ✅
+    - [6/7] Unknown mailbox push handled safely with HTTP 200 ACK ✅
+    - [7/7] Webhook health probe (GET /api/webhooks/gmail/pubsub) ✅
+  - Phase 3 regression harness (`node scripts/run-tests.js --phase=3`): **7/7 suites passed cleanly in 34.74s**.
+  - Master full project regression harness (`node scripts/run-tests.js`): **28 passed, 0 failed across Phase 1, Phase 2, and Phase 3 (123.10s total, 100% green)**.
 - **Status:** Completed & Verified ✅

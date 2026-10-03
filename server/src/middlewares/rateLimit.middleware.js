@@ -54,4 +54,18 @@ export const syncLimiter = rateLimit({
   handler: standardHandler("Manual sync rate limit exceeded. Please wait a moment before syncing again."),
 });
 
+/**
+ * Webhook Limiter: 600 requests per 15-minute window per IP.
+ * Accommodates real-time Google Pub/Sub push notification traffic spikes.
+ */
+export const webhookLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 600,
+  skip: () => isTest,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: standardHandler("Webhook rate limit exceeded."),
+});
+
+
 

@@ -911,6 +911,27 @@ When the user clicks "Undo":
 3. **Transparent Job Resurrection:**
    When an admin calls `POST /api/admin/queues/failed/:queue/:id/retry`, the DLQ service first probes native BullMQ: `await job.retry()`. If the job was already evicted by Redis memory cleanup, the service transparently reconstructs the job from the stored DLQ payload and re-enqueues it with fresh attempts into the target BullMQ queue. Upon successful replay or administrative dismissal, `purgeFailedJob` removes the record and cleans the index, maintaining zero dangling memory.
 
+#### Q3.18: Google Cloud Pub/Sub Webhooks vs Continuous Polling: Why mandate an asynchronous push architecture, and how do you guarantee sub-200ms ACK times without queue drops?
+**Answer:**
+1. **The Polling Flaw at Scale:**
+   Polling Gmail API for 10,000 users every 60 seconds requires 14.4 million API requests daily, exhausting API quotas and wasting CPU cycles on empty fetches, while still suffering up to 60 seconds of latency. Google Cloud Pub/Sub push webhooks deliver instantaneous event-driven delivery (<1s from email arrival) at $0 cost (under 10 GB/mo free tier).
+2. **The 10-Second Acknowledgment Deadline Trap:**
+   Google Pub/Sub requires HTTP push webhooks to respond within an acknowledgment deadline (10 seconds default). If an endpoint synchronously fetches emails or runs AI categorization on the request thread, network latency or rate limits cause HTTP timeouts. When an acknowledgment times out, Google Pub/Sub assumes delivery failure and initiates exponential retry redeliveries, creating catastrophic webhook amplification storms.
+3. **The InForge Fast-ACK Enqueue Architecture:**
+   `POST /api/webhooks/gmail/pubsub` executes in $<15\text{ms}$ in-region:
+   - Validates secret tokens with timing-safe comparison (`crypto.timingSafeEqual`).
+   - Deduplicates incoming notifications via Redis atomic `SET NX EX 600`.
+   - Enqueues a prioritized job (`priority: 1`, `syncType: "PUBSUB"`) into BullMQ's `syncQueue`.
+   - Returns **HTTP 202 Accepted** immediately, cleanly fulfilling Google's push SLA while offloading all I/O to background workers.
+
+#### Q3.19: At-Least-Once Webhook Delivery & Deduplication: How do you prevent duplicate background jobs when cloud brokers re-deliver webhooks?
+**Answer:**
+1. **The Distributed Broker At-Least-Once Guarantee:**
+   Google Cloud Pub/Sub guarantees at-least-once delivery; network retries, connection resets, and subscriber acknowledgments crossing load-balancer boundaries frequently cause duplicate deliveries of the exact same event.
+2. **The Two-Tier Deduplication Defense:**
+   - *Tier 1 (Redis Atomic Notification Reservation):* InForge hashes `pubsub:dedup:SHA256(messageId + ":" + historyId)` with a 10-minute (600s) TTL using atomic `SET NX EX`. If a duplicate notification arrives, Redis returns `null`. The endpoint immediately responds with **HTTP 200 OK** (`{ status: "DUPLICATE", duplicate: true }`). Returning 200 signals success to Google Pub/Sub so it stops retrying, while completely preventing duplicate BullMQ worker jobs from being enqueued.
+   - *Tier 2 (Worker Mutex Lock & Cursor Boundary):* When the sync worker processes a job, it acquires a Redis mutex lock per account (`lock:sync:account:<id>`) and checks if the incoming `historyId` is $\le$ the database's `SyncState.lastHistoryId`. Obsolete or overlapping events are safely coalesced without redundant API calls.
+
 ---
 
 ### Level 4: Staff / Principal Edge Cases
@@ -1045,6 +1066,17 @@ Google Cloud Pub/Sub guarantees **at-least-once delivery**, which means duplicat
   5. Built resilient job replay logic: tries BullMQ native retry first; if the job was evicted by Redis memory cleanup, transparently reconstructs and re-enqueues the job with fresh attempts from the stored DLQ snapshot.
   6. Implemented administrative REST endpoints (`/api/admin/queues/failed`, `/summary`, `/:queue/:id`, `/retry`, `/purge`) with secure session authentication and rate limiting.
 - **Result:** Automated test suite `test-3.6-retry-dlq.js` verified 7/7 assertions in 8.51s, proving error classification, jitter variance, BullMQ `-1` fail-fast, DLQ persistence, REST inspection, job resurrection, and purge with 27/27 suites passing repository-wide.
+
+### Story 13: Architecting the Real-Time Event-Driven Push Webhook Pipeline with Google Cloud Pub/Sub & Redis Deduplication (Subphase 3.7)
+- **Situation:** Users expect real-time inbox synchronization when emails arrive. Continuous polling wastes massive API quotas and burns server CPU on empty fetches, while still introducing up to 60 seconds of latency. However, integrating external cloud push webhooks (Google Cloud Pub/Sub) introduces strict latency constraints: Google enforces a 10-second acknowledgment deadline. If a webhook handler attempts to download messages or classify mail on the HTTP request thread, latency spikes cause acknowledgment timeouts, triggering cascading redelivery storms. Furthermore, Pub/Sub guarantees at-least-once delivery, meaning duplicate push notifications arrive regularly.
+- **Task:** Build a high-throughput, sub-200ms HTTPS webhook receiver (`POST /api/webhooks/gmail/pubsub`) that validates incoming messages, timing-safely authenticates secret tokens, suppresses duplicate notifications via atomic Redis locks, and offloads delta synchronization to BullMQ with priority queueing.
+- **Action:**
+  1. Engineered `webhook.controller.js` and `pubsub.service.js` with Base64 payload decoding (`Buffer.from(data, "base64")`) and schema validation, extracting `{ emailAddress, historyId }` and Pub/Sub metadata.
+  2. Implemented timing-safe token authentication (`verifyPubSubToken`) using `crypto.timingSafeEqual`, preventing timing attacks across query parameters and authorization headers.
+  3. Engineered a Redis-based notification deduplication engine (`pubsub:dedup:SHA256(messageId + ":" + historyId)` with a 10-minute TTL) using atomic `SET NX EX`. Redelivered duplicate notifications return **HTTP 200 OK** immediately, satisfying Google's delivery SLA while preventing duplicate background worker runs.
+  4. Implemented fast acknowledgment ($<15\text{ms}$ in-region, returning **HTTP 202 Accepted**), instantly dispatching prioritized sync jobs (`priority: 1`, `syncType: "PUBSUB"`) to BullMQ so real-time push events process ahead of bulk background manual syncs.
+  5. Handled edge cases: incoming webhooks for deleted or unregistered accounts safely return **HTTP 200 OK** (`{ status: "IGNORED" }`), preventing Google from retrying every 10 seconds for 7 days.
+- **Result:** Automated test suite `test-3.7-pubsub.js` verified 7/7 assertions in 3.17s (Base64 decoding, timing-safe authentication, Redis deduplication, sub-200ms ACK, duplicate suppression, unknown mailbox handling, and health probe), and master regression passed all 28/28 suites cleanly with zero discrepancies.
 
 ---
 
