@@ -232,8 +232,8 @@ export default function CleanCenterPage() {
         </div>
       )}
 
-      {/* Single Action Toast */}
-      {feedback && (
+      {/* Single Action Toast (the batch summary replaces per-item messages) */}
+      {feedback && !batchFeedback && (
         <div
           role="status"
           className={`p-4 rounded-xl border flex items-center justify-between gap-3 animate-in fade-in ${
