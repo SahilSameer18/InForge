@@ -513,7 +513,18 @@ export async function lazyCheckThreadState(account, thread, clientOverride = nul
       return await prisma.replyThread.update({
         where: { id: thread.id },
         data: { checkedAt: new Date() },
-        include: { draft: true },
+        include: {
+          draft: true,
+          latestEmail: {
+            select: {
+              id: true,
+              subject: true,
+              sender: true,
+              snippet: true,
+              receivedAt: true,
+            },
+          },
+        },
       });
     }
 
@@ -528,14 +539,36 @@ export async function lazyCheckThreadState(account, thread, clientOverride = nul
           answeredAt: latestMsg.date || new Date(),
           checkedAt: new Date(),
         },
-        include: { draft: true },
+        include: {
+          draft: true,
+          latestEmail: {
+            select: {
+              id: true,
+              subject: true,
+              sender: true,
+              snippet: true,
+              receivedAt: true,
+            },
+          },
+        },
       });
     }
 
     return await prisma.replyThread.update({
       where: { id: thread.id },
       data: { checkedAt: new Date() },
-      include: { draft: true },
+      include: {
+        draft: true,
+        latestEmail: {
+          select: {
+            id: true,
+            subject: true,
+            sender: true,
+            snippet: true,
+            receivedAt: true,
+          },
+        },
+      },
     });
   } catch (err) {
     logger.warn(`[ReplyRadar] Lazy thread check failed for thread ${thread.threadId}: ${err.message}`);
@@ -652,7 +685,18 @@ export async function listReplyCandidates(
       lastInboundAt: { gte: new Date(Date.now() - candidateMaxAgeMs()) },
       ...(urgency ? { urgency } : {}),
     },
-    include: { draft: true },
+    include: {
+      draft: true,
+      latestEmail: {
+        select: {
+          id: true,
+          subject: true,
+          sender: true,
+          snippet: true,
+          receivedAt: true,
+        },
+      },
+    },
     orderBy: { lastInboundAt: "desc" },
     take: 100,
   });

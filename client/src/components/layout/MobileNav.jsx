@@ -1,10 +1,11 @@
 import { NavLink } from "react-router-dom";
-import { Inbox, ShieldAlert, History, Sliders, Settings } from "lucide-react";
+import { Inbox, ShieldAlert, Reply, History, Sliders, Settings } from "lucide-react";
 import { NAV_ITEMS } from "../../utils/constants.js";
 
 const ICON_MAP = {
   Inbox,
   ShieldAlert,
+  Reply,
   History,
   Sliders,
   Settings,
@@ -17,7 +18,7 @@ export default function MobileNav() {
       aria-label="Mobile Navigation"
       className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[var(--bg-primary)] border-t border-[var(--border-subtle)] safe-bottom backdrop-blur-md"
     >
-      <div className="grid grid-cols-5 items-center justify-around h-14">
+      <div className="grid grid-cols-6 items-center justify-around h-14">
         {NAV_ITEMS.map((item) => {
           const Icon = ICON_MAP[item.iconName] || Inbox;
 

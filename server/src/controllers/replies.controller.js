@@ -126,6 +126,15 @@ export async function getReplyThreadDetail(req, res, next) {
       },
       include: {
         draft: true,
+        latestEmail: {
+          select: {
+            id: true,
+            subject: true,
+            sender: true,
+            snippet: true,
+            receivedAt: true,
+          },
+        },
       },
     });
 

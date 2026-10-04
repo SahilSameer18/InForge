@@ -307,6 +307,18 @@ Why not feed every email directly to Gemini?
 | **Security & Enumeration** | High vulnerability (attacker enumerates `/api/accounts/1`, `/api/accounts/2`). | Secure (opaque 128-bit random space). | **Secure** (opaque, non-guessable collision-resistant string). | **CUID.** Prevents ID scraping and business volume leakage. |
 | **Horizontal Scalability** | Fails across multi-master or distributed database shards without central coordination. | Decentralized (can generate anywhere without collisions). | **Decentralized** (includes host fingerprint + process counter + timestamp + random entropy). | **CUID.** Can be generated in client, server, or database tier without collision risks. |
 | **URL Ergonomics** | Very short (e.g. `12345`). | Hyphenated 36-char string (e.g. `a3bb189e-8bf9-3888-9912-ace4e6543002`). | Clean alphanumeric string (e.g. `clx...`). | **CUID.** Cleaner, URL-safe, compact, and avoids UUID regex/hyphen parsing friction. |
+
+---
+
+### 3.6 AI Reply Strategy: Native Gmail Drafts (Rule 7) vs Autonomous Auto-Sending
+
+| Dimension | Autonomous AI Agent (Auto-Send) | Human-in-the-Loop Native Drafts (InForge) | Architectural Rationale |
+| :--- | :--- | :--- | :--- |
+| **Risk of Hallucination** | **Catastrophic.** An unreviewed AI hallucination or fabricated commitment is delivered directly to external contacts. | **Zero External Exposure.** The AI proposes text into native Gmail Drafts; the human inspects, edits, and presses Send. | **Rule 7 Invariant:** "AI-generated replies are never sent automatically." The platform only creates drafts via `users.drafts.create`. |
+| **Prompt Injection Surface** | An attacker can embed hidden instructions in incoming mail to exfiltrate data or commit fraud. | Even if injection succeeds, the injected text lands harmlessly inside an editable draft proposal. | Prompt injection cannot force an outbound network transmission. |
+| **Zero-Persistence Guarantee** | Typically stores generated mail or logs entire communication threads. | **Strict Body Purging.** Transient email body fetched on-demand (max 4,000 chars), draft body cleared upon save or dismissal. | Minimizes data breach liability; email bodies are never retained in PostgreSQL or logs. |
+| **State Polling vs WebSockets** | WebSockets add persistent connection state and edge firewall complexity. | **Bounded Async Polling.** Client initiates `POST /generate` (202 Accepted) and polls with backoff (2s $\to$ 4s). | Decouples HTTP request lifetime from heavy LLM token generation; edge workers never lock up. |
+
 ---
 
 ## Module 4: Distributed Concurrency, Reliability & Failure Modes

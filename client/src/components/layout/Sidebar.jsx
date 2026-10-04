@@ -3,6 +3,7 @@ import { NavLink } from "react-router-dom";
 import {
   Inbox,
   ShieldAlert,
+  Reply,
   History,
   Sliders,
   Settings,
@@ -15,6 +16,7 @@ import { NAV_ITEMS } from "../../utils/constants.js";
 const ICON_MAP = {
   Inbox,
   ShieldAlert,
+  Reply,
   History,
   Sliders,
   Settings,

@@ -15,6 +15,7 @@ import CleanCenterPage from "./pages/CleanCenterPage.jsx";
 import HistoryPage from "./pages/HistoryPage.jsx";
 import SafetyPage from "./pages/SafetyPage.jsx";
 import SettingsPage from "./pages/SettingsPage.jsx";
+import RepliesPage from "./pages/RepliesPage.jsx";
 
 export default function AppRoutes() {
   useDocumentTitle();
@@ -39,6 +40,7 @@ export default function AppRoutes() {
           <Route path="/triage" element={<TriagePage />} />
           <Route path="/clean" element={<CleanCenterPage />} />
           <Route path="/clean-center" element={<CleanCenterPage />} />
+          <Route path="/replies" element={<RepliesPage />} />
           <Route path="/history" element={<HistoryPage />} />
           <Route path="/safety" element={<SafetyPage />} />
           <Route path="/settings" element={<SettingsPage />} />

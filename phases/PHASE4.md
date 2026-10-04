@@ -254,7 +254,7 @@ Subphases 4.3, 4.4 and 4.6 do not depend on 4.2/4.5, so the analytics dashboard 
 
 ---
 
-### Subphase 4.5: Frontend Reply Radar Studio & AI Draft Composer UI
+### Subphase 4.5: Frontend Reply Radar Studio & AI Draft Composer UI [x]
 - **Objective**: Responsive UI to review urgent threads, generate/edit drafts, and save to Gmail.
 - **Files Involved**:
   - `client/src/api/replies.api.js`

@@ -1346,3 +1346,22 @@
 - **Live data repair:** `server/scripts/repair-live-data.mjs` (dry run by default). Lesson: the first apply hit Gmail's per-minute quota and treated failed fetches as "deleted", removing 50 cached rows. Fixed (a failed fetch never deletes) and the rows were restored with `scripts/reingest-missing.mjs`; the live account ended with 251 rows, repair idempotent. Action history for those 50 rows was lost (they were re-created).
 - **Verification:** new suites `4.4v` (8 sections, real HTTP) and `4.4c` (6 static client/deploy checks); stale UI-string assertions in 1.13/2.5/2.6 and analytics fixtures in 4.1/4.4 updated; measured every page at 320, 375, 414, 768, 1024, 1280, 1440, 1920 px: no horizontal overflow, no text under 12px, no touch target under 44px (excluding in-paragraph links), one `h1` per page.
 - **Status:** Completed & Verified ✅
+
+---
+
+### Subphase 4.5: Frontend Reply Radar Studio & AI Draft Composer UI
+- **Date:** 2026-10-04
+- **Target Component:** `client/src/api/replies.api.js`, `client/src/components/replies/{ReplyThreadCard,DraftEditorModal}.jsx`, `client/src/pages/RepliesPage.jsx`, `client/src/AppRoutes.jsx`, `client/src/hooks/useDocumentTitle.js`, `client/src/utils/constants.js`, `client/src/components/layout/{Sidebar,MobileNav}.jsx`, `scripts/tests/phase4/test-4.5-reply-ui.js`
+- **What Was Built:**
+  - Implemented `replies.api.js` client mapping all 5 REST endpoints (`GET /api/replies`, `GET /api/replies/:threadId`, `POST /generate`, `POST /save-draft`, `DELETE /dismiss`).
+  - Built `DraftEditorModal.jsx` featuring full WAI-ARIA modal accessibility (`role="dialog"`, `aria-modal="true"`, focus trap, Escape key dismiss), tone chips (`PROFESSIONAL`, `DIRECT`, `CASUAL`, `FORMAL`), asynchronous polling with backoff, editable draft subject/body, and prominent Rule 7 guarantee copy ("InForge never sends — you send it from Gmail.").
+  - Built `ReplyThreadCard.jsx` displaying urgency indicators (`CRITICAL`, `TODAY`, `THIS_WEEK`, `FLEXIBLE`), sender details, preview snippet, draft readiness badges, $\ge 44\text{px}$ touch targets, and zero sparkle icons.
+  - Built `RepliesPage.jsx` supporting filter chips, zero-CLS skeleton placeholders, responsive grid reflow, and zero React 19 `setState` cascades.
+  - Wired `/replies` route in `AppRoutes.jsx`, document titles in `useDocumentTitle.js`, and navigation links in desktop `Sidebar` and `MobileNav`.
+- **Verification & Test Results:**
+  - Automated suite `test-4.5-reply-ui.js` passed all 8/8 assertions cleanly in 7.45s (static audits + real HTTP server and mock Gmail).
+  - Client audit suite `test-4.4c-client-audit.js` passed all 6/6 sections cleanly (13 routes verified).
+  - Client production build `npm run build` and `npm run lint` both passed with 0 errors and 0 warnings.
+  - Phase 4 regression test suite (`node scripts/run-tests.js --phase=4`) passed all 8 suites 100% green (195.23s total).
+- **Status:** Completed & Verified ✅
+

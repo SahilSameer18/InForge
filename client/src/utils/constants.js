@@ -16,6 +16,12 @@ export const NAV_ITEMS = [
     iconName: "ShieldAlert",
   },
   {
+    id: "replies",
+    label: "Reply Radar",
+    path: "/replies",
+    iconName: "Reply",
+  },
+  {
     id: "history",
     label: "History",
     path: "/history",

@@ -13,6 +13,7 @@ export const ROUTE_TITLES = {
   "/triage": "Review suggestions",
   "/clean": "Clean Center",
   "/clean-center": "Clean Center",
+  "/replies": "Reply Radar",
   "/history": "Action history",
   "/safety": "Safety rules",
   "/settings": "Settings",
