@@ -10,8 +10,11 @@ import Footer from "../components/layout/Footer.jsx";
 export function PublicLayout() {
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)] transition-colors selection:bg-[var(--accent-primary-subtle)] selection:text-[var(--accent-primary)]">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
       <Navbar />
-      <main className="flex-1 w-full">
+      <main id="main-content" tabIndex={-1} className="flex-1 w-full focus:outline-none">
         <Outlet />
       </main>
       <Footer />

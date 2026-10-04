@@ -1,4 +1,5 @@
 import { Routes, Route } from "react-router-dom";
+import useDocumentTitle from "./hooks/useDocumentTitle.js";
 import PublicLayout from "./routes/PublicLayout.jsx";
 import ProtectedRoute from "./routes/ProtectedRoute.jsx";
 import AppLayout from "./AppLayout.jsx";
@@ -16,6 +17,7 @@ import SafetyPage from "./pages/SafetyPage.jsx";
 import SettingsPage from "./pages/SettingsPage.jsx";
 
 export default function AppRoutes() {
+  useDocumentTitle();
   return (
     <Routes>
       {/* Public Marketing Zone */}
@@ -45,6 +47,5 @@ export default function AppRoutes() {
     </Routes>
   );
 }
-
 
 

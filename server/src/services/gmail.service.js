@@ -2,6 +2,28 @@ import prisma from "../lib/prisma.js";
 import { encrypt, decrypt } from "./crypto.service.js";
 import { getOAuth2Client } from "./googleOAuth.service.js";
 import { isPermanentError, isRateLimitError } from "../utils/retryStrategy.js";
+import { decodeHtmlEntities } from "../utils/text.js";
+
+/**
+ * Labels that mean a message is not inbound mail InForge should triage.
+ * - DRAFT: the user's own unsent drafts (including drafts InForge itself saved)
+ * - SPAM / TRASH: the user already discarded it
+ * - SENT: mail the user wrote — kept only when it also sits in the INBOX (e.g. a message sent to self)
+ */
+const NON_INGESTIBLE_LABELS = ["DRAFT", "SPAM", "TRASH"];
+
+/**
+ * Decides whether a Gmail message belongs in InForge's mailbox view.
+ *
+ * @param {string[]|null|undefined} labelIds - Full Gmail label set of the message
+ * @returns {boolean}
+ */
+export function shouldIngestMessage(labelIds) {
+  const labels = Array.isArray(labelIds) ? labelIds : [];
+  if (labels.some((label) => NON_INGESTIBLE_LABELS.includes(label))) return false;
+  if (labels.includes("SENT") && !labels.includes("INBOX")) return false;
+  return true;
+}
 
 const GMAIL_BASE_URL = "https://gmail.googleapis.com/gmail/v1/users/me";
 
@@ -338,7 +360,7 @@ export async function fetchMessageBatch(client, messageIds, accountId = null, co
         const rawListUnsubscribe = findHeader(headers, "List-Unsubscribe");
         const rawPrecedence = findHeader(headers, "Precedence");
 
-        const decodedSubject = decodeMimeWord(rawSubject);
+        const decodedSubject = decodeHtmlEntities(decodeMimeWord(rawSubject));
         const { sender, senderDomain } = parseSenderDetails(rawFrom);
 
         const internalDateMs = data.internalDate ? parseInt(data.internalDate, 10) : Date.now();
@@ -346,7 +368,7 @@ export async function fetchMessageBatch(client, messageIds, accountId = null, co
         return {
           id: data.id,
           threadId: data.threadId || data.id,
-          snippet: data.snippet || "",
+          snippet: decodeHtmlEntities(data.snippet || ""),
           historyId: data.historyId || null,
           labels: Array.isArray(data.labelIds) ? data.labelIds : [],
           receivedAt: new Date(internalDateMs),

@@ -59,7 +59,7 @@ export function Navbar() {
           <span className="font-display font-bold text-xl tracking-tight text-[var(--text-primary)]">
             InForge
           </span>
-          <span className="tag-notch hidden sm:inline-flex px-2 py-0.5 text-[10px] font-mono bg-[var(--steel-subtle)] text-[var(--steel)] border border-[var(--border-subtle)]">
+          <span className="tag-notch hidden sm:inline-flex px-2 py-0.5 text-xs font-mono bg-[var(--steel-subtle)] text-[var(--steel)] border border-[var(--border-subtle)]">
             v1.0
           </span>
         </Link>

@@ -115,7 +115,7 @@ export default function PolicyToggleCard({
               <h3 className="font-display font-semibold text-base text-[var(--text-primary)]">
                 {meta.label}
               </h3>
-              <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded border border-red-500/30 bg-red-500/10 text-red-400">
+              <span className="font-mono text-xs font-bold px-2 py-0.5 rounded border border-red-500/30 bg-red-500/10 text-red-400">
                 {meta.risk} RISK
               </span>
             </div>
@@ -155,7 +155,7 @@ export default function PolicyToggleCard({
           <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-[var(--brass)]" />
           <span className="leading-relaxed">
             <strong>Rule 1 Invariant Active:</strong> The Safety Engine will automatically veto
-            (<code className="font-mono font-bold text-[11px]">DENY</code>) any attempt to delete or archive
+            (<code className="font-mono font-bold text-xs">DENY</code>) any attempt to delete or archive
             emails in this category unless explicitly approved.
           </span>
         </div>
@@ -214,7 +214,7 @@ export default function PolicyToggleCard({
               <Lock className="w-3.5 h-3.5 text-red-400 shrink-0" />
               <span>Permanent Deletion (TRASH)</span>
             </div>
-            <span className="font-mono text-[10px] font-bold text-red-400 px-1.5 py-0.5 rounded bg-red-500/10 border border-red-500/20 shrink-0">
+            <span className="font-mono text-xs font-bold text-red-400 px-1.5 py-0.5 rounded bg-red-500/10 border border-red-500/20 shrink-0">
               FORBIDDEN (Rule 2)
             </span>
           </div>

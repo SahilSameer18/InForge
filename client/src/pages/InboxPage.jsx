@@ -99,14 +99,14 @@ export default function InboxPage() {
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Search sender, subject..."
               aria-label="Search emails"
-              className="w-full bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-subtle)] focus:border-[var(--accent-primary)] rounded-xl pl-9 pr-8 py-2 text-xs font-body focus:outline-none transition-colors placeholder:text-[var(--text-muted)]"
+              className="w-full bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-subtle)] focus:border-[var(--accent-primary)] rounded-xl pl-9 pr-11 py-2 min-h-[44px] text-xs font-body focus:outline-none transition-colors placeholder:text-[var(--text-muted)]"
             />
             {searchInput && (
               <button
                 type="button"
                 onClick={handleClearSearch}
                 aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                className="absolute right-0 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -143,7 +143,7 @@ export default function InboxPage() {
         />
 
         {lastSyncedAt && (
-          <div className="hidden sm:flex items-center gap-1.5 font-mono text-[11px] text-[var(--text-muted)] shrink-0">
+          <div className="hidden sm:flex items-center gap-1.5 font-mono text-xs text-[var(--text-muted)] shrink-0">
             <span>Updated {new Date(lastSyncedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
           </div>
         )}

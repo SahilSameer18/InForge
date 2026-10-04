@@ -13,7 +13,7 @@ import { Skeleton } from "../components/ui/Skeleton.jsx";
 import Button from "../components/ui/Button.jsx";
 
 /**
- * Page: SafetyCenterPage.jsx (Subphase 2.7)
+ * Page: SafetyCenterPage.jsx
  *
  * Dedicated control plane for configuring protected categories, confidence
  * gating thresholds, and allowed action mutations while preserving Rule 1/Rule 2
@@ -36,19 +36,11 @@ export default function SafetyCenterPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--border-subtle)]">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-xs text-[var(--brass)] font-semibold uppercase tracking-wider">
-              Deterministic Safety Engine
-            </span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-medium border border-[var(--brass)]/30 bg-[var(--brass-subtle)] text-[var(--brass)]">
-              Subphase 2.7
-            </span>
-          </div>
-          <h1 className="font-display font-bold text-2xl sm:text-3xl text-[var(--text-primary)] tracking-tight mt-1">
-            Safety Center & Policy Management
+          <h1 className="font-display font-bold text-2xl sm:text-3xl text-[var(--text-primary)] tracking-tight">
+            Safety rules
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
-            Configure protected categories, confidence thresholds, and action boundaries.
+            Choose which mail is protected and how confident a suggestion must be before it can be approved quickly.
           </p>
         </div>
 
@@ -114,14 +106,14 @@ export default function SafetyCenterPage() {
           <div className="p-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="font-mono text-xs font-bold text-[var(--brass)]">Rule 1</span>
-              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[var(--brass-subtle)] text-[var(--brass)] font-semibold">
+              <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-[var(--brass-subtle)] text-[var(--brass)] font-semibold">
                 IMMUNITY
               </span>
             </div>
             <h3 className="font-display font-semibold text-xs text-[var(--text-primary)]">
               Category Protection Shield
             </h3>
-            <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
               Protected emails (banking, 2FA, legal) are immune to automated archival or deletion.
             </p>
           </div>
@@ -130,7 +122,7 @@ export default function SafetyCenterPage() {
           <div className="p-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="font-mono text-xs font-bold text-red-400">Rule 2</span>
-              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-red-500/10 text-red-400 font-semibold">
+              <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-red-500/10 text-red-400 font-semibold">
                 FORBIDDEN
               </span>
             </div>
@@ -138,7 +130,7 @@ export default function SafetyCenterPage() {
               <span>TRASH Prohibition</span>
               <Lock className="w-3 h-3 text-red-400" />
             </h3>
-            <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
               Permanent message deletion is strictly refused by the backend API and cannot be enabled.
             </p>
           </div>
@@ -147,15 +139,15 @@ export default function SafetyCenterPage() {
           <div className="p-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="font-mono text-xs font-bold text-[var(--accent-primary)]">Rule 3</span>
-              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[var(--accent-primary-subtle)] text-[var(--accent-primary)] font-semibold">
+              <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-[var(--accent-primary-subtle)] text-[var(--accent-primary)] font-semibold">
                 FAIL-CLOSED
               </span>
             </div>
             <h3 className="font-display font-semibold text-xs text-[var(--text-primary)]">
               CRITICAL Risk Veto
             </h3>
-            <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
-              Any email evaluated with a CRITICAL risk level immediately receives a <code className="font-mono text-[10px]">DENY</code> veto.
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+              Any email evaluated with a CRITICAL risk level immediately receives a <code className="font-mono text-xs">DENY</code> veto.
             </p>
           </div>
         </div>

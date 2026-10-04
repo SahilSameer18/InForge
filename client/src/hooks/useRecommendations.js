@@ -124,13 +124,14 @@ export function useRecommendations(initialStatus = "PROPOSED", initialDecision =
    * Approves a proposal with optimistic UI update and server execution.
    *
    * @param {string} proposalId
+   * @returns {Promise<{ok: boolean, error?: string}>} so batch callers can count real outcomes
    */
   const approve = useCallback(
     async (proposalId) => {
-      if (!proposalId || actionInProgressId) return;
+      if (!proposalId || actionInProgressId) return { ok: false, error: "Another action is in progress." };
 
       const target = recommendations.find((r) => r.id === proposalId);
-      if (!target) return;
+      if (!target) return { ok: false, error: "Proposal not found." };
 
       // Invariant guard: DENY cannot be approved
       if (target.decision === "DENY") {
@@ -138,7 +139,7 @@ export function useRecommendations(initialStatus = "PROPOSED", initialDecision =
           type: "error",
           message: "Vetoed by Safety Engine: Rule 1 invariant protects this email from automated actions.",
         });
-        return;
+        return { ok: false, error: "Blocked by the Safety Engine." };
       }
 
       // Optimistic removal from active review list
@@ -156,13 +157,13 @@ export function useRecommendations(initialStatus = "PROPOSED", initialDecision =
           emailSubject: target.email?.subject || "Email",
           auditLog: result?.auditLog,
         });
+        return { ok: true };
       } catch (err) {
         // Rollback optimistic removal on error
         setRecommendations(previousList);
-        setFeedback({
-          type: "error",
-          message: extractError(err, "Failed to approve proposal. It may have already been processed."),
-        });
+        const message = extractError(err, "Failed to approve proposal. It may have already been processed.");
+        setFeedback({ type: "error", message });
+        return { ok: false, error: message };
       } finally {
         setActionInProgressId(null);
       }

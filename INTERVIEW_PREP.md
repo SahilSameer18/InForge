@@ -1203,6 +1203,14 @@ Google Cloud Pub/Sub guarantees **at-least-once delivery**, which means duplicat
   4. **Semantics fixed, not just code:** BullMQ ignores `add()` for a retained job id, so "regenerate" silently did nothing; a finished job is now removed before re-adding, transient AI failures throw so BullMQ retries them, and the daily quota is reserved atomically.
 - **Result:** Both the original and the real-path suites are green; I can state precisely which classes of bug each kind of test catches and why wiring needs a test that goes through the real queue.
 
+### Story 19: A Live Audit Found What 35 Green Suites Did Not (Gmail Deltas, Honest Copy, My Own Repair Bug)
+- **Situation:** With the app deployed, I ran a real end-to-end audit (real Google sign-in, real Gmail push). Every suite was green, yet messages vanished from the Inbox view, drafts showed up as mail, and the UI claimed a read-only scope it did not have.
+- **Root cause:** Gmail history events carry only the label *delta* in `labelIds`; the full set is on `message.labelIds`. We overwrote the stored labels with the delta. Mock-based tests had never produced a real delta event.
+- **Action:** Fixed at the shared point (one pure `collectHistoryChanges`, one `shouldIngestMessage`), made claims come from one constant, and added tests that feed real event shapes.
+- **Lesson I own:** my one-off repair script treated a failed fetch (Gmail quota) as "message deleted" and removed 50 cached rows. I caught it from the before/after counts, made failures never delete, and restored the rows. Rule: a data-repair tool must treat "could not verify" as "do nothing", and dry-run output should be read before `--apply`.
+- **Interview angle:** green tests prove the paths you modelled; live traffic proves the rest. Idempotent, dry-run-first repair scripts and a restore point are not optional.
+
+
 ---
 
 ## Module 8: Living Document Maintenance Protocol

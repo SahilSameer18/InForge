@@ -185,7 +185,7 @@ export async function run() {
   assert.ok(barContent.includes('aria-label="Batch Actions"'), 'BatchActionBar must declare aria-label="Batch Actions"');
   assert.ok(barContent.includes("min-h-[44px]"), "BatchActionBar must provide >=44px touch targets");
   assert.ok(barContent.includes("stamp-press"), "BatchActionBar buttons must implement .stamp-press tactile feedback");
-  assert.ok(barContent.includes("Inspect Dry-Run"), "BatchActionBar must expose Dry-Run trigger");
+  assert.ok(barContent.includes("Preview changes"), "BatchActionBar must expose the dry-run preview trigger");
   console.log("  [4/7] BatchActionBar touch targets (>=44px), ARIA region & triggers: PASSED");
 
   // =========================================================================

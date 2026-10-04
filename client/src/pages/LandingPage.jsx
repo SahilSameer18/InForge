@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { SCOPE_LABEL } from "../constants/permissions.js";
 import {
   ShieldCheck,
   Zap,
@@ -32,7 +33,7 @@ export function LandingPage() {
             {/* Core Invariant — small nameplate mark, not a kicker pill */}
             <div className="flex items-center gap-3">
               <span className="font-display italic text-5xl leading-none text-[var(--accent-primary)]/25 select-none" aria-hidden="true">§1</span>
-              <span className="font-mono text-[11px] tracking-[0.15em] uppercase text-[var(--text-muted)]">
+              <span className="font-mono text-xs tracking-[0.15em] uppercase text-[var(--text-muted)]">
                 Deterministic Safety Precedence
               </span>
             </div>
@@ -45,7 +46,7 @@ export function LandingPage() {
 
             {/* Subtitle */}
             <p className="font-body text-base sm:text-lg text-[var(--text-secondary)] max-w-2xl leading-relaxed">
-              Production-grade Gmail safety and automated triage. Eliminate non-urgent email noise with zero hallucinations, zero persistent body storage, and zero risk of accidental email loss.
+              Gmail triage where the AI only suggests. Fixed safety rules decide what is allowed, nothing changes until you approve it, and email bodies are never stored.
             </p>
 
             {/* Call-to-Action Buttons */}
@@ -79,15 +80,15 @@ export function LandingPage() {
 
             {/* Security Invariants — stamped tags, not a plain dot-separated text row */}
             <div className="pt-4 flex flex-wrap items-center gap-2.5">
-              <span className="tag-notch inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono border border-[var(--steel)]/30 bg-[var(--steel-subtle)] text-[var(--steel)]">
+              <span className="tag-notch inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-mono border border-[var(--steel)]/30 bg-[var(--steel-subtle)] text-[var(--steel)]">
                 <Lock className="w-3 h-3" />
                 Zero-Persistence Bodies
               </span>
-              <span className="tag-notch inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono border border-[var(--steel)]/30 bg-[var(--steel-subtle)] text-[var(--steel)]">
+              <span className="tag-notch inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-mono border border-[var(--steel)]/30 bg-[var(--steel-subtle)] text-[var(--steel)]">
                 <ShieldCheck className="w-3 h-3" />
-                gmail.readonly
+                No permanent delete
               </span>
-              <span className="tag-notch inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono border border-[var(--steel)]/30 bg-[var(--steel-subtle)] text-[var(--steel)]">
+              <span className="tag-notch inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-mono border border-[var(--steel)]/30 bg-[var(--steel-subtle)] text-[var(--steel)]">
                 <CheckCircle2 className="w-3 h-3" />
                 AES-256-GCM
               </span>
@@ -99,7 +100,7 @@ export function LandingPage() {
 
           {/* Right Column: Safety Spec Nameplate — replaces the generic product screenshot */}
           <div className="pt-10 lg:pt-1 mt-10 lg:mt-0 border-t lg:border-t-0 border-[var(--border-subtle)] reveal-enter reveal-delay-1">
-            <span className="font-mono text-[10.5px] tracking-[0.15em] uppercase text-[var(--text-muted)] block mb-4">
+            <span className="font-mono text-xs tracking-[0.15em] uppercase text-[var(--text-muted)] block mb-4">
               Nameplate — Safety Spec
             </span>
             <div className="divide-y divide-[var(--border-subtle)]">
@@ -113,11 +114,11 @@ export function LandingPage() {
               </div>
               <div className="flex items-center justify-between py-3.5 text-sm">
                 <span className="text-[var(--text-muted)]">03 — Scope</span>
-                <span className="font-mono text-xs text-[var(--text-primary)]">gmail.readonly</span>
+                <span className="font-mono text-xs text-[var(--text-primary)]">{SCOPE_LABEL}</span>
               </div>
               <div className="flex items-center justify-between py-3.5 text-sm">
                 <span className="text-[var(--text-muted)]">04 — Status</span>
-                <span className="font-mono text-xs text-[var(--accent-primary)]">Guaranteed</span>
+                <span className="font-mono text-xs text-[var(--accent-primary)]">Enforced in code</span>
               </div>
             </div>
           </div>
@@ -159,7 +160,7 @@ export function LandingPage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* Card 1: Protected */}
           <div className="triage-card p-6 space-y-4 reveal-enter">
-            <span className="font-mono text-[10px] tracking-wider uppercase text-[var(--steel)]">Rule 1 — Absolute</span>
+            <span className="font-mono text-xs tracking-wider uppercase text-[var(--steel)]">Rule 1 — Absolute</span>
             <div className="flex items-center justify-between">
               <span className="font-mono text-xs text-[var(--text-secondary)]">Chase Bank</span>
               <Badge category="PROTECTED" protectedCategory="FINANCIAL" isProtected={true} />
@@ -167,14 +168,14 @@ export function LandingPage() {
             <h3 className="font-display font-medium text-sm text-[var(--text-primary)]">
               Wire Transfer Confirmation #89421
             </h3>
-            <p className="font-mono text-[11px] text-[var(--steel)] leading-relaxed">
+            <p className="font-mono text-xs text-[var(--steel)] leading-relaxed">
               Rule 1 Active: Guaranteed protection against automated archival or modification.
             </p>
           </div>
 
           {/* Card 2: Receipt */}
           <div className="triage-card p-6 space-y-4 reveal-enter reveal-delay-1">
-            <span className="font-mono text-[10px] tracking-wider uppercase text-[var(--text-muted)]">Rule 2 — Auto-Tag</span>
+            <span className="font-mono text-xs tracking-wider uppercase text-[var(--text-muted)]">Rule 2 — Auto-Tag</span>
             <div className="flex items-center justify-between">
               <span className="font-mono text-xs text-[var(--text-muted)]">Stripe Billing</span>
               <Badge category="RECEIPT" />
@@ -182,14 +183,14 @@ export function LandingPage() {
             <h3 className="font-display font-medium text-sm text-[var(--text-primary)]">
               Your Monthly Invoice for Cloud Services
             </h3>
-            <p className="font-body text-[11px] text-[var(--text-secondary)] leading-relaxed">
+            <p className="font-body text-xs text-[var(--text-secondary)] leading-relaxed">
               Order identifiers & payment receipts tagged automatically for accounting workflows.
             </p>
           </div>
 
           {/* Card 3: Newsletter */}
           <div className="triage-card p-6 space-y-4 reveal-enter reveal-delay-2">
-            <span className="font-mono text-[10px] tracking-wider uppercase text-[var(--text-muted)]">Rule 3 — Triage Candidate</span>
+            <span className="font-mono text-xs tracking-wider uppercase text-[var(--text-muted)]">Rule 3 — Triage Candidate</span>
             <div className="flex items-center justify-between">
               <span className="font-mono text-xs text-[var(--text-muted)]">Substack Dispatch</span>
               <Badge category="NEWSLETTER" />
@@ -197,7 +198,7 @@ export function LandingPage() {
             <h3 className="font-display font-medium text-sm text-[var(--text-primary)]">
               The Engineering Weekly #142
             </h3>
-            <p className="font-body text-[11px] text-[var(--text-secondary)] leading-relaxed">
+            <p className="font-body text-xs text-[var(--text-secondary)] leading-relaxed">
               Verified via List-Unsubscribe RFC header. Safe candidate for 1-click bulk triage.
             </p>
           </div>
@@ -292,10 +293,10 @@ export function LandingPage() {
 
           <div className="space-y-2 max-w-xl mx-auto">
             <h2 className="font-display text-2xl sm:text-4xl font-bold text-[var(--text-primary)] tracking-tight">
-              Ready to Forge a Safer Inbox?
+              Ready to try it?
             </h2>
             <p className="font-body text-xs sm:text-sm text-[var(--text-secondary)]">
-              Connect your primary Gmail account with least-privilege read-only permissions and experience deterministic mailbox clarity.
+              Connect your Gmail account. InForge can label and archive, never deletes, and never sends mail on its own.
             </p>
           </div>
 

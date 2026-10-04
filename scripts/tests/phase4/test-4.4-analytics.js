@@ -417,8 +417,12 @@ export async function run() {
     );
 
     assert.ok(summaryResponse.success, "Summary response must be success");
-    assert.ok(summaryResponse.data.summary.totalReceived >= 6);
-    assert.ok(summaryResponse.data.summary.totalNewsletters >= 3);
+    // Lifetime figures are computed from live rows, so they must equal the real counts.
+    const liveTotal = await prisma.emailRecord.count({ where: { accountId: accountA.id } });
+    const liveNewsletters = await prisma.emailRecord.count({ where: { accountId: accountA.id, category: "NEWSLETTER" } });
+    assert.equal(summaryResponse.data.summary.totalReceived, liveTotal);
+    assert.ok(liveTotal >= 6);
+    assert.equal(summaryResponse.data.summary.totalNewsletters, liveNewsletters);
     assert.ok(summaryResponse.data.summary.totalTimeSavedSeconds >= 90);
     console.log("  [8/9] REST API endpoints (GET /api/analytics/weekly & summary): PASSED");
 

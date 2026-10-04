@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { SCOPE_LABEL, PERMISSIONS_SUMMARY } from "../constants/permissions.js";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import {
   Flame,
@@ -74,15 +75,15 @@ export default function LoginPage() {
               <span className="font-display font-semibold text-lg tracking-tight text-[var(--text-primary)]">
                 InForge
               </span>
-              <span className="font-mono text-[10px] uppercase tracking-widest text-[var(--text-muted)]">
+              <span className="font-mono text-xs uppercase tracking-widest text-[var(--text-muted)]">
                 Deterministic Mailbox Safety
               </span>
             </div>
           </Link>
 
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[11px] font-mono text-[var(--text-secondary)]">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-primary)] text-xs font-mono text-[var(--text-secondary)]">
             <span className="w-1.5 h-1.5 rounded-full bg-[var(--steel)]" />
-            <span>Read-only token scope</span>
+            <span>Never deletes mail</span>
           </div>
         </div>
 
@@ -96,8 +97,8 @@ export default function LoginPage() {
               <span className="text-[var(--accent-primary)]">The deterministic engine</span> disposes.
             </h2>
             <p className="font-body text-sm text-[var(--text-secondary)] leading-relaxed">
-              InForge isolates your Gmail stream with read-only tokens. Neural models categorize
-              and suggest triage actions, but hardcoded safety policies hold absolute veto power.
+              Gemini suggests triage actions, but fixed safety rules can block any of them,
+              and nothing changes in Gmail until you approve it.
             </p>
           </div>
 
@@ -108,14 +109,14 @@ export default function LoginPage() {
                 <span className="w-2 h-2 rounded-full bg-[var(--steel)]" />
                 STREAM TRIAGE PREVIEW
               </span>
-              <span className="px-2 py-0.5 rounded bg-[var(--bg-secondary)] border border-[var(--border-subtle)] text-[10.5px] text-[var(--text-muted)]">
-                gmail.readonly
+              <span className="px-2 py-0.5 rounded bg-[var(--bg-secondary)] border border-[var(--border-subtle)] text-xs text-[var(--text-muted)]">
+                {SCOPE_LABEL}
               </span>
             </div>
 
             {/* Email Ingestion Mock */}
             <div className="p-3 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-subtle)] space-y-2 text-xs">
-              <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+              <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
                 <span className="flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
                   <Mail className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
                   Stripe &lt;notifications@stripe.com&gt;
@@ -125,7 +126,7 @@ export default function LoginPage() {
               <div className="font-medium text-[var(--text-primary)]">
                 Monthly Payout & Statement Available (#INV-8492)
               </div>
-              <div className="flex items-center gap-2 pt-1 font-mono text-[10.5px]">
+              <div className="flex items-center gap-2 pt-1 font-mono text-xs">
                 <span className="px-1.5 py-0.5 rounded bg-[var(--steel-subtle)] text-[var(--steel)] font-semibold">
                   RECEIPT (98.2%)
                 </span>
@@ -138,19 +139,19 @@ export default function LoginPage() {
             {/* Three Pipeline Milestones */}
             <div className="grid grid-cols-3 gap-2.5 pt-1 text-center font-mono">
               <div className="p-2.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-subtle)] space-y-1">
-                <div className="text-[10px] uppercase text-[var(--text-muted)]">Step 1</div>
+                <div className="text-xs uppercase text-[var(--text-muted)]">Step 1</div>
                 <div className="text-xs font-bold text-[var(--text-primary)]">Inspect</div>
-                <div className="text-[10.5px] text-[var(--text-secondary)]">Headers only</div>
+                <div className="text-xs text-[var(--text-secondary)]">Headers only</div>
               </div>
               <div className="p-2.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-subtle)] space-y-1">
-                <div className="text-[10px] uppercase text-[var(--text-muted)]">Step 2</div>
+                <div className="text-xs uppercase text-[var(--text-muted)]">Step 2</div>
                 <div className="text-xs font-bold text-[var(--accent-primary)]">Evaluate</div>
-                <div className="text-[10.5px] text-[var(--text-secondary)]">Rule Matrix</div>
+                <div className="text-xs text-[var(--text-secondary)]">Rule Matrix</div>
               </div>
               <div className="p-2.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-subtle)] space-y-1">
-                <div className="text-[10px] uppercase text-[var(--text-muted)]">Step 3</div>
+                <div className="text-xs uppercase text-[var(--text-muted)]">Step 3</div>
                 <div className="text-xs font-bold text-[var(--steel)]">Dispose</div>
-                <div className="text-[10.5px] text-[var(--text-secondary)]">0 Bytes saved</div>
+                <div className="text-xs text-[var(--text-secondary)]">0 Bytes saved</div>
               </div>
             </div>
           </div>
@@ -161,9 +162,9 @@ export default function LoginPage() {
               <div className="w-7 h-7 rounded-lg bg-[var(--accent-primary-subtle)] flex items-center justify-center text-[var(--accent-primary)]">
                 <Lock className="w-3.5 h-3.5" />
               </div>
-              <div className="text-xs font-semibold text-[var(--text-primary)]">Read-Only Scope</div>
-              <div className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
-                Zero permissions to send, modify, or delete your emails.
+              <div className="text-xs font-semibold text-[var(--text-primary)]">What InForge can do</div>
+              <div className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                {PERMISSIONS_SUMMARY}
               </div>
             </div>
 
@@ -172,7 +173,7 @@ export default function LoginPage() {
                 <ShieldCheck className="w-3.5 h-3.5" />
               </div>
               <div className="text-xs font-semibold text-[var(--text-primary)]">Zero Storage</div>
-              <div className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+              <div className="text-xs text-[var(--text-secondary)] leading-relaxed">
                 Email bodies are processed transiently in RAM and discarded.
               </div>
             </div>
@@ -182,7 +183,7 @@ export default function LoginPage() {
                 <SlidersHorizontal className="w-3.5 h-3.5" />
               </div>
               <div className="text-xs font-semibold text-[var(--text-primary)]">Deterministic Gate</div>
-              <div className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+              <div className="text-xs text-[var(--text-secondary)] leading-relaxed">
                 Your custom rules veto any AI proposal automatically.
               </div>
             </div>
@@ -204,7 +205,7 @@ export default function LoginPage() {
         <div className="flex items-center justify-between w-full">
           <Link
             to="/"
-            className="group inline-flex items-center gap-2 text-xs font-mono text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors py-1.5 px-3 rounded-lg hover:bg-[var(--bg-secondary)] border border-transparent hover:border-[var(--border-subtle)]"
+            className="group inline-flex items-center gap-2 text-xs font-mono text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors min-h-[44px] px-3 rounded-lg hover:bg-[var(--bg-secondary)] border border-transparent hover:border-[var(--border-subtle)]"
           >
             <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5" />
             <span>Return to InForge</span>
@@ -250,7 +251,7 @@ export default function LoginPage() {
                         ? "Connection canceled — no changes made"
                         : "Authentication Issue"}
                     </p>
-                    <p className="text-[11px] text-[var(--rust)]/90">
+                    <p className="text-xs text-[var(--rust)]/90">
                       {errorParam === "access_denied"
                         ? "You can connect your account whenever you are ready to arm the safety engine."
                         : `Unable to complete login handshake (${errorParam}).`}
@@ -296,7 +297,7 @@ export default function LoginPage() {
                 <span className="font-display font-medium">Continue with Google</span>
               </button>
 
-              <div className="flex items-center justify-center gap-1.5 text-[11px] font-mono text-[var(--text-muted)] pt-1">
+              <div className="flex items-center justify-center gap-1.5 text-xs font-mono text-[var(--text-muted)] pt-1">
                 <ShieldCheck className="w-3.5 h-3.5 text-[var(--steel)]" />
                 <span>Zero-Persistence Architecture • In-Memory Processing</span>
               </div>
@@ -304,22 +305,22 @@ export default function LoginPage() {
 
             {/* What to Expect Onboarding Primer */}
             <div className="border-t border-[var(--border-subtle)] pt-5 space-y-3">
-              <span className="font-mono text-[10.5px] uppercase tracking-wider text-[var(--text-muted)] block">
+              <span className="font-mono text-xs uppercase tracking-wider text-[var(--text-muted)] block">
                 What happens after you connect:
               </span>
 
               <div className="space-y-2.5 text-xs text-[var(--text-secondary)] font-body">
                 <div className="flex items-start gap-2.5">
-                  <div className="w-5 h-5 rounded bg-[var(--bg-secondary)] border border-[var(--border-subtle)] flex items-center justify-center text-[10px] font-mono font-bold text-[var(--accent-primary)] shrink-0 mt-0.5">
+                  <div className="w-5 h-5 rounded bg-[var(--bg-secondary)] border border-[var(--border-subtle)] flex items-center justify-center text-xs font-mono font-bold text-[var(--accent-primary)] shrink-0 mt-0.5">
                     1
                   </div>
                   <div>
-                    <strong className="text-[var(--text-primary)]">Read-only Stream Ingest:</strong> InForge fetches recent thread headers without ever persisting email bodies.
+                    <strong className="text-[var(--text-primary)]">Headers only:</strong> InForge fetches message headers and a short preview. Email bodies are never stored.
                   </div>
                 </div>
 
                 <div className="flex items-start gap-2.5">
-                  <div className="w-5 h-5 rounded bg-[var(--bg-secondary)] border border-[var(--border-subtle)] flex items-center justify-center text-[10px] font-mono font-bold text-[var(--accent-primary)] shrink-0 mt-0.5">
+                  <div className="w-5 h-5 rounded bg-[var(--bg-secondary)] border border-[var(--border-subtle)] flex items-center justify-center text-xs font-mono font-bold text-[var(--accent-primary)] shrink-0 mt-0.5">
                     2
                   </div>
                   <div>
@@ -328,7 +329,7 @@ export default function LoginPage() {
                 </div>
 
                 <div className="flex items-start gap-2.5">
-                  <div className="w-5 h-5 rounded bg-[var(--bg-secondary)] border border-[var(--border-subtle)] flex items-center justify-center text-[10px] font-mono font-bold text-[var(--accent-primary)] shrink-0 mt-0.5">
+                  <div className="w-5 h-5 rounded bg-[var(--bg-secondary)] border border-[var(--border-subtle)] flex items-center justify-center text-xs font-mono font-bold text-[var(--accent-primary)] shrink-0 mt-0.5">
                     3
                   </div>
                   <div>
@@ -344,19 +345,19 @@ export default function LoginPage() {
         <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[var(--text-muted)] border-t border-[var(--border-subtle)] pt-4">
           <div className="flex items-center gap-2">
             <span className="w-1.5 h-1.5 rounded-full bg-[var(--steel)]" />
-            <span className="font-mono text-[11px]">Google OAuth 2.0 Compliant • Zero-Persistence</span>
+            <span className="font-mono text-xs">Google OAuth 2.0 Compliant • Zero-Persistence</span>
           </div>
 
-          <div className="flex items-center gap-4 text-[11.5px]">
-            <Link to="/how-it-works" className="hover:text-[var(--text-primary)] transition-colors">
+          <div className="flex items-center gap-4 text-xs">
+            <Link to="/how-it-works" className="tap-link hover:text-[var(--text-primary)] transition-colors">
               How It Works
             </Link>
             <span>•</span>
-            <Link to="/terms" className="hover:text-[var(--text-primary)] transition-colors">
+            <Link to="/terms" className="tap-link hover:text-[var(--text-primary)] transition-colors">
               Terms
             </Link>
             <span>•</span>
-            <Link to="/privacy" className="hover:text-[var(--text-primary)] transition-colors">
+            <Link to="/privacy" className="tap-link hover:text-[var(--text-primary)] transition-colors">
               Privacy
             </Link>
             <span>•</span>

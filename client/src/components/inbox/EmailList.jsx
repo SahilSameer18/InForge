@@ -113,7 +113,7 @@ export default function EmailList({
       {/* Table Column Header (Visible on Desktop / Compact Grid) */}
       <div
         role="row"
-        className="hidden @[900px]:grid @table:grid @[900px]:grid-cols-[200px_1fr_130px_110px] @table:grid-cols-[200px_1fr_130px_110px] gap-3 px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-secondary)] font-mono text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider select-none"
+        className="hidden @[900px]:grid @table:grid @[900px]:grid-cols-[200px_1fr_130px_110px] @table:grid-cols-[200px_1fr_130px_110px] gap-3 px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-secondary)] font-mono text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider select-none"
       >
         <div role="columnheader">Sender</div>
         <div role="columnheader">Subject & Snippet</div>

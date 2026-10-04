@@ -239,7 +239,7 @@ export default function UnsubscribeModal({
                 </div>
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-[var(--text-muted)]">Mechanism:</span>
-                  <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-subtle)] flex items-center gap-1.5">
+                  <span className="font-mono text-xs px-2 py-0.5 rounded bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-subtle)] flex items-center gap-1.5">
                     {preferredMechanism === "MAILTO" ? (
                       <Mail className="w-3 h-3 text-[var(--brass)]" />
                     ) : (
@@ -251,7 +251,7 @@ export default function UnsubscribeModal({
                 {destination && (
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-[var(--text-muted)]">Sends to:</span>
-                    <span className="font-mono text-[11px] text-[var(--text-secondary)] truncate max-w-[280px]">
+                    <span className="font-mono text-xs text-[var(--text-secondary)] truncate max-w-[280px]">
                       {destination}
                     </span>
                   </div>
@@ -262,8 +262,8 @@ export default function UnsubscribeModal({
               <div className="p-3 rounded-xl bg-[var(--bg-tertiary)]/50 border border-[var(--border-subtle)] flex items-start gap-2.5 text-xs text-[var(--text-secondary)]">
                 <ShieldCheck className="w-4 h-4 text-[var(--steel)] shrink-0 mt-0.5" />
                 <div className="space-y-1">
-                  <span className="font-medium text-[var(--text-primary)]">Zero Client Lockup</span>
-                  <p className="text-[11px] text-[var(--text-muted)] leading-normal">
+                  <span className="font-medium text-[var(--text-primary)]">Sent in the background</span>
+                  <p className="text-xs text-[var(--text-muted)] leading-normal">
                     This action is queued via BullMQ with bounded retry backoff. An immutable AuditLog entry will be created once executed.
                   </p>
                 </div>

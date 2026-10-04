@@ -14,14 +14,14 @@ export function ComparisonTable() {
     },
     {
       dimension: "Triage & Classification",
-      opaqueAi: "Black-box LLM hallucinations classify and auto-archive unpredictably",
+      opaqueAi: "An LLM decides and acts on its own, with no fixed rules to stop it",
       inforge: "Deterministic Tier-1 Rules: Banking, legal & 2FA alerts are unconditionally protected",
       isSafetyCritical: true,
     },
     {
       dimension: "API Permissions",
       opaqueAi: "Demands full mailbox write & permanent delete access upfront",
-      inforge: "Least-Privilege: Restricted strictly to gmail.readonly. Permanent delete excluded",
+      inforge: "Least privilege: labels and archive only. Permanent delete is never requested",
       isSafetyCritical: true,
     },
     {
@@ -83,7 +83,7 @@ export function ComparisonTable() {
 
               {/* Traditional AI Column */}
               <div className="p-4 md:col-span-4 border-t md:border-t-0 md:border-l border-[var(--border-subtle)] text-[var(--text-secondary)] flex flex-col sm:flex-row items-start gap-2.5">
-                <span className="tag-notch inline-flex items-center gap-1 px-1.5 py-0.5 text-[9.5px] font-mono uppercase bg-[var(--rust-subtle)] text-[var(--rust)] border border-[var(--rust)]/30 shrink-0">
+                <span className="tag-notch inline-flex items-center gap-1 px-1.5 py-0.5 text-xs font-mono uppercase bg-[var(--rust-subtle)] text-[var(--rust)] border border-[var(--rust)]/30 shrink-0">
                   <X className="w-3 h-3" />
                   <span>Risk</span>
                 </span>
@@ -92,7 +92,7 @@ export function ComparisonTable() {
 
               {/* InForge Column */}
               <div className="p-4 md:col-span-4 border-t md:border-t-0 md:border-l border-[var(--border-subtle)] text-[var(--text-primary)] bg-[var(--steel-subtle)]/15 font-medium flex flex-col sm:flex-row items-start gap-2.5">
-                <span className="tag-notch inline-flex items-center gap-1 px-1.5 py-0.5 text-[9.5px] font-mono uppercase bg-[var(--steel-subtle)] text-[var(--steel)] border border-[var(--steel)]/30 shrink-0">
+                <span className="tag-notch inline-flex items-center gap-1 px-1.5 py-0.5 text-xs font-mono uppercase bg-[var(--steel-subtle)] text-[var(--steel)] border border-[var(--steel)]/30 shrink-0">
                   <Check className="w-3 h-3" />
                   <span>Guaranteed</span>
                 </span>

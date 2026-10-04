@@ -12,7 +12,7 @@ export default function TermsPage() {
       <div className="space-y-4 border-b border-[var(--border-subtle)] pb-8">
         <Link
           to="/"
-          className="inline-flex items-center gap-2 text-xs font-mono text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors py-1 px-2.5 rounded hover:bg-[var(--bg-secondary)]"
+          className="inline-flex items-center gap-2 text-xs font-mono text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors min-h-[44px] px-2.5 rounded hover:bg-[var(--bg-secondary)]"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back to InForge</span>
@@ -35,7 +35,7 @@ export default function TermsPage() {
       <div className="p-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)]/60 text-xs text-[var(--text-secondary)] leading-relaxed space-y-1">
         <p className="font-semibold text-[var(--text-primary)]">Preview Notice</p>
         <p>
-          These Terms of Service govern your use of the InForge platform preview. By connecting a Google Workspace or Gmail account, you acknowledge the deterministic safety constraints, read-only scope boundaries, and token handling practices outlined below.
+          These Terms of Service govern your use of the InForge platform preview. By connecting a Google Workspace or Gmail account, you acknowledge the safety constraints, Gmail permission boundaries, and token handling practices outlined below.
         </p>
       </div>
 
@@ -58,18 +58,18 @@ export default function TermsPage() {
         {/* Section 2 */}
         <section className="space-y-3">
           <h2 className="font-display text-xl font-semibold text-[var(--text-primary)]">
-            2. Google OAuth 2.0 & Read-Only Access
+            2. Google OAuth 2.0 and permissions
           </h2>
           <p>
-            InForge connects to your Gmail account exclusively through Google OAuth 2.0 utilizing least-privilege permissions:
+            InForge connects to your Gmail account exclusively through Google OAuth 2.0 and requests only these scopes:
           </p>
           <div className="p-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] space-y-2">
             <div className="flex items-center gap-2 text-xs font-mono text-[var(--text-primary)] font-semibold">
               <CheckCircle2 className="w-4 h-4 text-[var(--steel)]" />
-              <span>Requested Scope: https://www.googleapis.com/auth/gmail.readonly</span>
+              <span>Requested scopes: gmail.readonly and gmail.modify</span>
             </div>
             <p className="text-xs text-[var(--text-secondary)]">
-              InForge does not request, cannot access, and will never request write, send, delete, draft, or administrative permissions to your mailbox.
+              InForge can read headers, apply labels, archive and mark as read after you approve, and save reply drafts. It does not request permission to delete mail, and the only email it sends is an unsubscribe request that you confirm.
             </p>
           </div>
         </section>
@@ -122,7 +122,7 @@ export default function TermsPage() {
 
       {/* Footer Nav */}
       <div className="pt-8 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs text-[var(--text-muted)] font-mono">
-        <Link to="/privacy" className="hover:text-[var(--text-primary)] transition-colors">
+        <Link to="/privacy" className="tap-link hover:text-[var(--text-primary)] transition-colors">
           View Privacy Policy →
         </Link>
         <span>© 2026 InForge Inc.</span>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Sliders, Sparkles } from "lucide-react";
+import { Sliders } from "lucide-react";
 
 /**
  * Component: ConfidenceSlider.jsx
@@ -81,16 +81,15 @@ export default function ConfidenceSlider({
           aria-valuenow={percentage}
           aria-valuetext={`${percentage} percent confidence threshold`}
           aria-label={label}
-          className="w-full h-2 bg-[var(--bg-tertiary)] rounded-lg appearance-none cursor-pointer accent-[var(--accent-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/50 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="w-full h-11 py-[18px] bg-clip-content bg-[var(--bg-tertiary)] rounded-lg appearance-none cursor-pointer accent-[var(--accent-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]/50 disabled:opacity-50 disabled:cursor-not-allowed"
         />
       </div>
 
       {/* Explanatory Caption */}
-      <div className="flex items-start gap-1.5 text-[11px] text-[var(--text-muted)] leading-relaxed">
-        <Sparkles className="w-3.5 h-3.5 text-[var(--brass)] shrink-0 mt-0.5" />
+      <div className="text-xs text-[var(--text-muted)] leading-relaxed">
         <span>
-          AI proposals scoring below <strong className="text-[var(--text-primary)] font-mono">{percentage}%</strong> confidence
-          are automatically gated to <code className="font-mono text-[10px] px-1 py-0.5 rounded bg-[var(--bg-secondary)] text-[var(--brass)]">REQUIRE_APPROVAL</code>,
+          Suggestions scoring below <strong className="text-[var(--text-primary)] font-mono">{percentage}%</strong> confidence
+          are automatically gated to <code className="font-mono text-xs px-1 py-0.5 rounded bg-[var(--bg-secondary)] text-[var(--brass)]">REQUIRE_APPROVAL</code>,
           preventing automated mutations on ambiguous messages.
         </span>
       </div>

@@ -37,7 +37,7 @@ export default function ReconnectBanner({ className = "" }) {
             <p className="text-xs font-semibold text-[var(--text-primary)]">
               Gmail Connection Lost · Action Required
             </p>
-            <p className="text-[11px] text-[var(--rust)]/90 leading-tight">
+            <p className="text-xs text-[var(--rust)]/90 leading-tight">
               Your OAuth refresh token has expired or was revoked. Mailbox sync and safety evaluations are currently paused.
             </p>
           </div>

@@ -132,7 +132,7 @@ export function HowItWorksPage() {
                 className="panel-raised p-6 rounded-2xl border border-[var(--border-subtle)] space-y-4 flex flex-col justify-between shadow-sm"
               >
                 <div className="space-y-3">
-                  <div className={`tag-notch inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-mono border font-semibold ${item.badgeClass}`}>
+                  <div className={`tag-notch inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-mono border font-semibold ${item.badgeClass}`}>
                     <Icon className="w-3.5 h-3.5" />
                     <span>{item.state}</span>
                   </div>

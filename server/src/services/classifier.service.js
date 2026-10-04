@@ -49,6 +49,15 @@ const DOMAINS_FINANCIAL = [
 const REGEX_LEGAL =
   /(court notice|subpoena|legal agreement|summons|government notice|\buscis\b|passport renewal|social security|terms of service update|privacy policy update|settlement notice|litigation)/i;
 
+// Routine "we changed our terms / privacy policy" reminders sent in bulk by platforms (Google, YouTube,
+// Microsoft, OpenAI...). They mention terms/policies but are not legal documents addressed to the user.
+const REGEX_POLICY_NOTICE =
+  /(terms of (service|use)|terms and policies|privacy (policy|settings|notice)|community guidelines|cookie policy|(quarterly|annual) reminder|policy update|updates? to (our|the) (terms|polic)|updated terms)/i;
+
+// Any of these means a real legal matter: the policy-notice carve-out must NOT apply.
+const REGEX_HARD_LEGAL =
+  /(court|subpoena|summons|litigation|lawsuit|attorney|lawyer|legal proceeding|legal action|nda|contract|settlement|arbitration|judgment|hearing date)/i;
+
 const REGEX_EMPLOYMENT =
   /(offer letter|employment contract|severance agreement|\bw-4\b|paystub|payroll summary|equity grant|benefits enrollment|compensation statement)/i;
 
@@ -187,6 +196,19 @@ export function classifyEmail(email = {}) {
       protectedCategory: "FINANCIAL",
       confidence: 1.0,
       reason: "Financial institution communication or tax document detected",
+    };
+  }
+
+  // 1b-bis. Routine policy/terms reminders are bulk notifications, not protected legal mail. Security and
+  // financial signals were already evaluated above and keep absolute precedence; any hard-legal keyword
+  // disables this carve-out so genuine legal notices stay protected.
+  if (REGEX_POLICY_NOTICE.test(combinedText) && !REGEX_HARD_LEGAL.test(combinedText)) {
+    return {
+      category: "NEWSLETTER",
+      isProtected: false,
+      protectedCategory: null,
+      confidence: 0.9,
+      reason: "Routine policy or terms reminder sent in bulk",
     };
   }
 

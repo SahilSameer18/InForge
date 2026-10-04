@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useId, useMemo } from "react";
+import { useEffect, useState, useCallback, useId, useMemo, useRef } from "react";
 import DOMPurify from "dompurify";
 import {
   X,
@@ -163,21 +163,17 @@ function EmailDetailContent({
             {/* Trust Score Badge */}
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--bg-primary)] border border-[var(--border-subtle)] shrink-0">
               <span className="w-1.5 h-1.5 rounded-full bg-[var(--brass)]" />
-              <span className="font-mono text-[10px] font-medium text-[var(--text-secondary)]">
-                Trust {email.senderProfile?.trustScore ?? 85}%
+              <span className="font-mono text-xs font-medium text-[var(--text-secondary)]">
+                {typeof email.senderProfile?.trustScore === "number" && email.senderProfile.totalReceived > 0
+                  ? `Trust ${Math.round(email.senderProfile.trustScore * 100)}%`
+                  : "No history yet"}
               </span>
             </div>
           </div>
 
-          {/* Categorization & Protection Tags */}
+          {/* Date */}
           <div className="flex flex-wrap items-center gap-2 pt-1">
-            <Badge
-              category={email.category}
-              protectedCategory={email.protectedCategory}
-              isProtected={email.isProtected}
-            />
-
-            <div className="flex items-center gap-1 text-[10px] font-mono text-[var(--text-muted)] ml-auto">
+            <div className="flex items-center gap-1 text-xs font-mono text-[var(--text-muted)] ml-auto">
               <Calendar className="w-3 h-3 text-[var(--text-muted)]" />
               <span>{formatHeaderDate(email.receivedAt)}</span>
             </div>
@@ -192,7 +188,7 @@ function EmailDetailContent({
           >
             {email.subject || "(No Subject)"}
           </h2>
-          <p className="font-mono text-[10px] text-[var(--text-muted)] truncate">
+          <p className="font-mono text-xs text-[var(--text-muted)] truncate">
             ID: {email.id}
           </p>
         </div>
@@ -202,17 +198,17 @@ function EmailDetailContent({
           <button
             type="button"
             onClick={() => setShowHeaders(!showHeaders)}
-            className="w-full px-3 py-2 bg-[var(--bg-secondary)] text-[var(--text-secondary)] font-mono text-[11px] flex items-center justify-between hover:bg-[var(--bg-tertiary)] transition-colors cursor-pointer"
+            className="w-full px-3 py-2 bg-[var(--bg-secondary)] text-[var(--text-secondary)] font-mono text-xs flex items-center justify-between hover:bg-[var(--bg-tertiary)] transition-colors cursor-pointer"
           >
             <span className="flex items-center gap-1.5">
               <Lock className="w-3.5 h-3.5 text-[var(--steel)]" />
               <span>Security Inspection & Headers</span>
             </span>
-            <span className="text-[10px]">{showHeaders ? "Hide" : "Show"}</span>
+            <span className="text-xs">{showHeaders ? "Hide" : "Show"}</span>
           </button>
 
           {showHeaders && (
-            <div className="p-3 bg-[var(--bg-primary)] space-y-2 font-mono text-[10px] text-[var(--text-secondary)] border-t border-[var(--border-subtle)] break-all">
+            <div className="p-3 bg-[var(--bg-primary)] space-y-2 font-mono text-xs text-[var(--text-secondary)] border-t border-[var(--border-subtle)] break-all">
               <div><strong className="text-[var(--text-primary)]">Sender Domain:</strong> {email.senderDomain || "N/A"}</div>
               <div><strong className="text-[var(--text-primary)]">Protection Invariant:</strong> {email.isProtected ? "ACTIVE (Deterministic Rule 1)" : "STANDARD"}</div>
               <div><strong className="text-[var(--text-primary)]">Subcategory:</strong> {email.protectedCategory || "NONE"}</div>
@@ -221,7 +217,7 @@ function EmailDetailContent({
                 <button
                   type="button"
                   onClick={handleCopyId}
-                  className="px-2 py-0.5 rounded text-[10px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] border border-[var(--border-subtle)] inline-flex items-center gap-1 cursor-pointer transition-colors"
+                  className="px-2 py-0.5 rounded text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] border border-[var(--border-subtle)] inline-flex items-center gap-1 cursor-pointer transition-colors"
                 >
                   {copiedId ? <Check className="w-3 h-3 text-[var(--steel)]" /> : <Copy className="w-3 h-3" />}
                   <span>{copiedId ? "Copied" : "Copy"}</span>
@@ -333,12 +329,42 @@ export function EmailDetailDrawer({
   onArchive,
 }) {
   const titleId = useId();
+  const panelRef = useRef(null);
 
-  // Keyboard Escape listener
+  // Move focus into the drawer on open and give it back to the opener on close
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const opener = document.activeElement;
+    panelRef.current?.focus();
+    return () => {
+      if (opener && typeof opener.focus === "function" && document.contains(opener)) opener.focus();
+    };
+  }, [isOpen]);
+
+  // Escape closes; Tab stays inside the drawer
   const handleKeyDown = useCallback(
     (e) => {
-      if (e.key === "Escape" && isOpen) {
+      if (!isOpen) return;
+      if (e.key === "Escape") {
         onClose();
+        return;
+      }
+      if (e.key !== "Tab" || !panelRef.current) return;
+      const panel = panelRef.current;
+      // A nested dialog (e.g. unsubscribe) manages its own focus
+      if (!panel.contains(document.activeElement) && document.activeElement !== document.body) return;
+      const focusable = panel.querySelectorAll(
+        'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])'
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === panel)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
       }
     },
     [isOpen, onClose]
@@ -379,7 +405,9 @@ export function EmailDetailDrawer({
 
       {/* Adaptive Drawer Panel */}
       <aside
-        className="relative z-10 w-full xl:w-[480px] bg-[var(--bg-primary)] border-l border-[var(--border-subtle)] shadow-2xl flex flex-col h-full max-xl:fixed max-xl:inset-x-0 max-xl:bottom-0 max-xl:max-h-[92vh] max-xl:rounded-t-2xl overflow-hidden animate-in slide-in-from-right-full max-xl:slide-in-from-bottom-full duration-200"
+        ref={panelRef}
+        tabIndex={-1}
+        className="relative z-10 focus:outline-none w-full xl:w-[480px] bg-[var(--bg-primary)] border-l border-[var(--border-subtle)] shadow-2xl flex flex-col h-full max-xl:fixed max-xl:inset-x-0 max-xl:bottom-0 max-xl:max-h-[92vh] max-xl:rounded-t-2xl overflow-hidden animate-in slide-in-from-right-full max-xl:slide-in-from-bottom-full duration-200"
         style={{ transitionTimingFunction: "var(--ease-drawer)" }}
       >
         <EmailDetailContent

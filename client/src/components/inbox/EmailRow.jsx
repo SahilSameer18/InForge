@@ -62,7 +62,7 @@ export default function EmailRow({ email, isSelected = false, onSelect }) {
           <span className="font-body text-xs font-semibold text-[var(--text-primary)] truncate">
             {senderName}
           </span>
-          <span className="font-mono text-[10px] text-[var(--text-muted)] truncate">
+          <span className="font-mono text-xs text-[var(--text-muted)] truncate">
             {senderEmail}
           </span>
         </div>
@@ -91,7 +91,7 @@ export default function EmailRow({ email, isSelected = false, onSelect }) {
       {/* Cell 4: Received Timestamp */}
       <div
         role="cell"
-        className="flex items-center @[900px]:justify-end text-[11px] font-mono text-[var(--text-muted)] shrink-0 transition-colors duration-150 group-hover:text-[var(--text-secondary)]"
+        className="flex items-center @[900px]:justify-end text-xs font-mono text-[var(--text-muted)] shrink-0 transition-colors duration-150 group-hover:text-[var(--text-secondary)]"
       >
         <time dateTime={email.receivedAt}>{dateFormatted}</time>
       </div>

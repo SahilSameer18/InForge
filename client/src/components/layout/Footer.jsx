@@ -35,7 +35,7 @@ export function Footer() {
             </p>
             <div className="flex items-center gap-2 pt-1">
               <span className="status-dot status-dot--safe" />
-              <span className="font-mono text-[11px] text-[var(--text-primary)]">
+              <span className="font-mono text-xs text-[var(--text-primary)]">
                 Safety Engine Core: Active & Guaranteed
               </span>
             </div>
@@ -69,22 +69,22 @@ export function Footer() {
             </h4>
             <ul className="space-y-2 text-xs font-body">
               <li>
-                <Link to="/how-it-works" className="hover:text-[var(--text-primary)] transition-colors">
+                <Link to="/how-it-works" className="tap-link hover:text-[var(--text-primary)] transition-colors">
                   How It Works
                 </Link>
               </li>
               <li>
-                <Link to="/terms" className="hover:text-[var(--text-primary)] transition-colors">
+                <Link to="/terms" className="tap-link hover:text-[var(--text-primary)] transition-colors">
                   Terms of Service
                 </Link>
               </li>
               <li>
-                <Link to="/privacy" className="hover:text-[var(--text-primary)] transition-colors">
+                <Link to="/privacy" className="tap-link hover:text-[var(--text-primary)] transition-colors">
                   Privacy Policy
                 </Link>
               </li>
               <li>
-                <Link to="/login" className="hover:text-[var(--text-primary)] transition-colors">
+                <Link to="/login" className="tap-link hover:text-[var(--text-primary)] transition-colors">
                   Connect Account
                 </Link>
               </li>
@@ -93,7 +93,7 @@ export function Footer() {
                   href="https://github.com/SahilSameer18/InForge"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="hover:text-[var(--text-primary)] transition-colors flex items-center gap-1.5"
+                  className="tap-link hover:text-[var(--text-primary)] transition-colors gap-1.5"
                 >
                   <GithubIcon className="w-3.5 h-3.5" />
                   <span>GitHub Repository</span>
@@ -107,7 +107,7 @@ export function Footer() {
         <div className="pt-6 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-mono text-[var(--text-muted)]">
           <p>© {new Date().getFullYear()} InForge. Built with React 19, Tailwind v4 & Express 5.</p>
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-center">
-            <span>Least-Privilege OAuth (gmail.readonly)</span>
+            <span>Cannot permanently delete mail</span>
             <span className="hidden sm:inline" aria-hidden="true">•</span>
             <span>Fail-Closed Security</span>
           </div>

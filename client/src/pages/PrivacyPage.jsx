@@ -13,7 +13,7 @@ export default function PrivacyPage() {
       <div className="space-y-4 border-b border-[var(--border-subtle)] pb-8">
         <Link
           to="/"
-          className="inline-flex items-center gap-2 text-xs font-mono text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors py-1 px-2.5 rounded hover:bg-[var(--bg-secondary)]"
+          className="inline-flex items-center gap-2 text-xs font-mono text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors min-h-[44px] px-2.5 rounded hover:bg-[var(--bg-secondary)]"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back to InForge</span>
@@ -130,7 +130,7 @@ export default function PrivacyPage() {
 
       {/* Footer Nav */}
       <div className="pt-8 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs text-[var(--text-muted)] font-mono">
-        <Link to="/terms" className="hover:text-[var(--text-primary)] transition-colors">
+        <Link to="/terms" className="tap-link hover:text-[var(--text-primary)] transition-colors">
           View Terms of Service →
         </Link>
         <span>© 2026 InForge Inc.</span>

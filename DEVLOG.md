@@ -1334,3 +1334,15 @@
   - Master regression: **35 passed, 0 failed (316.55s)**.
 - **Known limits:** the shared development/production database is retained by decision (tests are scoped to their own fixtures and assert zero leaked rows); the Reply Radar and analytics UI (4.5/4.6) and security items in 4.7 are not built.
 - **Status:** Completed & Verified ✅
+
+---
+
+### [ADR-029] Live End-to-End Audit Fixes: Data Correctness, Honest Copy, Serious UI, Hardening
+- **Date:** 2026-10-04
+- **Target Component:** `server/src/services/{sync,gmail,classifier,replyRadar,analytics}.service.js`, `recommendations`/`emails` controllers, `app.js`, `errorHandler.middleware.js`, `server/src/utils/text.js`, client pages/components, `client/vercel.json`.
+- **Why:** A live audit (real sign-in, real Gmail push, Vercel + Render + Neon) found: history label events overwrote full label sets with the delta (INBOX lost), drafts/sent/spam were ingested, snippets kept HTML entities, routine policy reminders were marked PROTECTED, cleared (`ALLOW_AUTO`) proposals could not be approved, batch approve reported success for failures, lifetime analytics summed only 8 weekly rows, and the UI made claims it could not back (read-only scope, "zero hallucinations") plus sparkle icons and internal "Subphase" badges.
+- **Server:** full label set from `message.labelIds`; `shouldIngestMessage`; `decodeHtmlEntities`; classifier policy-notice carve-out with adversarial tests; approve accepts `REQUIRE_APPROVAL` and `ALLOW_AUTO` (DENY stays 403); analytics lifetime totals from live rows; reply candidates limited to 30 days; sender profile on the emails API; `x-powered-by` off, 100kb body limit, CORS rejection returns JSON 403 (no helmet by decision).
+- **Client:** sparkle icons removed and banned by ESLint; all text at least 12px; permission copy from `constants/permissions.js`; "Safe to approve" wording; real trust badge ("No history yet" without data); `approve()` returns `{ok,error}` so batch counts are true; per-route titles, skip link, drawer focus trap, 44px touch targets, single `h1`, `robots.txt`, brand favicon replacing the Vite one; `vercel.json` CSP (hash of the inline theme script) and security headers.
+- **Live data repair:** `server/scripts/repair-live-data.mjs` (dry run by default). Lesson: the first apply hit Gmail's per-minute quota and treated failed fetches as "deleted", removing 50 cached rows. Fixed (a failed fetch never deletes) and the rows were restored with `scripts/reingest-missing.mjs`; the live account ended with 251 rows, repair idempotent. Action history for those 50 rows was lost (they were re-created).
+- **Verification:** new suites `4.4v` (8 sections, real HTTP) and `4.4c` (6 static client/deploy checks); stale UI-string assertions in 1.13/2.5/2.6 and analytics fixtures in 4.1/4.4 updated; measured every page at 320, 375, 414, 768, 1024, 1280, 1440, 1920 px: no horizontal overflow, no text under 12px, no touch target under 44px (excluding in-paragraph links), one `h1` per page.
+- **Status:** Completed & Verified ✅

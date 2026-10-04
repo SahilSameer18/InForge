@@ -3,7 +3,6 @@ import {
   Tag,
   MailCheck,
   Trash2,
-  Sparkles,
   ShieldCheck,
   Check,
   X,
@@ -77,6 +76,9 @@ export default function ProposalCard({
   const confidencePct = Math.round((proposal.confidence || 0) * 100);
   const isHighConfidence = confidencePct >= 90;
   const isVetoed = proposal.decision === "DENY";
+  const modelVersion = email.classification?.modelVersion || "";
+  const isRuleBased = modelVersion.startsWith("deterministic");
+  const reasonLabel = isRuleBased ? "Why this was suggested (fixed rules)" : "Why this was suggested (Gemini)";
 
   const dateStr = email.receivedAt
     ? new Date(email.receivedAt).toLocaleDateString(undefined, {
@@ -107,7 +109,7 @@ export default function ProposalCard({
             <span className="font-body text-xs font-semibold text-[var(--text-primary)] truncate">
               {email.sender || "Unknown Sender"}
             </span>
-            <span className="font-mono text-[10.5px] text-[var(--text-muted)] truncate">
+            <span className="font-mono text-xs text-[var(--text-muted)] truncate">
               {email.senderDomain ? `@${email.senderDomain}` : ""}
             </span>
           </div>
@@ -115,7 +117,7 @@ export default function ProposalCard({
 
         {/* Proposed Action Badge */}
         <div
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold border shrink-0 ${actionMeta.color}`}
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono font-semibold border shrink-0 ${actionMeta.color}`}
           title={`Proposed Action: ${actionMeta.label}`}
         >
           <ActionIcon className="w-3.5 h-3.5" />
@@ -131,7 +133,7 @@ export default function ProposalCard({
           <h3 className="font-display text-sm sm:text-base font-semibold text-[var(--text-primary)] tracking-tight line-clamp-1">
             {email.subject || "No Subject"}
           </h3>
-          <span className="font-mono text-[10px] text-[var(--text-muted)] shrink-0">
+          <span className="font-mono text-xs text-[var(--text-muted)] shrink-0">
             {dateStr}
           </span>
         </div>
@@ -144,12 +146,9 @@ export default function ProposalCard({
           AI REASONING ENCLAVE
           ========================================================================= */}
       <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-subtle)] space-y-1.5">
-        <div className="flex items-center gap-1.5 text-[11px] font-mono text-[var(--accent-primary)] font-semibold">
-          <Sparkles className="w-3.5 h-3.5 shrink-0" />
-          <span>Gemini Reasoning</span>
-        </div>
-        <p className="font-body text-xs text-[var(--text-primary)] leading-relaxed italic">
-          "{proposal.reason || "Classified via structured neural inference."}"
+        <div className="text-xs font-semibold text-[var(--text-secondary)]">{reasonLabel}</div>
+        <p className="font-body text-xs text-[var(--text-primary)] leading-relaxed">
+          {proposal.reason || "No reason was recorded for this suggestion."}
         </p>
       </div>
 
@@ -161,20 +160,20 @@ export default function ProposalCard({
         <div className="flex items-center gap-2">
           {/* Confidence Chip */}
           <div
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono font-semibold border ${
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-mono font-semibold border ${
               isHighConfidence
                 ? "bg-[var(--steel-subtle)] text-[var(--steel)] border-[var(--steel)]/30"
                 : "bg-amber-500/10 text-amber-400 border-amber-500/20"
             }`}
-            title={`Model Confidence: ${confidencePct}%`}
+            title={`Confidence: ${confidencePct}%`}
           >
             <span>{confidencePct}%</span>
-            <span className="text-[9.5px] opacity-80">conf</span>
+            <span className="text-xs opacity-80">confidence</span>
           </div>
 
           {/* Risk Level Badge */}
           <div
-            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-mono font-semibold border ${riskMeta.badge}`}
+            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-mono font-semibold border ${riskMeta.badge}`}
           >
             <span className={`w-1.5 h-1.5 rounded-full ${riskMeta.dot}`} />
             <span>{riskMeta.label}</span>
@@ -182,21 +181,21 @@ export default function ProposalCard({
         </div>
 
         {/* Right: Decision Gating Status */}
-        <div className="flex items-center gap-1 font-mono text-[10.5px]">
+        <div className="flex items-center gap-1 font-mono text-xs">
           {isVetoed ? (
             <span className="inline-flex items-center gap-1 text-[var(--rust)] font-semibold">
               <Lock className="w-3 h-3" />
-              <span>VETOED (RULE 1)</span>
+              <span>Blocked by Safety Engine</span>
             </span>
           ) : proposal.decision === "ALLOW_AUTO" ? (
             <span className="inline-flex items-center gap-1 text-emerald-400 font-semibold">
               <ShieldCheck className="w-3 h-3" />
-              <span>CLEARED</span>
+              <span>Safe to approve</span>
             </span>
           ) : (
             <span className="inline-flex items-center gap-1 text-[var(--text-muted)] font-medium">
               <Clock className="w-3 h-3" />
-              <span>REQUIRES APPROVAL</span>
+              <span>Needs your approval</span>
             </span>
           )}
         </div>

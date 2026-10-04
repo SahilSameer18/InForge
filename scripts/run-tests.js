@@ -59,6 +59,8 @@ const PHASE_4_TESTS = [
   { id: "4.3", name: "Bounded EMA Sender Trust Scoring Engine (Advisory)", path: "./tests/phase4/test-4.3-trust-scoring.js" },
   { id: "4.4", name: "Inbox Health Analytics Engine & Weekly Report Aggregator", path: "./tests/phase4/test-4.4-analytics.js" },
   { id: "4.4h", name: "Phase 4.1-4.4 Hardening: Real Sync, Workers, Queues & DB Integrity", path: "./tests/phase4/test-4.4h-hardening.js" },
+  { id: "4.4v", name: "Live-audit fixes: labels, ingest filter, entities, classifier, approve, API hardening", path: "./tests/phase4/test-4.4v-audit-fixes.js" },
+  { id: "4.4c", name: "Client audit guarantees: no sparkles, min text size, honest copy, titles, deploy headers", path: "./tests/phase4/test-4.4c-client-audit.js" },
   { id: "4.5", name: "Frontend Reply Radar Studio & AI Draft Composer UI", path: "./tests/phase4/test-4.5-reply-ui.js" },
   { id: "4.6", name: "Frontend Analytics Dashboard & Sender Memory Management UI", path: "./tests/phase4/test-4.6-analytics-ui.js" },
   { id: "4.7", name: "Full Security Hardening, Zero-Persistence Audit & Chaos Regression", path: "./tests/phase4/test-4.7-hardening-chaos.js" },

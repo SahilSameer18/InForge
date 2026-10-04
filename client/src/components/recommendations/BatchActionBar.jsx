@@ -1,4 +1,4 @@
-import { Sparkles, Check, X, ShieldCheck } from "lucide-react";
+import { Eye, Check, X, ShieldCheck } from "lucide-react";
 import Button from "../ui/Button.jsx";
 
 /**
@@ -38,7 +38,7 @@ export default function BatchActionBar({
               proposal{selectedCount > 1 ? "s" : ""} selected
             </span>
             {executableCount < selectedCount && (
-              <span className="text-[10px] text-red-400 block font-mono">
+              <span className="text-xs text-red-400 block font-mono">
                 ({selectedCount - executableCount} vetoed by Rule 1)
               </span>
             )}
@@ -75,10 +75,10 @@ export default function BatchActionBar({
             onClick={onOpenDryRun}
             disabled={isExecuting}
             className="btn-primary stamp-press text-xs font-medium flex items-center gap-2 min-h-[44px]"
-            aria-label="Preview exact mailbox changes with dry-run modal"
+            aria-label="Preview the exact mailbox changes in a dry run"
           >
-            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-            <span>Inspect Dry-Run</span>
+            <Eye className="w-3.5 h-3.5" />
+            <span>Preview changes</span>
           </Button>
 
           {/* Fast Approve Button */}

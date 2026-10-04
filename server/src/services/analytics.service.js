@@ -1,5 +1,6 @@
 import prisma from "../lib/prisma.js";
 import logger from "../utils/logger.js";
+import { replyCandidateCutoff } from "./replyRadar.service.js";
 
 /**
  * Analytics Service - Data Access Layer (Phase 4.1 / 4.4)
@@ -330,38 +331,45 @@ export async function listWeeklyHealthReports(accountId, { weeks = 12 } = {}) {
 /**
  * Computes lifetime / summary analytics for an account.
  *
+ * Lifetime figures come from the live data, not from the weekly report rows: reports only exist for the
+ * weeks that were aggregated (the dashboard backfills at most 8), so summing them under-reports a
+ * mailbox that holds far more mail. Weekly rows still drive the velocity average and the series.
+ *
  * @param {string} accountId
  * @returns {Promise<Object>}
  */
 export async function getAnalyticsSummary(accountId) {
-  const reports = await prisma.inboxHealthReport.findMany({
-    where: { accountId },
-    orderBy: { weekOf: "desc" },
-  });
+  const [reports, totalReceived, totalNewsletters, executed, savedDrafts, backlog] = await Promise.all([
+    prisma.inboxHealthReport.findMany({
+      where: { accountId },
+      orderBy: { weekOf: "desc" },
+    }),
+    prisma.emailRecord.count({ where: { accountId } }),
+    prisma.emailRecord.count({ where: { accountId, category: "NEWSLETTER" } }),
+    prisma.actionProposal.findMany({
+      where: { email: { accountId }, status: "EXECUTED" },
+      select: { emailId: true },
+    }),
+    prisma.draftProposal.count({ where: { replyThread: { accountId }, status: "SAVED_TO_GMAIL" } }),
+    prisma.replyThread.count({ where: { accountId, state: "NEEDS_REPLY", lastInboundAt: { gte: replyCandidateCutoff() } } }),
+  ]);
 
-  const totalReceived = reports.reduce((acc, r) => acc + r.totalReceived, 0);
-  const totalNewsletters = reports.reduce((acc, r) => acc + r.newsletterCount, 0);
-  const totalTimeSavedSeconds = reports.reduce((acc, r) => acc + r.timeSavedSeconds, 0);
+  const executedProposals = executed.length;
+  const distinctCleanedEmails = new Set(executed.map((p) => p.emailId)).size;
+  const totalTimeSavedSeconds = executedProposals * 15 + savedDrafts * 60;
 
   const reportsWithVelocity = reports.filter((r) => typeof r.replyVelocityHours === "number");
   const avgReplyVelocityHours = reportsWithVelocity.length > 0
     ? Math.round((reportsWithVelocity.reduce((acc, r) => acc + r.replyVelocityHours, 0) / reportsWithVelocity.length) * 10) / 10
     : null;
 
-  const latestReport = reports[0] || null;
-
-  // Lifetime clean rate = volume-weighted across weeks (not just the most recent week).
-  const lifetimeCleanRate = totalReceived > 0
-    ? Math.round((reports.reduce((acc, r) => acc + r.cleanRate * r.totalReceived, 0) / totalReceived) * 1000) / 1000
-    : 0;
-
   return {
     totalReceived,
     totalNewsletters,
     totalTimeSavedSeconds,
     avgReplyVelocityHours,
-    cleanRate: lifetimeCleanRate,
-    currentReplyBacklog: latestReport ? latestReport.replyBacklog : 0,
+    cleanRate: totalReceived > 0 ? Math.min(1, Math.round((distinctCleanedEmails / totalReceived) * 1000) / 1000) : 0,
+    currentReplyBacklog: backlog,
     weeksTracked: reports.length,
   };
 }

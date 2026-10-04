@@ -1,4 +1,4 @@
-import { Sparkles, ShieldCheck, Flame, RefreshCw } from "lucide-react";
+import { ShieldCheck, Flame, RefreshCw } from "lucide-react";
 
 /**
  * Primitive Skeleton element supporting luxury Forge styling and custom shapes.
@@ -33,10 +33,8 @@ export function Skeleton({
  * Displays custom state messages with dynamic Forge glow and pulse indicators.
  */
 export function SkeletonMessage({
-  message = "Decrypting mailbox streams...",
-  subMessage = "Deterministic safety policies active",
-  icon: IconComponent = Sparkles,
-  badgeText = "Forge Engine",
+  message = "Loading your mail…",
+  subMessage = null,
   className = "",
 }) {
   return (
@@ -54,16 +52,11 @@ export function SkeletonMessage({
             {message}
           </span>
           {subMessage && (
-            <span className="font-mono text-[10px] text-[var(--text-muted)] tracking-wider truncate">
+            <span className="font-mono text-xs text-[var(--text-muted)] tracking-wider truncate">
               {subMessage}
             </span>
           )}
         </div>
-      </div>
-
-      <div className="tag-notch hidden sm:flex items-center gap-1.5 px-2.5 py-1 bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-[10px] font-mono text-[var(--accent-primary)] shrink-0">
-        <IconComponent className="w-3 h-3 text-[var(--accent-primary)]" />
-        <span>{badgeText}</span>
       </div>
     </div>
   );
@@ -327,7 +320,7 @@ export function SkeletonSync({
           {message}
         </span>
         {subMessage && (
-          <span className="font-mono text-[10px] text-[var(--text-muted)] truncate">
+          <span className="font-mono text-xs text-[var(--text-muted)] truncate">
             {subMessage}
           </span>
         )}

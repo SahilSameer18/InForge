@@ -292,8 +292,11 @@ export async function run() {
     assert.equal(reportCount, 1, "There must be exactly 1 report for this week");
 
     const summary = await getAnalyticsSummary(account.id);
-    assert.equal(summary.totalReceived, 125);
-    assert.equal(summary.totalTimeSavedSeconds, 1950);
+    // Lifetime totals come from live rows (not from the weekly report rows): this account has no
+    // EmailRecord rows of its own beyond the fixtures above and no executed actions or saved drafts.
+    const liveEmails = await prisma.emailRecord.count({ where: { accountId: account.id } });
+    assert.equal(summary.totalReceived, liveEmails);
+    assert.equal(summary.totalTimeSavedSeconds, 0);
     assert.equal(summary.avgReplyVelocityHours, 3.2);
     console.log("  [8/9] Idempotent InboxHealthReport aggregation & normalization: PASSED");
 

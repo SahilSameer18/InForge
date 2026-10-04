@@ -21,7 +21,7 @@ const FILTER_TABS = [
 ];
 
 /**
- * Page: AuditLogPage.jsx (Subphase 2.8)
+ * Page: AuditLogPage.jsx
  *
  * Immutable Action History timeline with live 1-click Undo rollback execution.
  */
@@ -55,28 +55,20 @@ export default function AuditLogPage() {
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--border-subtle)]">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-xs text-[var(--accent-primary)] font-semibold uppercase tracking-wider">
-              Immutable Ledger
-            </span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-medium border border-[var(--brass)]/30 bg-[var(--brass-subtle)] text-[var(--brass)]">
-              Subphase 2.8
-            </span>
-          </div>
-          <h1 className="font-display font-bold text-2xl sm:text-3xl text-[var(--text-primary)] tracking-tight mt-1">
-            Action History & Audit Trail
+          <h1 className="font-display font-bold text-2xl sm:text-3xl text-[var(--text-primary)] tracking-tight">
+            Action history
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
-            Every mailbox mutation recorded with pre-state snapshots and 1-click Undo.
+            Every change InForge makes to your mailbox is recorded with the previous state, so you can undo it.
           </p>
         </div>
 
         <div className="flex items-center gap-3">
           <Link
             to="/triage"
-            className="btn-secondary text-xs px-3.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] hover:bg-[var(--bg-tertiary)] text-[var(--text-primary)] transition-colors flex items-center gap-1.5"
+            className="btn-secondary text-xs px-3.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] hover:bg-[var(--bg-tertiary)] text-[var(--text-primary)] transition-colors flex items-center gap-1.5 min-h-[44px]"
           >
-            <span>Triage Hub</span>
+            <span>Review suggestions</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
 

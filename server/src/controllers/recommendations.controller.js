@@ -70,6 +70,7 @@ export async function listRecommendations(req, res, next) {
             protectedCategory: true,
             receivedAt: true,
             labels: true,
+            classification: { select: { modelVersion: true, requiresReply: true } },
           },
         },
       },
@@ -146,12 +147,14 @@ export async function approveRecommendation(req, res, next) {
       });
     }
 
-    // 3. Atomic Concurrency Lock: Transition strictly from PROPOSED with decision REQUIRE_APPROVAL
+    // 3. Atomic Concurrency Lock: Transition strictly from PROPOSED. Both REQUIRE_APPROVAL and
+    // ALLOW_AUTO (cleared by the Safety Engine) are executed only after an explicit human click; nothing
+    // is ever executed without one. DENY was rejected above and can never match this filter.
     const updateResult = await prisma.actionProposal.updateMany({
       where: {
         id,
         status: "PROPOSED",
-        decision: "REQUIRE_APPROVAL",
+        decision: { in: ["REQUIRE_APPROVAL", "ALLOW_AUTO"] },
         email: {
           account: {
             userId: req.user.id,

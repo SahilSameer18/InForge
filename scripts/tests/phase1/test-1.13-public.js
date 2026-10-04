@@ -81,7 +81,7 @@ export async function run() {
 
   assert.match(comparisonCode, /Zero-Persistence/, "ComparisonTable must contrast body storage with zero-persistence");
   assert.match(comparisonCode, /Deterministic Tier-1 Rules/, "ComparisonTable must contrast triage with deterministic rules");
-  assert.match(comparisonCode, /gmail\.readonly/, "ComparisonTable must contrast permissions with least-privilege gmail.readonly");
+  assert.match(comparisonCode, /Least privilege/, "ComparisonTable must contrast permissions with least privilege");
   assert.match(comparisonCode, /AES-256-GCM Cryptographic Vault/, "ComparisonTable must contrast credentials with AES-256-GCM");
   console.log("  [5/8] ComparisonTable architectural contrast matrix & invariants: PASSED");
 

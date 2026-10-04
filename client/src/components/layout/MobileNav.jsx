@@ -26,7 +26,7 @@ export default function MobileNav() {
               key={item.id}
               to={item.path}
               className={({ isActive }) =>
-                `touch-target flex flex-col items-center justify-center text-[10px] font-medium transition-colors ${
+                `touch-target flex flex-col items-center justify-center text-xs font-medium transition-colors ${
                   isActive
                     ? "text-[var(--accent-primary)] font-semibold"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"

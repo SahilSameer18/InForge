@@ -85,18 +85,18 @@ export default function AuditTimelineItem({
             </span>
 
             {isReverted ? (
-              <span className="inline-flex items-center gap-1 font-mono text-[10.5px] font-semibold px-2 py-0.5 rounded border border-amber-500/30 bg-amber-500/10 text-amber-400">
+              <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold px-2 py-0.5 rounded border border-amber-500/30 bg-amber-500/10 text-amber-400">
                 <RotateCcw className="w-3 h-3" />
                 <span>Reverted</span>
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 font-mono text-[10.5px] font-semibold px-2 py-0.5 rounded border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
+              <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold px-2 py-0.5 rounded border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
                 <CheckCircle2 className="w-3 h-3" />
                 <span>Executed</span>
               </span>
             )}
 
-            <span className="text-[11px] font-mono text-[var(--text-muted)] flex items-center gap-1">
+            <span className="text-xs font-mono text-[var(--text-muted)] flex items-center gap-1">
               <Clock className="w-3 h-3" />
               <span>{formattedTime}</span>
             </span>
@@ -110,20 +110,20 @@ export default function AuditTimelineItem({
               {(log.targetEmailIds?.length || 1) > 1 ? "s" : ""}
             </span>
             {log.targetEmailIds?.[0] && (
-              <span className="text-[var(--text-muted)] text-[11px] ml-2 truncate">
+              <span className="text-[var(--text-muted)] text-xs ml-2 truncate">
                 (ID: {log.targetEmailIds[0]})
               </span>
             )}
           </div>
 
           {/* Previous State Snapshot Callout */}
-          <div className="pt-1 flex items-center gap-2 flex-wrap text-[11px]">
+          <div className="pt-1 flex items-center gap-2 flex-wrap text-xs">
             <span className="text-[var(--text-muted)] font-mono">Prior Labels:</span>
             {previousLabels.length > 0 ? (
               previousLabels.map((lbl) => (
                 <span
                   key={lbl}
-                  className="px-1.5 py-0.5 rounded font-mono text-[10px] bg-[var(--bg-secondary)] border border-[var(--border-subtle)] text-[var(--text-secondary)]"
+                  className="px-1.5 py-0.5 rounded font-mono text-xs bg-[var(--bg-secondary)] border border-[var(--border-subtle)] text-[var(--text-secondary)]"
                 >
                   {lbl}
                 </span>
@@ -132,7 +132,7 @@ export default function AuditTimelineItem({
               <span className="italic text-[var(--text-muted)]">None recorded</span>
             )}
             {log.previousState?.isRead !== undefined && (
-              <span className="px-1.5 py-0.5 rounded font-mono text-[10px] bg-[var(--bg-secondary)] border border-[var(--border-subtle)] text-[var(--text-muted)]">
+              <span className="px-1.5 py-0.5 rounded font-mono text-xs bg-[var(--bg-secondary)] border border-[var(--border-subtle)] text-[var(--text-muted)]">
                 {log.previousState.isRead ? "Read" : "Unread"}
               </span>
             )}
@@ -148,7 +148,7 @@ export default function AuditTimelineItem({
               Prior state restored
             </span>
             {log.revertedAt && (
-              <span className="font-mono text-[10.5px] text-[var(--text-muted)]/75">
+              <span className="font-mono text-xs text-[var(--text-muted)]/75">
                 {new Date(log.revertedAt).toLocaleTimeString([], {
                   hour: "2-digit",
                   minute: "2-digit",

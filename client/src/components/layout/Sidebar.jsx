@@ -60,7 +60,7 @@ export default function Sidebar() {
               <span className="font-display font-semibold text-base text-[var(--text-primary)] tracking-tight">
                 InForge
               </span>
-              <span className="font-mono text-[10px] text-[var(--text-muted)] tracking-wider uppercase">
+              <span className="font-mono text-xs text-[var(--text-muted)] tracking-wider uppercase">
                 Safety Engine
               </span>
             </div>
@@ -89,7 +89,7 @@ export default function Sidebar() {
               aria-label={item.label}
               title={collapsed ? item.label : undefined}
               className={({ isActive }) =>
-                `btn-notch flex items-center gap-3 px-3 py-2.5 text-sm font-medium transition-colors ${
+                `btn-notch flex items-center gap-3 px-3 py-2.5 min-h-[44px] text-sm font-medium transition-colors ${
                   isActive
                     ? "bg-[var(--accent-primary-subtle)] text-[var(--accent-primary)] font-semibold"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]"

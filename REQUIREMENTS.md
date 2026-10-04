@@ -92,7 +92,7 @@ Every endpoint MUST return a consistent JSON contract without exposing raw datab
 
 | Method | Endpoint | Auth Required | Purpose |
 | :--- | :--- | :---: | :--- |
-| `GET` | `/api/auth/google` | No | Initiates Google OAuth consent screen (`gmail.readonly`) |
+| `GET` | `/api/auth/google` | No | Initiates Google OAuth consent screen (`gmail.readonly` + `gmail.modify`) |
 | `GET` | `/api/auth/google/callback` | No | Exchanges auth code, encrypts tokens, creates session & seeds default policies |
 | `GET` | `/api/me` | Yes | Retrieves authenticated user profile & connected accounts |
 | `POST` | `/api/auth/logout` | Yes | Clears session cookie and invalidates session |

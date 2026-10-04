@@ -252,19 +252,19 @@ export default function DryRunModal({
                         {item.subject}
                       </span>
                       {item.isVetoed && (
-                        <span className="px-1.5 py-0.5 text-[10px] font-mono font-bold rounded bg-red-500/20 text-red-400 shrink-0">
+                        <span className="px-1.5 py-0.5 text-xs font-mono font-bold rounded bg-red-500/20 text-red-400 shrink-0">
                           DENY (Immune)
                         </span>
                       )}
                     </div>
-                    <span className="text-[11px] text-[var(--text-muted)] truncate block">
+                    <span className="text-xs text-[var(--text-muted)] truncate block">
                       {item.from}
                     </span>
                   </div>
 
                   {/* Proposed Change Visualizer */}
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="font-mono text-[11px] text-[var(--text-secondary)]">
+                    <span className="font-mono text-xs text-[var(--text-secondary)]">
                       {item.proposedAction}
                     </span>
 
@@ -272,13 +272,13 @@ export default function DryRunModal({
 
                     <div className="flex items-center gap-1">
                       {item.isVetoed ? (
-                        <span className="font-mono text-[10px] text-red-400">No modification</span>
+                        <span className="font-mono text-xs text-red-400">No modification</span>
                       ) : (
                         <>
                           {item.removeLabels.map((lbl) => (
                             <span
                               key={lbl}
-                              className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-rose-500/10 text-rose-400 border border-rose-500/20"
+                              className="px-1.5 py-0.5 text-xs font-mono rounded bg-rose-500/10 text-rose-400 border border-rose-500/20"
                             >
                               -{lbl}
                             </span>
@@ -286,7 +286,7 @@ export default function DryRunModal({
                           {item.addLabels.map((lbl) => (
                             <span
                               key={lbl}
-                              className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                              className="px-1.5 py-0.5 text-xs font-mono rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
                             >
                               +{lbl}
                             </span>

@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /inbox
+Disallow: /triage
+Disallow: /clean
+Disallow: /clean-center
+Disallow: /history
+Disallow: /safety
+Disallow: /settings

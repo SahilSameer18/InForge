@@ -20,6 +20,25 @@ export class AppError extends Error {
  * Guarantees unified response format: { success: false, message: string, errors: array }
  */
 export function errorHandler(err, req, res, next) {
+  // 0. Request from an origin that is not on the CORS allowlist
+  if (err?.isCorsRejection) {
+    return sendError(res, {
+      statusCode: 403,
+      message: "Origin not allowed.",
+      errors: [],
+    });
+  }
+
+  // Oversized request bodies (body-parser) are a client error, not a server fault
+  if (err?.type === "entity.too.large") {
+    return sendError(res, { statusCode: 413, message: "Request body is too large.", errors: [] });
+  }
+
+  // Malformed JSON bodies
+  if (err?.type === "entity.parse.failed") {
+    return sendError(res, { statusCode: 400, message: "Request body is not valid JSON.", errors: [] });
+  }
+
   // 1. Zod Schema Validation Errors
   if (err instanceof ZodError) {
     const formattedErrors = err.issues.map((issue) => ({

@@ -4,6 +4,7 @@ import {
   fetchMessageBatch,
   listMessages,
   listHistory,
+  shouldIngestMessage,
 } from "./gmail.service.js";
 import { classifyEmail, enqueueClassificationForUnclassified } from "./classifier.service.js";
 import { getSyncQueue } from "./queue.service.js";
@@ -33,8 +34,11 @@ async function getMailboxProfile(client) {
  * @param {string} accountId
  * @param {Array<any>} messages - Normalized messages from fetchMessageBatch
  */
-async function upsertEmailRecords(accountId, messages) {
-  if (!messages || messages.length === 0) return 0;
+export async function upsertEmailRecords(accountId, rawMessages) {
+  // Drafts, sent mail, spam and trash are not inbound mail to triage (and a draft InForge itself saved
+  // must never come back as a new "email that needs a reply").
+  const messages = (rawMessages || []).filter((msg) => shouldIngestMessage(msg.labels));
+  if (messages.length === 0) return 0;
 
   let upsertedCount = 0;
 
@@ -168,6 +172,58 @@ async function runInitialSync(account, client) {
 }
 
 /**
+ * Reduces a list of Gmail history records into the changes InForge must apply. Pure (no I/O).
+ *
+ * IMPORTANT: in a `labelsAdded` / `labelsRemoved` history item, `item.labelIds` is only the DELTA
+ * (the labels that were just added or removed). The message's complete label set lives in
+ * `item.message.labelIds`. Persisting the delta would replace a message's labels with just the changed
+ * ones (e.g. `["UNREAD"]`), silently dropping INBOX and corrupting undo snapshots.
+ *
+ * Records are processed in order, so the last event for a message wins. Messages that arrive in the
+ * same batch are excluded from label updates because fetching them gives their current state.
+ *
+ * @param {Array<Object>} history - Gmail history records, oldest first
+ * @returns {{ newArrivalIds: string[], labelUpdates: Map<string, string[]>, deletedIds: string[] }}
+ */
+export function collectHistoryChanges(history = []) {
+  const arrivals = new Set();
+  const deleted = new Set();
+  const labelUpdates = new Map();
+
+  for (const record of history) {
+    for (const item of record.messagesAdded || []) {
+      const id = item.message?.id;
+      if (id) {
+        arrivals.add(id);
+        deleted.delete(id);
+      }
+    }
+
+    for (const item of [...(record.labelsAdded || []), ...(record.labelsRemoved || [])]) {
+      const id = item.message?.id;
+      const fullLabelSet = item.message?.labelIds;
+      if (id && Array.isArray(fullLabelSet)) {
+        labelUpdates.set(id, fullLabelSet);
+      }
+    }
+
+    for (const item of record.messagesDeleted || []) {
+      const id = item.message?.id;
+      if (id) {
+        deleted.add(id);
+        arrivals.delete(id);
+        labelUpdates.delete(id);
+      }
+    }
+  }
+
+  for (const id of arrivals) labelUpdates.delete(id);
+  for (const id of deleted) labelUpdates.delete(id);
+
+  return { newArrivalIds: [...arrivals], labelUpdates, deletedIds: [...deleted] };
+}
+
+/**
  * Executes incremental delta sync using Gmail's historyId cursor.
  * Falls back to full reconciliation if historyId is expired (>30 days).
  *
@@ -220,36 +276,7 @@ async function runIncrementalSync(account, client, startHistoryId) {
     throw error;
   }
 
-  // Extract newly arrived message IDs and label change sets
-  const newArrivalIds = [];
-  const labelUpdates = new Map(); // messageId -> updated labels
-
-  for (const record of history) {
-    // 1. New incoming messages
-    if (Array.isArray(record.messagesAdded)) {
-      for (const item of record.messagesAdded) {
-        if (item.message?.id && !newArrivalIds.includes(item.message.id)) {
-          newArrivalIds.push(item.message.id);
-        }
-      }
-    }
-
-    // 2. Label changes
-    if (Array.isArray(record.labelsAdded)) {
-      for (const item of record.labelsAdded) {
-        if (item.message?.id && item.labelIds) {
-          labelUpdates.set(item.message.id, item.labelIds);
-        }
-      }
-    }
-    if (Array.isArray(record.labelsRemoved)) {
-      for (const item of record.labelsRemoved) {
-        if (item.message?.id && item.labelIds) {
-          labelUpdates.set(item.message.id, item.labelIds);
-        }
-      }
-    }
-  }
+  const { newArrivalIds, labelUpdates, deletedIds } = collectHistoryChanges(history);
 
   // Fetch and upsert new arrivals
   let syncedCount = 0;
@@ -259,18 +286,32 @@ async function runIncrementalSync(account, client, startHistoryId) {
     syncedCount = await upsertEmailRecords(account.id, newMessages);
   }
 
-  // Apply label updates to existing emails
+  // Messages deleted in Gmail disappear from InForge too (cascades classification/proposals/threads)
+  if (deletedIds.length > 0) {
+    await prisma.emailRecord.deleteMany({ where: { id: { in: deletedIds }, accountId: account.id } });
+  }
+
+  // Apply label updates to existing emails. Each value is the message's COMPLETE label set.
+  // A message that just became a draft/spam/trash (or sent-only) leaves the mailbox view.
   if (labelUpdates.size > 0) {
-    const updatePromises = [];
+    const removals = [];
+    const updates = [];
     for (const [msgId, labels] of labelUpdates.entries()) {
-      updatePromises.push(
-        prisma.emailRecord.updateMany({
-          where: { id: msgId, accountId: account.id },
-          data: { labels },
-        })
-      );
+      if (!shouldIngestMessage(labels)) {
+        removals.push(msgId);
+      } else {
+        updates.push(
+          prisma.emailRecord.updateMany({
+            where: { id: msgId, accountId: account.id },
+            data: { labels },
+          })
+        );
+      }
     }
-    await Promise.all(updatePromises);
+    if (removals.length > 0) {
+      updates.push(prisma.emailRecord.deleteMany({ where: { id: { in: removals }, accountId: account.id } }));
+    }
+    await Promise.all(updates);
   }
 
   const resolvedHistoryId = nextHistoryId || startHistoryId;

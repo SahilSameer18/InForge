@@ -391,3 +391,30 @@
   }
 }
 
+
+/* Skip link: hidden until focused, first stop for keyboard users. */
+.skip-link {
+  position: absolute;
+  left: 8px;
+  top: -64px;
+  z-index: 100;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--accent-primary);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  transition: top 0.15s ease;
+}
+.skip-link:focus {
+  top: 8px;
+}
+
+/* Text links get a 44px hit area on touch-sized layouts without changing how they look on desktop. */
+@media (max-width: 1023px) {
+  .tap-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

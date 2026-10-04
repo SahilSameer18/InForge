@@ -27,6 +27,9 @@ import { withRedisFallback, redisCircuitBreaker } from "./utils/circuitBreaker.j
 
 const app = express();
 
+// Do not advertise the framework to every client.
+app.disable("x-powered-by");
+
 // Render/Vercel-style hosting terminates TLS at one reverse proxy. Without this, req.ip is the
 // proxy's address, so every client shares ONE rate-limit bucket (and express-rate-limit warns about
 // untrusted X-Forwarded-For). Trust exactly one hop in production only.
@@ -50,14 +53,27 @@ app.use(
       if (allowedOrigins.includes(origin)) {
         return callback(null, true);
       }
-      return callback(new Error(`Origin ${origin} not allowed by CORS`));
+      // Rejected origins get a clean 403 (see errorHandler) instead of a 500, and the request never reaches a
+      // route: a page on another site cannot trigger state-changing calls with the user's cookie either.
+      const rejection = new Error(`Origin ${origin} not allowed by CORS`);
+      rejection.isCorsRejection = true;
+      return callback(rejection);
     },
     credentials: true,
   })
 );
 app.use(cookieParser());
-app.use(express.json({ limit: "10mb" }));
-app.use(express.urlencoded({ extended: true, limit: "10mb" }));
+// Every JSON route takes small payloads (the largest is a 5,000 character draft), so 100kb is generous.
+app.use(express.json({ limit: "100kb" }));
+app.use(express.urlencoded({ extended: true, limit: "100kb" }));
+
+// Minimal defensive headers for a JSON API.
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  next();
+});
 
 // Healthcheck Endpoint
 app.get("/api/health", async (req, res, next) => {

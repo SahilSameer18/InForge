@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { SCOPE_LABEL, PERMISSIONS_SUMMARY } from "../constants/permissions.js";
 import { useNavigate } from "react-router-dom";
 import {
   ShieldCheck,
@@ -90,11 +91,11 @@ export default function SettingsPage() {
               </h2>
             </div>
             <p className="text-xs text-[var(--text-secondary)]">
-              Authorized via Google OAuth 2.0 with least-privilege read-only permissions.
+              Authorized through Google OAuth 2.0. {PERMISSIONS_SUMMARY}
             </p>
           </div>
 
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-secondary)] text-[11px] font-mono text-[var(--steel)] shrink-0">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-secondary)] text-xs font-mono text-[var(--steel)] shrink-0">
             <span
               className={`w-1.5 h-1.5 rounded-full ${
                 activeAccount?.status === "CONNECTED"
@@ -109,7 +110,7 @@ export default function SettingsPage() {
         {/* Mailbox Details Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
           <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-subtle)] space-y-1">
-            <div className="text-[10.5px] font-mono text-[var(--text-muted)] uppercase tracking-wider">
+            <div className="text-xs font-mono text-[var(--text-muted)] uppercase tracking-wider">
               Email Address
             </div>
             <div className="text-sm font-medium text-[var(--text-primary)] font-body truncate">
@@ -118,17 +119,17 @@ export default function SettingsPage() {
           </div>
 
           <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-subtle)] space-y-1">
-            <div className="text-[10.5px] font-mono text-[var(--text-muted)] uppercase tracking-wider">
+            <div className="text-xs font-mono text-[var(--text-muted)] uppercase tracking-wider">
               Granted Scope
             </div>
             <div className="text-xs font-mono text-[var(--steel)] font-medium flex items-center gap-1.5">
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>gmail.readonly (Strict)</span>
+              <span>{SCOPE_LABEL}</span>
             </div>
           </div>
 
           <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-subtle)] space-y-1">
-            <div className="text-[10.5px] font-mono text-[var(--text-muted)] uppercase tracking-wider">
+            <div className="text-xs font-mono text-[var(--text-muted)] uppercase tracking-wider">
               Token Cryptography
             </div>
             <div className="text-xs font-mono text-[var(--text-secondary)] flex items-center gap-1.5">
@@ -138,7 +139,7 @@ export default function SettingsPage() {
           </div>
 
           <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-subtle)] space-y-1">
-            <div className="text-[10.5px] font-mono text-[var(--text-muted)] uppercase tracking-wider">
+            <div className="text-xs font-mono text-[var(--text-muted)] uppercase tracking-wider">
               Last Mailbox Sync
             </div>
             <div className="text-xs font-mono text-[var(--text-secondary)] flex items-center gap-1.5">
@@ -160,7 +161,7 @@ export default function SettingsPage() {
                 <div className="text-xs font-medium text-[var(--text-primary)]">
                   Disconnect Mailbox & Purge Tokens
                 </div>
-                <div className="text-[11px] text-[var(--text-muted)]">
+                <div className="text-xs text-[var(--text-muted)]">
                   Immediately revokes access and cascades deletion of all stored tokens and thread metadata.
                 </div>
               </div>
@@ -221,7 +222,7 @@ export default function SettingsPage() {
               Active User Session
             </h2>
             <p className="text-xs text-[var(--text-secondary)]">
-              Signed in as <code className="font-mono text-[11px] text-[var(--text-primary)]">{user?.email}</code>
+              Signed in as <code className="font-mono text-xs text-[var(--text-primary)]">{user?.email}</code>
             </p>
           </div>
 

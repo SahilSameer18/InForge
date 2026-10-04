@@ -97,7 +97,7 @@ export async function run() {
   assert.match(cardCode, /aria-label=/, "ProposalCard must include descriptive aria-label");
   assert.match(cardCode, /stamp-press/, "ProposalCard buttons must use tactile .stamp-press class");
   assert.match(cardCode, /touch-target/, "ProposalCard buttons must enforce mobile touch targets");
-  assert.match(cardCode, /Gemini Reasoning|Sparkles/, "ProposalCard must display AI reasoning enclave");
+  assert.match(cardCode, /Why this was suggested/, "ProposalCard must explain why a suggestion was made");
   assert.match(cardCode, /DENY|VETOED/, "ProposalCard must render distinct styling for Rule 1 vetoes");
   console.log("  [3/7] ProposalCard semantics, ARIA accessibility & tactile buttons: PASSED");
 

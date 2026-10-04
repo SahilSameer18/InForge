@@ -49,11 +49,11 @@ export default function FirstSyncProgress({ onRefresh }) {
           </div>
           <div className="flex-1 min-w-0">
             <span className="font-medium text-[var(--text-primary)]">Google OAuth 2.0 Handshake</span>
-            <p className="text-[11px] text-[var(--text-muted)] font-mono">
-              Least-privilege gmail.readonly tokens encrypted with AES-256-GCM
+            <p className="text-xs text-[var(--text-muted)] font-mono">
+              Gmail tokens are encrypted with AES-256-GCM
             </p>
           </div>
-          <span className="font-mono text-[10px] text-[var(--steel)] uppercase font-semibold">Done</span>
+          <span className="font-mono text-xs text-[var(--steel)] uppercase font-semibold">Done</span>
         </div>
 
         {/* Step 2: Delta Sync Backfill */}
@@ -63,11 +63,11 @@ export default function FirstSyncProgress({ onRefresh }) {
           </div>
           <div className="flex-1 min-w-0">
             <span className="font-medium text-[var(--text-primary)]">Header Backfill Stream</span>
-            <p className="text-[11px] text-[var(--text-muted)] font-mono">
+            <p className="text-xs text-[var(--text-muted)] font-mono">
               {isSyncing ? "Ingesting initial 250 message headers from Gmail..." : "Synchronizing stream..."}
             </p>
           </div>
-          <span className="font-mono text-[10px] text-[var(--accent-primary)] uppercase font-semibold">Active</span>
+          <span className="font-mono text-xs text-[var(--accent-primary)] uppercase font-semibold">Active</span>
         </div>
 
         {/* Step 3: Rule 1 Classification */}
@@ -77,11 +77,11 @@ export default function FirstSyncProgress({ onRefresh }) {
           </div>
           <div className="flex-1 min-w-0">
             <span className="font-medium text-[var(--text-primary)]">Tier-1 Deterministic Classification</span>
-            <p className="text-[11px] text-[var(--text-muted)] font-mono">
+            <p className="text-xs text-[var(--text-muted)] font-mono">
               Precedence tagging: Protected, Receipts, Newsletters, Personal
             </p>
           </div>
-          <span className="font-mono text-[10px] text-[var(--text-muted)] uppercase">Queued</span>
+          <span className="font-mono text-xs text-[var(--text-muted)] uppercase">Queued</span>
         </div>
       </div>
 
@@ -91,7 +91,7 @@ export default function FirstSyncProgress({ onRefresh }) {
           <Database className="w-4 h-4 text-[var(--steel)] shrink-0 mt-0.5" />
           <div className="space-y-0.5">
             <div className="text-xs font-medium text-[var(--text-primary)]">Zero-Persistence Body Architecture</div>
-            <div className="text-[11px] text-[var(--text-secondary)]">Email bodies are never written to database tables.</div>
+            <div className="text-xs text-[var(--text-secondary)]">Email bodies are never written to database tables.</div>
           </div>
         </div>
 
@@ -99,7 +99,7 @@ export default function FirstSyncProgress({ onRefresh }) {
           <ShieldCheck className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
           <div className="space-y-0.5">
             <div className="text-xs font-medium text-[var(--text-primary)]">Rule 1 Invariant Guarantee</div>
-            <div className="text-[11px] text-[var(--text-secondary)]">Financial, security, & legal alerts are protected unconditionally.</div>
+            <div className="text-xs text-[var(--text-secondary)]">Financial, security, & legal alerts are protected unconditionally.</div>
           </div>
         </div>
       </div>

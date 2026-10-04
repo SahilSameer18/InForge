@@ -297,7 +297,7 @@ InForge/
 - **Node.js** $\ge$ v20.x
 - **PostgreSQL** (e.g. [Neon Serverless](https://neon.tech/))
 - **Redis** (e.g. [Upstash Redis](https://upstash.com/))
-- **Google Cloud Console**: OAuth 2.0 Web Client credentials with `gmail.readonly` scope enabled.
+- **Google Cloud Console**: OAuth 2.0 Web Client credentials with `gmail.readonly` and `gmail.modify` scopes enabled.
 
 ### 2. Environment Configuration
 Create environment files from templates:
@@ -398,6 +398,8 @@ node scripts/run-tests.js
 
 # Run a specific subphase test
 node scripts/run-tests.js --test=4.4h   # Phase 4.1-4.4 real-queue/real-DB hardening suite
+node scripts/run-tests.js --test=4.4v   # Live-audit fixes (labels, ingest filter, approve, API hardening)
+node scripts/run-tests.js --test=4.4c   # Client guarantees (no sparkles, 12px text, honest copy, CSP hash)
 node scripts/run-tests.js --test=3.9
 ```
 

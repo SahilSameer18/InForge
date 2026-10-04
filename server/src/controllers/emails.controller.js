@@ -3,6 +3,40 @@ import { getAuthenticatedClient, fetchMessageBody } from "../services/gmail.serv
 import { sendSuccess, sendError } from "../utils/response.js";
 
 /**
+ * Attaches the advisory sender-memory profile (trust score, interaction count, user override) to
+ * emails with ONE batched query. Returns the emails unchanged when no profile exists yet, so the UI
+ * can show "no history" instead of inventing a score. Trust is display-only and never affects safety.
+ *
+ * @param {string} accountId
+ * @param {Array<{ senderDomain: string }>} emails
+ * @returns {Promise<Array<Object>>}
+ */
+async function withSenderProfiles(accountId, emails) {
+  if (emails.length === 0) return emails;
+
+  const domains = [...new Set(emails.map((e) => String(e.senderDomain || "").toLowerCase()).filter(Boolean))];
+  const profiles = await prisma.senderProfile.findMany({
+    where: { accountId, senderDomain: { in: domains } },
+    select: { senderDomain: true, trustScore: true, totalReceived: true, userOverride: true },
+  });
+  const byDomain = new Map(profiles.map((p) => [p.senderDomain, p]));
+
+  return emails.map((email) => {
+    const profile = byDomain.get(String(email.senderDomain || "").toLowerCase());
+    return profile
+      ? {
+          ...email,
+          senderProfile: {
+            trustScore: profile.trustScore,
+            totalReceived: profile.totalReceived,
+            userOverride: profile.userOverride,
+          },
+        }
+      : email;
+  });
+}
+
+/**
  * Retrieves a paginated, filterable list of emails for an account.
  * Defaults to the active account from session context (req.account.id).
  *
@@ -76,7 +110,8 @@ export async function listEmails(req, res, next) {
     const records = await prisma.emailRecord.findMany(queryOptions);
 
     const hasNextPage = records.length > limit;
-    const emails = hasNextPage ? records.slice(0, limit) : records;
+    const pageRecords = hasNextPage ? records.slice(0, limit) : records;
+    const emails = await withSenderProfiles(targetAccountId, pageRecords);
     const nextCursor = hasNextPage && emails.length > 0 ? emails[emails.length - 1].id : null;
 
     return sendSuccess(res, {
@@ -129,11 +164,12 @@ export async function getEmailById(req, res, next) {
 
     // Omit sensitive internal relations from public response
     const { account, ...emailData } = email;
+    const [enriched] = await withSenderProfiles(email.accountId, [emailData]);
 
     return sendSuccess(res, {
       message: "Email details retrieved successfully",
       data: {
-        email: emailData,
+        email: enriched,
       },
     });
   } catch (error) {

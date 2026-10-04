@@ -27,6 +27,19 @@ export const DEFAULT_DAILY_DRAFT_CAP = 20;
 export const STALE_GENERATION_MINUTES = 10;
 
 const THREAD_RECHECK_MS = 10 * 60 * 1000;
+
+/** Mail older than this is not a live "needs a reply" candidate (override with REPLY_CANDIDATE_MAX_AGE_DAYS). */
+const DEFAULT_CANDIDATE_MAX_AGE_DAYS = 30;
+
+/** Oldest inbound date still considered a live reply candidate. Shared with the analytics summary. */
+export function replyCandidateCutoff() {
+  return new Date(Date.now() - candidateMaxAgeMs());
+}
+
+function candidateMaxAgeMs() {
+  const days = Number(process.env.REPLY_CANDIDATE_MAX_AGE_DAYS);
+  return (Number.isFinite(days) && days > 0 ? days : DEFAULT_CANDIDATE_MAX_AGE_DAYS) * 24 * 60 * 60 * 1000;
+}
 const LAZY_CHECK_LIMIT = 10;
 const LAZY_CHECK_CONCURRENCY = 3;
 const IN_FLIGHT_JOB_STATES = ["waiting", "active", "delayed", "prioritized", "waiting-children"];
@@ -566,6 +579,7 @@ export async function listReplyCandidates(
     where: {
       accountId,
       labels: { has: "INBOX" },
+      receivedAt: { gte: new Date(Date.now() - candidateMaxAgeMs()) },
       classification: {
         requiresReply: true,
       },
@@ -635,6 +649,7 @@ export async function listReplyCandidates(
     where: {
       accountId,
       state: "NEEDS_REPLY",
+      lastInboundAt: { gte: new Date(Date.now() - candidateMaxAgeMs()) },
       ...(urgency ? { urgency } : {}),
     },
     include: { draft: true },

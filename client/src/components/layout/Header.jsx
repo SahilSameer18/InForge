@@ -6,7 +6,7 @@ import { useSync } from "../../hooks/useSync.js";
 import SyncIndicator from "./SyncIndicator.jsx";
 import { SkeletonAuth } from "../ui/Skeleton.jsx";
 
-export default function Header({ pageTitle = "Inbox" }) {
+export default function Header({ pageTitle = "Inbox", asHeading = false }) {
   const { user, account, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const { isSyncing } = useSync();
@@ -32,9 +32,16 @@ export default function Header({ pageTitle = "Inbox" }) {
     >
       {/* Left: Active Page Title */}
       <div className="flex items-center gap-3">
-        <h1 className="font-display font-semibold text-lg md:text-xl text-[var(--text-primary)] tracking-tight">
-          {pageTitle}
-        </h1>
+        {/* Pages render their own h1; the header title is a heading only where a page has none. */}
+        {asHeading ? (
+          <h1 className="font-display font-semibold text-lg md:text-xl text-[var(--text-primary)] tracking-tight">
+            {pageTitle}
+          </h1>
+        ) : (
+          <p className="font-display font-semibold text-lg md:text-xl text-[var(--text-primary)] tracking-tight">
+            {pageTitle}
+          </p>
+        )}
       </div>
 
       {/* Right: Sync Indicator, Theme Toggle & Account Menu */}
@@ -73,7 +80,7 @@ export default function Header({ pageTitle = "Inbox" }) {
               <span className="text-xs font-medium text-[var(--text-primary)] truncate">
                 {user?.email || "Account"}
               </span>
-              <span className="text-[10px] font-mono text-[var(--text-muted)] truncate">
+              <span className="text-xs font-mono text-[var(--text-muted)] truncate">
                 {account?.status || "Standard"}
               </span>
             </div>
@@ -87,14 +94,14 @@ export default function Header({ pageTitle = "Inbox" }) {
                 <p className="text-xs font-medium text-[var(--text-primary)] truncate">
                   {user?.email}
                 </p>
-                <p className="text-[11px] text-[var(--text-muted)] flex items-center gap-1.5 mt-0.5 font-mono">
+                <p className="text-xs text-[var(--text-muted)] flex items-center gap-1.5 mt-0.5 font-mono">
                   <span className="status-dot status-dot--safe" />
                   Protected Account
                 </p>
               </div>
 
               <div className="py-1">
-                <div className="px-3 py-1.5 text-[11px] font-mono uppercase text-[var(--text-muted)] tracking-wider">
+                <div className="px-3 py-1.5 text-xs font-mono uppercase text-[var(--text-muted)] tracking-wider">
                   Active Mailbox
                 </div>
                 <div className="flex items-center gap-2 px-3 py-2 text-xs rounded-lg bg-[var(--bg-secondary)] text-[var(--text-primary)]">

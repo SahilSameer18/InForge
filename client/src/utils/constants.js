@@ -23,7 +23,7 @@ export const NAV_ITEMS = [
   },
   {
     id: "safety",
-    label: "Safety Rules",
+    label: "Safety rules",
     path: "/safety",
     iconName: "Sliders",
   },

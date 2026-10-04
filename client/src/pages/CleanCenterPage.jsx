@@ -1,7 +1,8 @@
 import { useState, useMemo, useCallback } from "react";
 import { Link } from "react-router-dom";
 import {
-  Sparkles,
+  ListChecks,
+  Eye,
   ShieldCheck,
   RefreshCw,
   History,
@@ -21,14 +22,14 @@ import { SkeletonProposalGrid } from "../components/ui/Skeleton.jsx";
 import Button from "../components/ui/Button.jsx";
 
 const ACTION_FILTERS = [
-  { id: "ALL", label: "All Actions", icon: Sparkles },
+  { id: "ALL", label: "All Actions", icon: ListChecks },
   { id: "ARCHIVE", label: "Archive (Inbox Zero)", icon: Archive },
   { id: "LABEL", label: "Apply Category Labels", icon: Tag },
   { id: "MARK_READ", label: "Mark as Read", icon: MailCheck },
 ];
 
 /**
- * Page: CleanCenterPage.jsx (Subphase 2.6)
+ * Page: CleanCenterPage.jsx
  *
  * Dedicated batch clean-up dashboard enabling deterministic dry-run previews
  * of Gmail mutations before committing changes.
@@ -113,13 +114,15 @@ export default function CleanCenterPage() {
 
       let successCount = 0;
       let failureCount = 0;
+      let firstError = null;
 
       for (const item of proposalsToExecute) {
-        try {
-          await approve(item.id);
+        const outcome = await approve(item.id);
+        if (outcome?.ok) {
           successCount += 1;
-        } catch {
+        } else {
           failureCount += 1;
+          firstError = firstError || outcome?.error || "Unknown error";
         }
       }
 
@@ -128,10 +131,13 @@ export default function CleanCenterPage() {
       setSelectedIds(new Set());
 
       setBatchFeedback({
-        type: failureCount === 0 ? "success" : "warning",
-        message: `Batch complete: ${successCount} actions executed in Gmail.${
-          failureCount > 0 ? ` ${failureCount} failed.` : ""
-        } Snapshots recorded in Action History.`,
+        type: failureCount === 0 ? "success" : successCount === 0 ? "error" : "warning",
+        message:
+          failureCount === 0
+            ? `${successCount} ${successCount === 1 ? "action" : "actions"} executed in Gmail. Snapshots are in Action History.`
+            : `${successCount} executed, ${failureCount} failed. ${firstError}${
+                successCount > 0 ? " Snapshots for the executed actions are in Action History." : ""
+              }`,
       });
     },
     [approve]
@@ -159,29 +165,21 @@ export default function CleanCenterPage() {
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-xs text-[var(--accent-primary)] font-semibold uppercase tracking-wider">
-              Batch Mailbox Cleanup
-            </span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-medium border border-[var(--brass)]/30 bg-[var(--brass-subtle)] text-[var(--brass)]">
-              Subphase 2.6
-            </span>
-          </div>
-          <h1 className="font-display font-bold text-2xl sm:text-3xl text-[var(--text-primary)] tracking-tight mt-1">
+          <h1 className="font-display font-bold text-2xl sm:text-3xl text-[var(--text-primary)] tracking-tight ">
             Clean Center
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
-            Preview and execute batch mailbox triage with deterministic dry-run verification.
+            Review suggested cleanup actions, preview them with a dry run, then approve them in batches.
           </p>
         </div>
 
         <div className="flex items-center gap-3">
           <Link
             to="/triage"
-            className="btn-secondary text-xs px-3.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] hover:bg-[var(--bg-tertiary)] text-[var(--text-primary)] transition-colors flex items-center gap-1.5"
+            className="btn-secondary text-xs px-3.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] hover:bg-[var(--bg-tertiary)] text-[var(--text-primary)] transition-colors flex items-center gap-1.5 min-h-[44px]"
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>Triage Hub</span>
+            <span>Review suggestions</span>
           </Link>
 
           <Button
@@ -201,10 +199,20 @@ export default function CleanCenterPage() {
       {batchFeedback && (
         <div
           role="status"
-          className="p-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 flex items-center justify-between gap-3 animate-in fade-in"
+          className={`p-4 rounded-xl border flex items-center justify-between gap-3 animate-in fade-in ${
+            batchFeedback.type === "success"
+              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+              : batchFeedback.type === "error"
+              ? "border-red-500/30 bg-red-500/10 text-red-300"
+              : "border-amber-500/30 bg-amber-500/10 text-amber-300"
+          }`}
         >
           <div className="flex items-center gap-2 text-xs">
-            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
+            {batchFeedback.type === "success" ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0" />
+            )}
             <span>{batchFeedback.message}</span>
             <Link
               to="/history"
@@ -290,7 +298,7 @@ export default function CleanCenterPage() {
       {/* Select All Bar */}
       {filteredProposals.length > 0 && !loading && (
         <div className="flex items-center justify-between px-4 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] text-xs text-[var(--text-secondary)]">
-          <label className="flex items-center gap-2.5 cursor-pointer select-none font-medium text-[var(--text-primary)]">
+          <label className="flex items-center gap-2.5 cursor-pointer select-none font-medium text-[var(--text-primary)] min-h-[44px]">
             <input
               type="checkbox"
               checked={
@@ -298,7 +306,7 @@ export default function CleanCenterPage() {
                 selectedIds.size === filteredProposals.length
               }
               onChange={handleSelectAll}
-              className="w-4 h-4 rounded border-[var(--border-subtle)] text-[var(--accent-primary)] focus:ring-[var(--accent-primary)]"
+              className="w-5 h-5 rounded border-[var(--border-subtle)] text-[var(--accent-primary)] focus:ring-[var(--accent-primary)]"
             />
             <span>
               Select All {filteredProposals.length} proposal
@@ -306,7 +314,7 @@ export default function CleanCenterPage() {
             </span>
           </label>
 
-          <span className="font-mono text-[11px] text-[var(--text-muted)]">
+          <span className="font-mono text-xs text-[var(--text-muted)]">
             {selectedIds.size} of {filteredProposals.length} selected
           </span>
         </div>
@@ -377,13 +385,15 @@ export default function CleanCenterPage() {
               >
                 {/* Left: Checkbox + Sender + Subject */}
                 <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
-                  <input
-                    type="checkbox"
-                    checked={isSelected}
-                    onChange={() => handleToggleSelect(proposal.id)}
-                    aria-label={`Select ${proposal.email?.subject || "email"}`}
-                    className="w-4 h-4 rounded border-[var(--border-subtle)] text-[var(--accent-primary)] focus:ring-[var(--accent-primary)] mt-1 sm:mt-0 shrink-0"
-                  />
+                  <label className="flex items-center justify-center w-11 h-11 -m-2 shrink-0 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={() => handleToggleSelect(proposal.id)}
+                      aria-label={`Select ${proposal.email?.subject || "email"}`}
+                      className="w-5 h-5 rounded border-[var(--border-subtle)] text-[var(--accent-primary)] focus:ring-[var(--accent-primary)]"
+                    />
+                  </label>
 
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -393,13 +403,13 @@ export default function CleanCenterPage() {
 
                       {/* Rule 1 Veto Badge */}
                       {isVetoed && (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold border border-red-500/30 bg-red-500/20 text-red-400 shrink-0">
+                        <span className="px-2 py-0.5 rounded text-xs font-mono font-bold border border-red-500/30 bg-red-500/20 text-red-400 shrink-0">
                           Rule 1 Vetoed
                         </span>
                       )}
 
                       {/* Risk Badge */}
-                      <span className="px-2 py-0.5 rounded text-[10px] font-mono border border-[var(--border-subtle)] bg-[var(--bg-secondary)] text-[var(--text-secondary)] shrink-0">
+                      <span className="px-2 py-0.5 rounded text-xs font-mono border border-[var(--border-subtle)] bg-[var(--bg-secondary)] text-[var(--text-secondary)] shrink-0">
                         {proposal.riskLevel} Risk
                       </span>
                     </div>
@@ -407,8 +417,8 @@ export default function CleanCenterPage() {
                     <div className="flex items-center gap-2 text-xs text-[var(--text-muted)] truncate">
                       <span>{proposal.email?.sender || proposal.email?.senderName || proposal.email?.from || "Unknown"}</span>
                       <span>•</span>
-                      <span className="font-mono text-[11px] text-[var(--accent-primary)]">
-                        {Math.round((proposal.confidence || 0) * 100)}% AI confidence
+                      <span className="font-mono text-xs text-[var(--accent-primary)]">
+                        {Math.round((proposal.confidence || 0) * 100)}% confidence
                       </span>
                       <span>•</span>
                       <span className="truncate italic max-w-xs">{proposal.reason}</span>
@@ -428,8 +438,8 @@ export default function CleanCenterPage() {
                     className="text-xs flex items-center gap-1.5 min-h-[44px]"
                     aria-label={`Inspect dry-run diff for ${proposal.email?.subject || "proposal"}`}
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Dry-Run</span>
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>Dry run</span>
                   </Button>
                 </div>
               </div>
