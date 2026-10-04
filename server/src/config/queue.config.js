@@ -8,6 +8,7 @@ export const QUEUE_NAMES = {
   ACTIONS: "actions",           // Approved Gmail label mutations (ARCHIVE, LABEL, MARK_READ)
   UNSUBSCRIBE: "unsubscribe",   // RFC 2369 newsletter unsubscription execution
   MAINTENANCE: "maintenance",   // Gmail 5-day watch lease renewal & stale lock cleanup
+  REPLY: "reply",               // AI reply draft generation (Rule 7 draft-only)
 };
 
 /**

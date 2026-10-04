@@ -193,6 +193,7 @@ export { startClassifyWorker, processClassifyJob } from "./classify.worker.js";
 export { startActionsWorker, processActionJob } from "./actions.worker.js";
 export { startMaintenanceWorker, processMaintenanceJob } from "./maintenance.worker.js";
 export { startUnsubscribeWorker, processUnsubscribeJob } from "./unsubscribe.worker.js";
+export { startReplyWorker, processReplyJob } from "./reply.worker.js";
 
 export default {
   registerWorker,
@@ -201,5 +202,3 @@ export default {
   shutdownWorkers,
   setupGracefulShutdown,
 };
-
-

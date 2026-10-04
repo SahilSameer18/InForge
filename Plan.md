@@ -642,7 +642,7 @@ function updateTrustScore(sender, action) {
 ## 4.4 — Build Phases (8-Subphase Execution Plan)
 
 - [x] **Subphase 4.1: Database Schema Expansion, Models & Data Access Layer**: `DraftProposal` model, reply urgency enums, Prisma client generation, and data access layer setup.
-- [ ] **Subphase 4.2: Reply Radar Detection Engine & AI Draft Generator**: Actionable thread detection, Gemini structured output draft generator, and RFC 5322 MIME draft saving to Gmail Drafts (zero auto-send).
+- [x] **Subphase 4.2: Reply Radar Detection Engine & AI Draft Generator**: Actionable thread detection, Gemini structured output draft generator, and RFC 5322 MIME draft saving to Gmail Drafts (zero auto-send).
 - [ ] **Subphase 4.3: Bounded EMA Sender Trust Scoring Engine (Advisory)**: Persistent sender memory with bounded exponential moving average ($w=0.1$) shown in the UI; trust never changes Safety Engine decisions (no trust-driven auto-actions), `ALWAYS_PROTECT` can only restrict, and `ALWAYS_TRUST` is a badge plus exclusion from Clean Center suggestions.
 - [ ] **Subphase 4.4: Inbox Health Analytics Engine & Weekly Report Aggregator**: Scheduled aggregation engine computing volume, noise reduction, and reply velocity metrics with idempotent weekly crons.
 - [ ] **Subphase 4.5: Frontend Reply Radar Studio & AI Draft Composer UI**: Urgent thread grid, interactive Draft Composer modal (WAI-ARIA accessible, tone selection, save to Gmail), and live sidebar notification badge.

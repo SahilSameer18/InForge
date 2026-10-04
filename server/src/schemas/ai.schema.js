@@ -77,5 +77,65 @@ export const geminiResponseSchema = {
   ],
 };
 
+/**
+ * Zod validation schema for Gemini structured reply draft outputs (Phase 4.2).
+ * Enforces string length caps, array bounds, and valid urgency/intent enums.
+ */
+export const GeminiDraftResponseZodSchema = z.object({
+  urgency: z.enum(["CRITICAL", "TODAY", "THIS_WEEK", "FLEXIBLE"]),
+  detectedIntent: z.enum(["QUESTION", "ACTION_ITEM", "SCHEDULING", "ACKNOWLEDGEMENT", "FYI"]),
+  suggestedSubject: z.string().min(1).max(200),
+  suggestedBody: z.string().min(1).max(5000),
+  keyPointsAddressed: z.array(z.string().max(200)).max(8).default([]),
+  confidence: z.number().min(0).max(1),
+});
+
+/**
+ * Standard JSON schema descriptor for Gemini draft responseSchema configuration.
+ */
+export const geminiDraftResponseSchema = {
+  type: "OBJECT",
+  properties: {
+    urgency: {
+      type: "STRING",
+      enum: ["CRITICAL", "TODAY", "THIS_WEEK", "FLEXIBLE"],
+      description: "Urgency of replying to this thread.",
+    },
+    detectedIntent: {
+      type: "STRING",
+      enum: ["QUESTION", "ACTION_ITEM", "SCHEDULING", "ACKNOWLEDGEMENT", "FYI"],
+      description: "Primary detected communicative intent of the inbound email.",
+    },
+    suggestedSubject: {
+      type: "STRING",
+      description: "Contextual reply subject line (e.g. 'Re: ...', max 200 chars).",
+    },
+    suggestedBody: {
+      type: "STRING",
+      description: "Polite, relevant, draft reply body text (max 5,000 chars).",
+    },
+    keyPointsAddressed: {
+      type: "ARRAY",
+      items: {
+        type: "STRING",
+      },
+      description: "Summary list of key items addressed in the draft (max 8 points).",
+    },
+    confidence: {
+      type: "NUMBER",
+      description: "Confidence level of draft reply between 0.0 and 1.0.",
+    },
+  },
+  required: [
+    "urgency",
+    "detectedIntent",
+    "suggestedSubject",
+    "suggestedBody",
+    "keyPointsAddressed",
+    "confidence",
+  ],
+};
+
+
 
 

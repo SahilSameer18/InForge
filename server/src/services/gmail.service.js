@@ -635,3 +635,84 @@ export async function getOrCreateLabel(client, name, accountId = null) {
     throw err;
   }
 }
+
+/**
+ * Fetches thread metadata (messages array with headers) to inspect thread state.
+ * Uses format=METADATA and selective header retrieval to strictly avoid fetching message bodies.
+ *
+ * @param {import("google-auth-library").OAuth2Client} client
+ * @param {string} threadId - Gmail thread ID
+ * @param {string} [accountId]
+ * @returns {Promise<{ id: string, historyId: string, messages: Array<{ id: string, from: string, date: Date, messageIdHeader: string | null, subject: string }> }>}
+ */
+export async function fetchThreadMetadata(client, threadId, accountId = null) {
+  return executeWithRetry(async () => {
+    const response = await client.request({
+      url: `${GMAIL_BASE_URL}/threads/${threadId}?format=METADATA&metadataHeaders=From&metadataHeaders=Date&metadataHeaders=Message-ID&metadataHeaders=Subject`,
+    });
+
+    const data = response.data;
+    const rawMessages = Array.isArray(data.messages) ? data.messages : [];
+
+    const messages = rawMessages.map((m) => {
+      const headers = m.payload?.headers || [];
+      const fromHeader = findHeader(headers, "From") || "";
+      const dateHeader = findHeader(headers, "Date") || "";
+      const msgIdHeader = findHeader(headers, "Message-ID") || null;
+      const subjectHeader = findHeader(headers, "Subject") || "";
+
+      return {
+        id: m.id,
+        from: fromHeader,
+        senderDetails: parseSenderDetails(fromHeader),
+        date: dateHeader ? new Date(dateHeader) : new Date(Number(m.internalDate) || Date.now()),
+        messageIdHeader: msgIdHeader,
+        subject: subjectHeader,
+      };
+    });
+
+    return {
+      id: data.id,
+      historyId: data.historyId || null,
+      messages,
+    };
+  }, { accountId });
+}
+
+/**
+ * Creates a Gmail draft message in the user's mailbox via Gmail API users.drafts.create.
+ *
+ * CRITICAL RULE 7 INVARIANT:
+ * This method creates a DRAFT only. It NEVER invokes users.messages.send or users.drafts.send.
+ * The human user must review the draft and dispatch it manually from Gmail.
+ *
+ * @param {import("google-auth-library").OAuth2Client} client
+ * @param {Object} draftPayload
+ * @param {string} draftPayload.threadId - Gmail thread ID
+ * @param {string} draftPayload.rawMime - URL-safe base64 encoded RFC 5322 MIME string
+ * @param {string} [accountId]
+ * @returns {Promise<{ id: string, message: { id: string, threadId: string } }>}
+ */
+export async function createGmailDraft(client, { threadId, rawMime }, accountId = null) {
+  if (!rawMime || typeof rawMime !== "string") {
+    throw new Error("createGmailDraft: rawMime is required and must be a base64url encoded string.");
+  }
+
+  return executeWithRetry(async () => {
+    const response = await client.request({
+      url: `${GMAIL_BASE_URL}/drafts`,
+      method: "POST",
+      data: {
+        message: {
+          threadId: threadId || undefined,
+          raw: rawMime,
+        },
+      },
+    });
+
+    return {
+      id: response.data.id,
+      message: response.data.message || {},
+    };
+  }, { accountId });
+}

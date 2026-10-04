@@ -63,6 +63,7 @@ export const getClassifyQueue = () => getQueue(QUEUE_NAMES.CLASSIFY);
 export const getActionsQueue = () => getQueue(QUEUE_NAMES.ACTIONS);
 export const getUnsubscribeQueue = () => getQueue(QUEUE_NAMES.UNSUBSCRIBE);
 export const getMaintenanceQueue = () => getQueue(QUEUE_NAMES.MAINTENANCE);
+export const getReplyQueue = () => getQueue(QUEUE_NAMES.REPLY);
 
 /**
  * Returns real-time job counts and health metrics for a specific queue.

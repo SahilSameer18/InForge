@@ -7,6 +7,7 @@ import {
   startActionsWorker,
   startMaintenanceWorker,
   startUnsubscribeWorker,
+  startReplyWorker,
   shutdownWorkers,
 } from "./src/workers/index.js";
 import {
@@ -28,7 +29,8 @@ const server = app.listen(PORT, async () => {
       await startActionsWorker();
       await startMaintenanceWorker();
       await startUnsubscribeWorker();
-      console.log("   ⚡ Background workers initialized (Sync, Classify, Actions, Maintenance & Unsubscribe).");
+      await startReplyWorker();
+      console.log("   ⚡ Background workers initialized (Sync, Classify, Actions, Maintenance, Unsubscribe & Reply).");
 
       // Recurring Gmail watch-lease maintenance (03:00 UTC) plus an immediate scan: free-tier hosts
       // sleep, so a cold start must re-check leases instead of waiting for a cron that may be missed.
@@ -91,6 +93,5 @@ const shutdown = async (signal) => {
 
 process.on("SIGINT", () => shutdown("SIGINT"));
 process.on("SIGTERM", () => shutdown("SIGTERM"));
-
 
 

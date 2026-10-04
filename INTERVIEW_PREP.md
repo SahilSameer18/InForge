@@ -585,6 +585,28 @@ Google Cloud categorizes `mail.google.com` as a **Restricted Scope**, which mand
 
 ---
 
+### 5.5 The Draft-Only Invariant (Rule 7) & Zero-Persistence Body Architecture
+
+*Question: "How do you guarantee that an AI email assistant never sends an email autonomously, and how do you maintain strict user privacy during AI drafting?"*
+
+#### 1. The Rule 7 Invariant (Zero Auto-Send Guarantee):
+- **Architectural Boundary:** InForge strictly prohibits calling `users.messages.send` or `users.drafts.send` for AI email replies.
+- **Native Gmail Drafts:** AI-generated replies are saved directly to native Gmail Drafts via `users.drafts.create`. The human user opens Gmail, inspects the proposed draft, edits if desired, and physically presses the Send button.
+- **Dual Enforcements:**
+  1. *Static AST/Regex Scanner in CI Test Harness:* Scans all source files in `server/src/` ensuring zero occurrences of `messages.send` or `drafts.send`.
+  2. *Runtime Integration Assertions:* Integration tests verify that mocked Gmail clients receive only `drafts.create` calls and throw immediately if a send endpoint is targeted.
+
+#### 2. Zero-Persistence Inbound Email Body Invariant:
+- Raw inbound email bodies are **never persisted in PostgreSQL** or written to application logs.
+- Thread context for drafting is fetched transiently on demand from Gmail (`format=FULL`), trimmed to $\le 4,000$ characters in memory, passed to Gemini, and immediately garbage-collected.
+- Even the AI-generated draft proposal (`DraftProposal.body`) is treated as sensitive: once saved to Gmail or dismissed by the user, its body in PostgreSQL is immediately purged (`""`).
+
+#### 3. Injection-Safe MIME Construction:
+- Header values (`To`, `Subject`, `In-Reply-To`, `References`) are sanitized by stripping all ASCII control characters (`\r`, `\n`) to eliminate SMTP/CRLF injection vulnerabilities.
+- Non-ASCII subjects are RFC 2047-encoded (`=?UTF-8?B?...?=`), and the body is base64-encoded to guarantee standard RFC 5322 compliance.
+
+---
+
 ## Module 6: MAANG-Style Technical Question & Answer Bank
 
 ### Level 1: Foundation Track — Junior Developer & SDE-1 Mastery (0–2 YOE)

@@ -15,6 +15,7 @@ import auditRoutes from "./routes/audit.routes.js";
 import dlqRoutes from "./routes/dlq.routes.js";
 import webhookRoutes from "./routes/webhook.routes.js";
 import unsubscribeRoutes from "./routes/unsubscribe.routes.js";
+import repliesRoutes from "./routes/replies.routes.js";
 import { getCurrentUser } from "./controllers/auth.controller.js";
 import { authMiddleware } from "./middlewares/auth.middleware.js";
 import { requireAdmin } from "./middlewares/admin.middleware.js";
@@ -130,6 +131,7 @@ app.use("/api/audit", generalLimiter, auditRoutes);
 app.use("/api/admin/queues", generalLimiter, authMiddleware, requireAdmin, dlqRoutes);
 app.use("/api/webhooks", webhookLimiter, webhookRoutes);
 app.use("/api/unsubscribe", generalLimiter, authMiddleware, unsubscribeRoutes);
+app.use("/api/replies", generalLimiter, authMiddleware, repliesRoutes);
 app.get("/api/me", generalLimiter, authMiddleware, getCurrentUser);
 
 // 404 Route Handler

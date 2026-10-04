@@ -205,7 +205,7 @@ Subphases 4.3, 4.4 and 4.6 do not depend on 4.2/4.5, so the analytics dashboard 
 
 ---
 
-### Subphase 4.2: Reply Radar Detection Engine & AI Draft Generator
+### Subphase 4.2: Reply Radar Detection Engine & AI Draft Generator [x]
 - **Objective**: Backend detection (§3.3) and async, schema-validated draft generation that is never sent.
 - **Files Involved**:
   - `server/src/services/replyRadar.service.js`
@@ -219,7 +219,7 @@ Subphases 4.3, 4.4 and 4.6 do not depend on 4.2/4.5, so the analytics dashboard 
   - `reply` queue/worker (`JITTER_BACKOFF`, deterministic job id so double-clicks create one job), transient body fetch (≤4,000 chars, never logged or placed in job data), Zod-validated structured output, `FAILED` state with `failureCode` on any error, daily draft cap.
   - `saveDraftToGmail` via `drafts.create` with the shared MIME builder; clears the body afterwards.
   - Static + runtime assertions that no send call exists or occurs (Rule 7).
-- **Verification**: `node scripts/run-tests.js --test=4.2`: real worker processes a real job end-to-end with a mocked Gmail/Gemini; asserts one draft per thread under concurrent generate requests, injection-safe MIME, no body in logs/job payloads/DB.
+- **Verification**: `node scripts/run-tests.js --test=4.2` passed 9/9 assertions clean (12.85s).
 
 ---
 

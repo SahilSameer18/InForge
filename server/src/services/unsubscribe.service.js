@@ -5,6 +5,7 @@ import { getRedisClient } from "../config/redis.js";
 import { JITTER_BACKOFF } from "../config/queue.config.js";
 import { safeRequest, validateOutboundUrl } from "../utils/safeHttp.js";
 import { isPermanentError } from "../utils/retryStrategy.js";
+import { buildUnsubscribeMime } from "../utils/mime.js";
 
 const GMAIL_MESSAGES_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages";
 const EXECUTABLE_MECHANISMS = ["HEADER_LINK", "MAILTO"];
@@ -375,38 +376,7 @@ export async function createUnsubscribeRequest(emailId, userId, requestedMechani
   }
 }
 
-/**
- * Builds the RFC 5322 message for a mailto unsubscribe. Recipient is re-validated as a single
- * address, subject is RFC 2047-encoded when non-ASCII, body is base64 — so no sender-controlled
- * value can ever introduce an extra header line (CRLF injection) or additional recipient.
- *
- * @param {{ recipient: string, subject?: string, body?: string }} mailto
- * @returns {string}
- */
-export function buildUnsubscribeMime({ recipient, subject, body }) {
-  const to = String(recipient || "").trim();
-  if (to.length > 254 || !EMAIL_PATTERN.test(to)) {
-    throw permanentError("Refusing to send: unsubscribe recipient is not a single valid email address.");
-  }
-
-  const safeSubject = cleanText(subject, "Unsubscribe", 200);
-  const encodedSubject = /^[\x20-\x7e]*$/.test(safeSubject)
-    ? safeSubject
-    : `=?UTF-8?B?${Buffer.from(safeSubject, "utf8").toString("base64")}?=`;
-  const encodedBody = Buffer.from(cleanText(body, "Unsubscribe", 1000), "utf8")
-    .toString("base64")
-    .replace(/(.{76})/g, "$1\r\n");
-
-  return [
-    "MIME-Version: 1.0",
-    `To: ${to}`,
-    `Subject: ${encodedSubject}`,
-    "Content-Type: text/plain; charset=UTF-8",
-    "Content-Transfer-Encoding: base64",
-    "",
-    encodedBody,
-  ].join("\r\n");
-}
+export { buildUnsubscribeMime };
 
 async function sendHttpUnsubscribe(parsed) {
   const { status } = await safeRequest({

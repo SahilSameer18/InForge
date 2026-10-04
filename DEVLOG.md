@@ -34,6 +34,7 @@
 - [ADR-024: Subphase 3.6: Reliability Engine, Bounded Jitter Backoff & Dead-Letter Queues](#adr-024-subphase-36-reliability-engine-bounded-jitter-backoff--dead-letter-queues)
 - [ADR-025: Subphase 3.7: Google Cloud Pub/Sub Push Webhook, Deduplication & Fast ACK](#adr-025-subphase-37-google-cloud-pubsub-push-webhook-deduplication--fast-ack)
 - [Subphase 4.1: Database Schema Expansion, Models & Data Access Layer](#subphase-41-database-schema-expansion-models--data-access-layer)
+- [Subphase 4.2: Reply Radar Detection Engine & AI Draft Generator](#subphase-42-reply-radar-detection-engine--ai-draft-generator)
 
 ---
 
@@ -1257,4 +1258,20 @@
   - Database schema synced to live Neon PostgreSQL instance via `prisma db push` and Prisma client generated.
   - Automated test suite `node scripts/run-tests.js --test=4.1` passed all 9/9 assertions cleanly in 9.48s.
 - **Status:** Completed & Verified ✅
+
+---
+
+### [Subphase 4.2] Reply Radar Detection Engine & AI Draft Generator
+- **Date:** 2026-10-04
+- **Target Component:** `server/src/services/replyRadar.service.js`, `server/src/workers/reply.worker.js`, `server/src/utils/mime.js`, `server/src/services/gemini.service.js`, `server/src/controllers/replies.controller.js`, `server/src/routes/replies.routes.js`, `scripts/tests/phase4/test-4.2-reply-radar.js`
+- **What Was Built:**
+  - Implemented Reply Radar candidate detection: coarse DB filter (`requiresReply: true`, `INBOX`), deterministic keyword/date urgency categorization (`CRITICAL`, `TODAY`, `THIS_WEEK`, `FLEXIBLE`), and lazy thread state verification via Gmail API (`threads.get format=METADATA`, transitioning threads to `ANSWERED` when owner replied).
+  - Extracted shared injection-safe MIME builder (`server/src/utils/mime.js`) eliminating CRLF injection vectors, enforcing RFC 2047 subject encoding, and validating single recipient addresses.
+  - Built BullMQ `reply.worker.js` with `JITTER_BACKOFF`, transient in-memory body fetch ($\le 4\text{k}$ chars, never persisted), Gemini structured draft generation with strict Zod schema validation, and Redis daily draft cap guard (`DRAFT_DAILY_CAP`).
+  - Implemented `saveDraftToGmail` via native `users.drafts.create` (Rule 7 draft-only) with immediate PostgreSQL body purging (Zero-Persistence Invariant) and thread dismissal endpoints (`/api/replies`).
+- **Verification & Test Results:**
+  - Static code scan across `server/src/` verified zero calls to `messages.send` or `drafts.send` (Rule 7).
+  - Automated test suite `node scripts/run-tests.js --test=4.2` passed all 9/9 assertions cleanly in 12.85s.
+- **Status:** Completed & Verified ✅
+
 
