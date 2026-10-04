@@ -4,7 +4,7 @@ import { z } from "zod";
  * Validation schema for GET /api/emails query parameters.
  */
 export const listEmailsQuerySchema = z.object({
-  accountId: z.string().uuid("Invalid accountId format").optional(),
+  accountId: z.string().min(1, "Invalid accountId format").optional(),
   category: z
     .enum(["ALL", "NEWSLETTER", "RECEIPT", "PROTECTED", "PERSONAL", "UNCATEGORIZED"])
     .default("ALL"),

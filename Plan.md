@@ -641,7 +641,7 @@ function updateTrustScore(sender, action) {
 
 ## 4.4 — Build Phases (8-Subphase Execution Plan)
 
-- [ ] **Subphase 4.1: Database Schema Expansion, Models & Data Access Layer**: `DraftProposal` model, reply urgency enums, Prisma client generation, and data access layer setup.
+- [x] **Subphase 4.1: Database Schema Expansion, Models & Data Access Layer**: `DraftProposal` model, reply urgency enums, Prisma client generation, and data access layer setup.
 - [ ] **Subphase 4.2: Reply Radar Detection Engine & AI Draft Generator**: Actionable thread detection, Gemini structured output draft generator, and RFC 5322 MIME draft saving to Gmail Drafts (zero auto-send).
 - [ ] **Subphase 4.3: Bounded EMA Sender Trust Scoring Engine (Advisory)**: Persistent sender memory with bounded exponential moving average ($w=0.1$) shown in the UI; trust never changes Safety Engine decisions (no trust-driven auto-actions), `ALWAYS_PROTECT` can only restrict, and `ALWAYS_TRUST` is a badge plus exclusion from Clean Center suggestions.
 - [ ] **Subphase 4.4: Inbox Health Analytics Engine & Weekly Report Aggregator**: Scheduled aggregation engine computing volume, noise reduction, and reply velocity metrics with idempotent weekly crons.
@@ -819,7 +819,7 @@ enum DraftTone {
 // =============================================================
 
 model User {
-  id        String         @id @default(uuid())
+  id        String         @id @default(cuid())
   email     String         @unique
   googleId  String         @unique
   createdAt DateTime       @default(now())
@@ -828,7 +828,7 @@ model User {
 }
 
 model EmailAccount {
-  id              String              @id @default(uuid())
+  id              String              @id @default(cuid())
   userId          String
   user            User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   accessToken     String              // AES-256-GCM Encrypted
@@ -868,7 +868,7 @@ model EmailRecord {
 }
 
 model SyncState {
-  id            String       @id @default(uuid())
+  id            String       @id @default(cuid())
   accountId     String       @unique
   account       EmailAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
   lastHistoryId String?
@@ -877,7 +877,7 @@ model SyncState {
 }
 
 model EmailClassification {
-  id                String             @id @default(uuid())
+  id                String             @id @default(cuid())
   emailId           String             @unique
   email             EmailRecord        @relation(fields: [emailId], references: [id], onDelete: Cascade)
   category          EmailCategory
@@ -892,7 +892,7 @@ model EmailClassification {
 }
 
 model SafetyPolicy {
-  id             String               @id @default(uuid())
+  id             String               @id @default(cuid())
   userId         String
   user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   category       ProtectedCategory    // Specific safety reason policy applies to
@@ -904,7 +904,7 @@ model SafetyPolicy {
 }
 
 model ActionProposal {
-  id             String             @id @default(uuid())
+  id             String             @id @default(cuid())
   emailId        String
   email          EmailRecord        @relation(fields: [emailId], references: [id], onDelete: Cascade)
   proposedAction ProposedActionType
@@ -919,7 +919,7 @@ model ActionProposal {
 }
 
 model AuditLog {
-  id             String          @id @default(uuid())
+  id             String          @id @default(cuid())
   userId         String
   actionType     AuditActionType
   targetEmailIds String[]
@@ -931,7 +931,7 @@ model AuditLog {
 }
 
 model UnsubscribeRequest {
-  id         String               @id @default(uuid())
+  id         String               @id @default(cuid())
   emailId    String
   email      EmailRecord          @relation(fields: [emailId], references: [id], onDelete: Cascade)
   mechanism  UnsubscribeMechanism
@@ -942,7 +942,7 @@ model UnsubscribeRequest {
 }
 
 model SenderProfile {
-  id                    String          @id @default(uuid())
+  id                    String          @id @default(cuid())
   accountId             String
   account               EmailAccount    @relation(fields: [accountId], references: [id], onDelete: Cascade)
   senderDomain          String
@@ -955,7 +955,7 @@ model SenderProfile {
 }
 
 model InboxHealthReport {
-  id                  String       @id @default(uuid())
+  id                  String       @id @default(cuid())
   accountId           String
   account             EmailAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
   weekOf              DateTime
@@ -972,7 +972,7 @@ model InboxHealthReport {
 }
 
 model ReplyThread {
-  id            String         @id @default(uuid())
+  id            String         @id @default(cuid())
   accountId     String
   account       EmailAccount   @relation(fields: [accountId], references: [id], onDelete: Cascade)
   threadId      String
@@ -988,7 +988,7 @@ model ReplyThread {
 }
 
 model DraftProposal {
-  id            String       @id @default(uuid())
+  id            String       @id @default(cuid())
   replyThreadId String       @unique
   replyThread   ReplyThread  @relation(fields: [replyThreadId], references: [id], onDelete: Cascade)
   tone          DraftTone    @default(PROFESSIONAL)

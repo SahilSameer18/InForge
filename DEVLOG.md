@@ -33,6 +33,7 @@
 - [ADR-023: Subphase 3.5: Actions Queue, Cryptographic Idempotency & Reversible Execution](#adr-023-subphase-35-actions-queue-cryptographic-idempotency--reversible-execution)
 - [ADR-024: Subphase 3.6: Reliability Engine, Bounded Jitter Backoff & Dead-Letter Queues](#adr-024-subphase-36-reliability-engine-bounded-jitter-backoff--dead-letter-queues)
 - [ADR-025: Subphase 3.7: Google Cloud Pub/Sub Push Webhook, Deduplication & Fast ACK](#adr-025-subphase-37-google-cloud-pubsub-push-webhook-deduplication--fast-ack)
+- [Subphase 4.1: Database Schema Expansion, Models & Data Access Layer](#subphase-41-database-schema-expansion-models--data-access-layer)
 
 ---
 
@@ -1242,3 +1243,18 @@
   - Master regression (`node scripts/run-tests.js`): **30 passed, 0 failed (150.41s)**. Client `eslint src`: clean.
 - **Known limits (honest):** Pub/Sub ACK latency target (< 200 ms) is unverified in-region; the Actions queue is opt-in via `?async=true` and the UI still approves synchronously for instant Undo; Render's free tier sleeps, so real-time delivery depends on the on-boot maintenance scan.
 - **Status:** Completed & Verified ✅
+
+---
+
+### [Subphase 4.1] Database Schema Expansion, Models & Data Access Layer
+- **Date:** 2026-10-04
+- **Target Component:** `server/prisma/schema.prisma`, `server/src/services/replyRadar.service.js`, `server/src/services/trustScore.service.js`, `server/src/services/analytics.service.js`, `scripts/tests/phase4/test-4.1-schema-data.js`
+- **What Was Built:**
+  - Expanded Prisma schema with Phase 4 models (`ReplyThread`, `DraftProposal`), enums (`ReplyUrgency`, `ReplyState`, `DraftStatus`, `DraftTone`), and model extensions (`InboxHealthReport`, `SenderProfile`).
+  - Standardized primary key ID strategy to `@default(cuid())` across all database models.
+  - Implemented data-access layer services for atomic thread/draft lifecycle management, bounded EMA trust score mathematical progression ($w=0.1$) with daily newsletter anti-farming cap, and idempotent weekly health report aggregation normalized to Sunday 00:00 UTC.
+- **Verification & Test Results:**
+  - Database schema synced to live Neon PostgreSQL instance via `prisma db push` and Prisma client generated.
+  - Automated test suite `node scripts/run-tests.js --test=4.1` passed all 9/9 assertions cleanly in 9.48s.
+- **Status:** Completed & Verified ✅
+

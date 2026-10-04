@@ -11,7 +11,7 @@
 [![Google Gemini](https://img.shields.io/badge/Google_Gemini-Flash__Lite_Cascade-4285F4?style=flat&logo=googlegemini&logoColor=white)](https://ai.google.dev/)
 [![Redis](https://img.shields.io/badge/Redis-Upstash-DC382D?style=flat&logo=redis&logoColor=white)](https://upstash.com/)
 [![Security](https://img.shields.io/badge/Security-AES--256--GCM-4C5FA0?style=flat&logo=shield&logoColor=white)](https://en.wikipedia.org/wiki/Galois/Counter_Mode)
-[![Tests](https://img.shields.io/badge/Tests-30%2F30_Suites_Passing-success?style=flat)](scripts/run-tests.js)
+[![Tests](https://img.shields.io/badge/Tests-31%2F31_Suites_Passing-success?style=flat)](scripts/run-tests.js)
 [![Vercel](https://img.shields.io/badge/Frontend-Vercel-black?style=flat&logo=vercel&logoColor=white)](https://inforge-s.vercel.app/)
 [![Render](https://img.shields.io/badge/Backend-Render-46E3B7?style=flat&logo=render&logoColor=white)](https://inforge-fgdb.onrender.com)
 
@@ -413,6 +413,7 @@ node scripts/run-tests.js --test=3.9
 | **Pub/Sub Real-Time Push Webhook (3.7)** | Base64 notification decoding, fail-closed timing-safe token verification (HTTP 401 on forged pushes or when no token is configured), Redis notification deduplication (`pubsub:dedup:<sha256>`, 10-minute TTL, released if handling fails so Google's retry is not lost), fast acknowledgment (HTTP 202; ~480 ms measured cross-internet, sub-200 ms is the unverified same-region target), prioritized BullMQ sync dispatch, and safe HTTP 200 handling of unknown mailboxes. |
 | **Watch Maintenance & Unsubscribe Suite (3.8)** | Proactive Gmail 7-day watch lease renewal (2-day lookahead; never touches the delta-sync cursor), idempotent BullMQ Job Scheduler (03:00 UTC) plus on-boot scan and on-connect registration, RFC 2369 / RFC 8058 parsing, SSRF-safe delivery (https/443 only, private ranges blocked at DNS-connect time, per-hop redirect validation), CRLF-injection-proof mailto, mechanism validation, idempotent confirms, `EXECUTED` only after a real delivery, immutable AuditLog, and the accessible WAI-ARIA UnsubscribeModal. |
 | **Production Hardening (3.9)** | Drives **real BullMQ workers**: Safety `DENY` runs exactly once, transient errors retry with jitter, exhaustion dead-letters; SSRF/CRLF adversarial inputs; admin authorization; concurrent-execution CAS; crash-redelivery resume; tenant mismatch rejection; all five workers wired at boot; end-to-end unsubscribe and maintenance jobs through real queues; fixtures purged on teardown. |
+| **Reply Radar Schema & Data Access Layer (4.1)** | CUID primary key generation across all models, atomic `(accountId, threadId)` upsert with cascade deletion, `DraftProposal` one-to-one constraint, zero-persistence draft body clearing, bounded EMA trust score progression ($w=0.1$) with daily newsletter anti-farming cap, and idempotent `InboxHealthReport` aggregation normalized to Sunday 00:00 UTC. |
 
 ---
 

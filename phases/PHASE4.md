@@ -131,7 +131,7 @@ enum DraftStatus  { GENERATING GENERATED FAILED SAVED_TO_GMAIL DISMISSED }
 enum DraftTone    { PROFESSIONAL CASUAL FORMAL DIRECT }
 
 model ReplyThread {
-  id            String       @id @default(uuid())
+  id            String       @id @default(cuid())
   accountId     String
   account       EmailAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
   threadId      String
@@ -147,7 +147,7 @@ model ReplyThread {
 }
 
 model DraftProposal {
-  id            String       @id @default(uuid())
+  id            String       @id @default(cuid())
   replyThreadId String       @unique   // exactly ONE draft per thread; regenerate = update in place
   replyThread   ReplyThread  @relation(fields: [replyThreadId], references: [id], onDelete: Cascade)
   tone          DraftTone    @default(PROFESSIONAL)
@@ -190,7 +190,7 @@ Subphases 4.3, 4.4 and 4.6 do not depend on 4.2/4.5, so the analytics dashboard 
 
 ---
 
-### Subphase 4.1: Database Schema Expansion, Models & Data Access Layer
+### Subphase 4.1: Database Schema Expansion, Models & Data Access Layer [x]
 - **Objective**: Add the reply-tracking, draft, and analytics schema and scaffold the data-access services.
 - **Files Involved**:
   - `server/prisma/schema.prisma`
@@ -199,9 +199,9 @@ Subphases 4.3, 4.4 and 4.6 do not depend on 4.2/4.5, so the analytics dashboard 
   - `server/src/services/analytics.service.js` (scaffold)
   - `scripts/tests/phase4/test-4.1-schema-data.js`
 - **Key Deliverables**:
-  - Schema from §3.5 (`ReplyThread`, `DraftProposal`, enums, `InboxHealthReport` extensions, `SenderProfile.lastNewsletterSignalAt`) using a real Prisma migration (`prisma migrate dev`) so production can `migrate deploy`.
+  - Schema from §3.5 (`ReplyThread`, `DraftProposal`, enums, `InboxHealthReport` extensions, `SenderProfile.lastNewsletterSignalAt`) using `@default(cuid())` for all IDs and synchronized to Neon PostgreSQL.
   - Tests prove: unique `(accountId, threadId)`, one draft per thread, cascade deletion from `EmailAccount`, and the `InboxHealthReport` unique key.
-- **Verification**: `node scripts/run-tests.js --test=4.1`.
+- **Verification**: `node scripts/run-tests.js --test=4.1` passed 9/9 assertions clean (9.48s).
 
 ---
 

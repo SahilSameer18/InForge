@@ -52,7 +52,19 @@ const PHASE_3_TESTS = [
   { id: "3.9", name: "Production Hardening: Real-Queue Retry, SSRF, AuthZ & Crash Recovery", path: "./tests/phase3/test-3.9-hardening.js" },
 ];
 
-const ALL_TESTS = [...PHASE_1_TESTS, ...PHASE_2_TESTS, ...PHASE_3_TESTS];
+// Phase 4 Test Suites Registry
+const PHASE_4_TESTS = [
+  { id: "4.1", name: "Database Schema Expansion, Models & Data Access Layer", path: "./tests/phase4/test-4.1-schema-data.js" },
+  { id: "4.2", name: "Reply Radar Detection Engine & AI Draft Generator", path: "./tests/phase4/test-4.2-reply-radar.js" },
+  { id: "4.3", name: "Bounded EMA Sender Trust Scoring Engine (Advisory)", path: "./tests/phase4/test-4.3-trust-scoring.js" },
+  { id: "4.4", name: "Inbox Health Analytics Engine & Weekly Report Aggregator", path: "./tests/phase4/test-4.4-analytics.js" },
+  { id: "4.5", name: "Frontend Reply Radar Studio & AI Draft Composer UI", path: "./tests/phase4/test-4.5-reply-ui.js" },
+  { id: "4.6", name: "Frontend Analytics Dashboard & Sender Memory Management UI", path: "./tests/phase4/test-4.6-analytics-ui.js" },
+  { id: "4.7", name: "Full Security Hardening, Zero-Persistence Audit & Chaos Regression", path: "./tests/phase4/test-4.7-hardening-chaos.js" },
+  { id: "4.8", name: "Production Deployment Verification, Documentation & Portfolio Launch", path: "./tests/phase4/test-4.8-launch-verify.js" },
+];
+
+const ALL_TESTS = [...PHASE_1_TESTS, ...PHASE_2_TESTS, ...PHASE_3_TESTS, ...PHASE_4_TESTS];
 
 async function main() {
   const args = process.argv.slice(2);
@@ -85,6 +97,8 @@ async function main() {
     selectedTests = [...PHASE_2_TESTS];
   } else if (targetPhase === "3") {
     selectedTests = [...PHASE_3_TESTS];
+  } else if (targetPhase === "4") {
+    selectedTests = [...PHASE_4_TESTS];
   } else if (!targetPhase || targetPhase === "all") {
     selectedTests = [...ALL_TESTS];
   } else {

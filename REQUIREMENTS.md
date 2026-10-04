@@ -261,7 +261,7 @@ enum DraftTone {
 // =============================================================
 
 model User {
-  id        String         @id @default(uuid())
+  id        String         @id @default(cuid())
   email     String         @unique
   googleId  String         @unique
   createdAt DateTime       @default(now())
@@ -270,7 +270,7 @@ model User {
 }
 
 model EmailAccount {
-  id              String              @id @default(uuid())
+  id              String              @id @default(cuid())
   userId          String
   user            User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   accessToken     String              // AES-256-GCM Encrypted
@@ -310,7 +310,7 @@ model EmailRecord {
 }
 
 model SyncState {
-  id            String       @id @default(uuid())
+  id            String       @id @default(cuid())
   accountId     String       @unique
   account       EmailAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
   lastHistoryId String?
@@ -319,7 +319,7 @@ model SyncState {
 }
 
 model EmailClassification {
-  id                String             @id @default(uuid())
+  id                String             @id @default(cuid())
   emailId           String             @unique
   email             EmailRecord        @relation(fields: [emailId], references: [id], onDelete: Cascade)
   category          EmailCategory
@@ -334,7 +334,7 @@ model EmailClassification {
 }
 
 model SafetyPolicy {
-  id             String               @id @default(uuid())
+  id             String               @id @default(cuid())
   userId         String
   user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   category       ProtectedCategory    // Specific safety reason policy applies to
@@ -346,7 +346,7 @@ model SafetyPolicy {
 }
 
 model ActionProposal {
-  id             String             @id @default(uuid())
+  id             String             @id @default(cuid())
   emailId        String
   email          EmailRecord        @relation(fields: [emailId], references: [id], onDelete: Cascade)
   proposedAction ProposedActionType
@@ -361,7 +361,7 @@ model ActionProposal {
 }
 
 model AuditLog {
-  id             String          @id @default(uuid())
+  id             String          @id @default(cuid())
   userId         String
   actionType     AuditActionType
   targetEmailIds String[]
@@ -373,7 +373,7 @@ model AuditLog {
 }
 
 model UnsubscribeRequest {
-  id         String               @id @default(uuid())
+  id         String               @id @default(cuid())
   emailId    String
   email      EmailRecord          @relation(fields: [emailId], references: [id], onDelete: Cascade)
   mechanism  UnsubscribeMechanism
@@ -384,7 +384,7 @@ model UnsubscribeRequest {
 }
 
 model SenderProfile {
-  id                    String          @id @default(uuid())
+  id                    String          @id @default(cuid())
   accountId             String
   account               EmailAccount    @relation(fields: [accountId], references: [id], onDelete: Cascade)
   senderDomain          String
@@ -397,7 +397,7 @@ model SenderProfile {
 }
 
 model InboxHealthReport {
-  id                  String       @id @default(uuid())
+  id                  String       @id @default(cuid())
   accountId           String
   account             EmailAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
   weekOf              DateTime
@@ -414,7 +414,7 @@ model InboxHealthReport {
 }
 
 model ReplyThread {
-  id            String         @id @default(uuid())
+  id            String         @id @default(cuid())
   accountId     String
   account       EmailAccount   @relation(fields: [accountId], references: [id], onDelete: Cascade)
   threadId      String
@@ -430,7 +430,7 @@ model ReplyThread {
 }
 
 model DraftProposal {
-  id            String       @id @default(uuid())
+  id            String       @id @default(cuid())
   replyThreadId String       @unique
   replyThread   ReplyThread  @relation(fields: [replyThreadId], references: [id], onDelete: Cascade)
   tone          DraftTone    @default(PROFESSIONAL)

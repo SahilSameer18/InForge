@@ -299,6 +299,16 @@ Why not feed every email directly to Gemini?
 
 ---
 
+### 3.5 Primary Key Strategy: CUID vs UUID (v4) vs Auto-Incrementing Integers
+
+| Dimension | Auto-Increment (`SERIAL` / `BIGINT`) | Random UUID (v4) | CUID (`@default(cuid())`) | InForge Decision & Rationale |
+| :--- | :--- | :--- | :--- | :--- |
+| **B-Tree Index Locality** | Optimal (appends strictly to rightmost leaf page). | Terrible (random distribution fragments B-Tree pages across disk). | **High** (starts with timestamp component, creating natural sequential clustering). | **CUID.** Prevents B-Tree index fragmentation and high cache eviction rates in PostgreSQL / Neon. |
+| **Security & Enumeration** | High vulnerability (attacker enumerates `/api/accounts/1`, `/api/accounts/2`). | Secure (opaque 128-bit random space). | **Secure** (opaque, non-guessable collision-resistant string). | **CUID.** Prevents ID scraping and business volume leakage. |
+| **Horizontal Scalability** | Fails across multi-master or distributed database shards without central coordination. | Decentralized (can generate anywhere without collisions). | **Decentralized** (includes host fingerprint + process counter + timestamp + random entropy). | **CUID.** Can be generated in client, server, or database tier without collision risks. |
+| **URL Ergonomics** | Very short (e.g. `12345`). | Hyphenated 36-char string (e.g. `a3bb189e-8bf9-3888-9912-ace4e6543002`). | Clean alphanumeric string (e.g. `clx...`). | **CUID.** Cleaner, URL-safe, compact, and avoids UUID regex/hyphen parsing friction. |
+---
+
 ## Module 4: Distributed Concurrency, Reliability & Failure Modes
 
 ### 4.1 The Double-Approval Race Condition Guard & 3-Layer Defense

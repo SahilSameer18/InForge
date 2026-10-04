@@ -61,6 +61,22 @@ export async function cleanupTestEntities({ userIds = [], accountIds = [] } = {}
         where: { accountId: { in: accountIds } },
       }).catch(() => {});
 
+      await prisma.draftProposal.deleteMany({
+        where: { replyThread: { accountId: { in: accountIds } } },
+      }).catch(() => {});
+
+      await prisma.replyThread.deleteMany({
+        where: { accountId: { in: accountIds } },
+      }).catch(() => {});
+
+      await prisma.senderProfile.deleteMany({
+        where: { accountId: { in: accountIds } },
+      }).catch(() => {});
+
+      await prisma.inboxHealthReport.deleteMany({
+        where: { accountId: { in: accountIds } },
+      }).catch(() => {});
+
       await prisma.emailAccount.deleteMany({
         where: { id: { in: accountIds } },
       }).catch(() => {});

@@ -98,12 +98,40 @@ enum AuditActionType {
   UNSUBSCRIBE
 }
 
+enum ReplyUrgency {
+  CRITICAL
+  TODAY
+  THIS_WEEK
+  FLEXIBLE
+}
+
+enum ReplyState {
+  NEEDS_REPLY
+  ANSWERED
+  DISMISSED
+}
+
+enum DraftStatus {
+  GENERATING
+  GENERATED
+  FAILED
+  SAVED_TO_GMAIL
+  DISMISSED
+}
+
+enum DraftTone {
+  PROFESSIONAL
+  CASUAL
+  FORMAL
+  DIRECT
+}
+
 // =============================================================
 // MODELS
 // =============================================================
 
 model User {
-  id        String         @id @default(uuid())
+  id        String         @id @default(cuid())
   email     String         @unique
   googleId  String         @unique
   createdAt DateTime       @default(now())
@@ -112,7 +140,7 @@ model User {
 }
 
 model EmailAccount {
-  id              String              @id @default(uuid())
+  id              String              @id @default(cuid())
   userId          String
   user            User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   accessToken     String              // AES-256-GCM Encrypted
@@ -125,6 +153,7 @@ model EmailAccount {
   syncState       SyncState?
   senderProfiles  SenderProfile[]
   healthReports   InboxHealthReport[]
+  replyThreads    ReplyThread[]
 }
 
 model EmailRecord {
@@ -152,7 +181,7 @@ model EmailRecord {
 }
 
 model SyncState {
-  id            String       @id @default(uuid())
+  id            String       @id @default(cuid())
   accountId     String       @unique
   account       EmailAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
   lastHistoryId String?
@@ -161,7 +190,7 @@ model SyncState {
 }
 
 model EmailClassification {
-  id                String             @id @default(uuid())
+  id                String             @id @default(cuid())
   emailId           String             @unique
   email             EmailRecord        @relation(fields: [emailId], references: [id], onDelete: Cascade)
   category          EmailCategory
@@ -176,7 +205,7 @@ model EmailClassification {
 }
 
 model SafetyPolicy {
-  id             String               @id @default(uuid())
+  id             String               @id @default(cuid())
   userId         String
   user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   category       ProtectedCategory    // Specific safety reason policy applies to
@@ -188,7 +217,7 @@ model SafetyPolicy {
 }
 
 model ActionProposal {
-  id             String             @id @default(uuid())
+  id             String             @id @default(cuid())
   emailId        String
   email          EmailRecord        @relation(fields: [emailId], references: [id], onDelete: Cascade)
   proposedAction ProposedActionType
@@ -203,7 +232,7 @@ model ActionProposal {
 }
 
 model AuditLog {
-  id             String          @id @default(uuid())
+  id             String          @id @default(cuid())
   userId         String
   actionType     AuditActionType
   targetEmailIds String[]
@@ -215,7 +244,7 @@ model AuditLog {
 }
 
 model UnsubscribeRequest {
-  id         String               @id @default(uuid())
+  id         String               @id @default(cuid())
   emailId    String
   email      EmailRecord          @relation(fields: [emailId], references: [id], onDelete: Cascade)
   mechanism  UnsubscribeMechanism
@@ -226,27 +255,63 @@ model UnsubscribeRequest {
 }
 
 model SenderProfile {
-  id            String          @id @default(uuid())
-  accountId     String
-  account       EmailAccount    @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  senderDomain  String
-  trustScore    Float           @default(0.5)
-  totalReceived Int             @default(0)
-  userOverride  SenderOverride?
+  id                    String          @id @default(cuid())
+  accountId             String
+  account               EmailAccount    @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  senderDomain          String
+  trustScore            Float           @default(0.5)
+  totalReceived         Int             @default(0)
+  lastNewsletterSignalAt DateTime?
+  userOverride          SenderOverride?
 
   @@unique([accountId, senderDomain])
 }
 
 model InboxHealthReport {
-  id               String       @id @default(uuid())
-  accountId        String
-  account          EmailAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  weekOf           DateTime
-  totalReceived    Int
-  newsletterCount  Int
-  replyBacklog     Int
-  cleanupSuggested Int
-  generatedAt      DateTime     @default(now())
+  id                  String       @id @default(cuid())
+  accountId           String
+  account             EmailAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  weekOf              DateTime
+  totalReceived       Int
+  newsletterCount     Int
+  replyBacklog        Int
+  cleanupSuggested    Int
+  timeSavedSeconds    Int          @default(0)
+  cleanRate           Float        @default(0)
+  replyVelocityHours  Float?
+  generatedAt         DateTime     @default(now())
 
   @@unique([accountId, weekOf])
+}
+
+model ReplyThread {
+  id            String         @id @default(cuid())
+  accountId     String
+  account       EmailAccount   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  threadId      String
+  latestEmailId String
+  urgency       ReplyUrgency   @default(FLEXIBLE)
+  state         ReplyState     @default(NEEDS_REPLY)
+  lastInboundAt DateTime
+  answeredAt    DateTime?
+  checkedAt     DateTime?
+  draft         DraftProposal?
+
+  @@unique([accountId, threadId])
+}
+
+model DraftProposal {
+  id            String       @id @default(cuid())
+  replyThreadId String       @unique
+  replyThread   ReplyThread  @relation(fields: [replyThreadId], references: [id], onDelete: Cascade)
+  tone          DraftTone    @default(PROFESSIONAL)
+  subject       String       @default("")
+  body          String       @default("")
+  keyPoints     String[]
+  confidence    Float        @default(0)
+  status        DraftStatus  @default(GENERATING)
+  failureCode   String?
+  gmailDraftId  String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
 }
