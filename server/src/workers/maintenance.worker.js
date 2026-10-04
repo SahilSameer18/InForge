@@ -1,10 +1,15 @@
 import { QUEUE_NAMES } from "../config/queue.config.js";
 import { createWorker } from "./index.js";
-import { scanAndRenewExpiringWatches, renewWatchLease } from "../services/maintenance.service.js";
+import {
+  scanAndRenewExpiringWatches,
+  renewWatchLease,
+  clearExpiredDraftBodies,
+} from "../services/maintenance.service.js";
+import { aggregateAllAccountsWeeklyHealth } from "../services/analytics.service.js";
 
 /**
  * Maintenance Worker Job Processor.
- * Coordinates proactive Gmail watch renewals and lease health checks.
+ * Coordinates proactive Gmail watch renewals, weekly health analytics, and draft body cleanup.
  *
  * @param {import("bullmq").Job} job
  * @returns {Promise<any>}
@@ -13,15 +18,31 @@ export async function processMaintenanceJob(job) {
   const { name, data } = job;
   console.log(`🔧 [MaintenanceWorker] Processing job ${job.id} (${name})...`);
 
+  // 1. Weekly analytics aggregation
+  if (name === "weekly-health-analytics" || data?.type === "AGGREGATE_ALL_ACCOUNTS") {
+    const result = await aggregateAllAccountsWeeklyHealth(data?.weekOf);
+    await job.updateProgress(100);
+    return result;
+  }
+
+  // 2. Draft body cleanup (Invariant 2: drafts older than 14 days)
+  if (name === "clear-expired-draft-bodies" || data?.type === "CLEAR_DRAFTS") {
+    const result = await clearExpiredDraftBodies(data?.olderThanDays ?? 14);
+    await job.updateProgress(100);
+    return result;
+  }
+
+  // 3. Single account watch lease renewal
   if (name === "renew-single-account" || data?.accountId) {
     const result = await renewWatchLease(data.accountId);
     await job.updateProgress(100);
     return result;
   }
 
-  // Default: batch scan and renew all expiring accounts
+  // 4. Default: batch scan and renew all expiring accounts + purge expired drafts
   const thresholdDays = data?.thresholdDays ?? 2;
   const result = await scanAndRenewExpiringWatches(thresholdDays);
+  await clearExpiredDraftBodies(14);
   await job.updateProgress(100);
 
   console.log(

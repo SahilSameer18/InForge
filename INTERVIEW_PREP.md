@@ -1174,6 +1174,25 @@ Google Cloud Pub/Sub guarantees **at-least-once delivery**, which means duplicat
   5. **Restrictive Override Mechanical Immunity:** The only override permitted to influence the Safety Engine is restrictive: `ALWAYS_PROTECT` enforces Rule 1 mechanical immunity, vetoing destructive actions (`ARCHIVE`, `TRASH`) with `DENY`.
 - **Result:** Automated test suite `test-4.3-trust-scoring.js` verified all 9/9 assertions cleanly in 40.30s, proving mathematical convergence, volume-farming resistance, property invariance across all safety rules, and strict multi-tenant isolation.
 
+### Story 17: Engineering Idempotent Inbox Health Analytics, Statistical Reply Velocity & Zero-Persistence 14-Day Expiration (Subphase 4.4)
+- **Situation:** Building an asynchronous analytics engine for inbox telemetry faces three major distributed systems challenges:
+  1. **Idempotency & Double Counting:** Cron schedules or retried background jobs can run multiple times for the same historical window; an aggregation engine that blindly sums or appends will pollute metrics and skew charts.
+  2. **Sleeping Hosts & Missed Crons:** Free-tier cloud runtimes (like Render) sleep on inactivity. A standard Sunday 00:00 UTC cron can be missed entirely if the host is down, causing gaps in timeseries dashboards.
+  3. **Zero-Persistence Privacy Invariant:** While raw email bodies are never stored in the database, AI reply drafts (`DraftProposal.body`) can paraphrase sensitive communications. Storing drafts indefinitely creates a permanent compliance and security liability.
+- **Task:** Build an idempotent weekly analytics aggregation engine calculating 7 core health metrics across Sunday 00:00 UTC calendar windows, support on-demand backfill for sleeping hosts, and implement automated draft body expiration for proposals older than 14 days.
+- **Action:**
+  1. **Sunday 00:00:00 UTC Normalization:** Implemented `normalizeWeekOf(date)` to establish standard weekly calendar windows $[T_{\text{start}}, T_{\text{end}})$. Database aggregation runs with Prisma compound unique constraints `@@unique([accountId, weekOf])`, guaranteeing that repeated runs execute atomic upserts without duplicate rows or double-counting.
+  2. **Seven Core Inbox Health Metrics:**
+     - `totalReceived`: Total incoming emails in the weekly interval.
+     - `newsletterCount`: Filtered newsletters via category and classification joins.
+     - `replyBacklog`: Active threads in `NEEDS_REPLY` state requiring human attention.
+     - `cleanupSuggested` & `cleanRate`: Noise reduction ratio $[0.0, 1.0]$.
+     - `timeSavedSeconds`: Estimated human labor saved ($= \text{executed proposals} \times 15\text{s} + \text{saved drafts} \times 60\text{s}$, clearly labeled "estimated" in the UI).
+     - `replyVelocityHours`: Robust statistical median of response durations ($\text{answeredAt} - \text{lastInboundAt}$) to prevent extreme outliers from distorting metrics.
+  3. **BullMQ Recurring Job Scheduler & On-Demand Fallback:** Registered an idempotent BullMQ Job Scheduler (`weekly-health-analytics`, `0 0 * * 0`, UTC) in `maintenance.worker.js`. To protect against missed crons on sleeping instances, REST endpoints (`/api/analytics/weekly`, `/summary`) perform a lazy check: if the previous week's report is missing on dashboard load, on-demand aggregation executes transparently before returning timeseries data.
+  4. **Zero-Persistence Invariant 2 Expiration:** Implemented `clearExpiredDraftBodies(olderThanDays = 14)`. Periodically clears `DraftProposal.body` to empty string `""` for untouched drafts older than 14 days, permanently scrubbing sensitive quoted text while leaving non-sensitive metadata (`urgency`, `tone`, `keyPoints`, `status`, `gmailDraftId`) intact for analytics.
+- **Result:** Automated test suite `test-4.4-analytics.js` verified all 9/9 assertions cleanly in 13.22s, and the complete Phase 4 suite (`test-4.1` through `test-4.4`) executed 100% green in 72.27s with zero discrepancies.
+
 ---
 
 ## Module 8: Living Document Maintenance Protocol

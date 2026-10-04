@@ -36,6 +36,7 @@
 - [Subphase 4.1: Database Schema Expansion, Models & Data Access Layer](#subphase-41-database-schema-expansion-models--data-access-layer)
 - [Subphase 4.2: Reply Radar Detection Engine & AI Draft Generator](#subphase-42-reply-radar-detection-engine--ai-draft-generator)
 - [Subphase 4.3: Bounded EMA Sender Trust (Advisory) & Restrictive Overrides](#subphase-43-bounded-ema-sender-trust-advisory--restrictive-overrides)
+- [Subphase 4.4: Inbox Health Analytics Engine & Weekly Report Aggregator](#subphase-44-inbox-health-analytics-engine--weekly-report-aggregator)
 
 ---
 
@@ -1290,6 +1291,23 @@
 - **Verification & Test Results:**
   - Automated test suite `node scripts/run-tests.js --test=4.3` passed all 9/9 assertions cleanly in 40.30s (EMA convergence/precision, anti-farming volume resistance, daily calendar advancement, authenticated signal updates, override persistence, property test proving trust scores never alter safety decisions, restrictive `ALWAYS_PROTECT` `DENY`, and multi-tenant isolation).
 - **Status:** Completed & Verified ✅
+
+---
+
+### [Subphase 4.4] Inbox Health Analytics Engine & Weekly Report Aggregator
+- **Date:** 2026-10-04
+- **Target Component:** `server/src/services/analytics.service.js`, `server/src/controllers/analytics.controller.js`, `server/src/routes/analytics.routes.js`, `server/src/workers/maintenance.worker.js`, `server/src/services/maintenance.service.js`, `server/src/app.js`, `server/server.js`, `scripts/tests/phase4/test-4.4-analytics.js`
+- **What Was Built:**
+  - Implemented `aggregateInboxHealthReport(accountId, weekOf)` computing 7 metrics across Sunday 00:00 UTC weekly windows: `totalReceived`, `newsletterCount`, `replyBacklog`, `cleanupSuggested`, `cleanRate`, estimated `timeSavedSeconds` ($= \text{executed proposals} \times 15\text{s} + \text{saved drafts} \times 60\text{s}$), and `replyVelocityHours` (statistical median of response durations).
+  - Enforced Idempotent Analytics Aggregation: reports are unique per `(accountId, weekOf)`; re-aggregating updates existing rows in-place without double counting.
+  - Implemented Zero-Persistence Invariant 2: `clearExpiredDraftBodies(olderThanDays = 14)` purges draft bodies older than 14 days to empty strings while preserving metadata.
+  - Registered weekly analytics job scheduler (`0 0 * * 0`, UTC) in BullMQ and wired the maintenance worker to process `AGGREGATE_ALL_ACCOUNTS` and draft body expiration.
+  - Built REST API endpoints (`GET /api/analytics/weekly` and `GET /api/analytics/summary`) with lazy historical backfill (on-demand aggregation for sleeping hosts) and strict multi-tenant isolation (cross-account query returns HTTP 404).
+- **Verification & Test Results:**
+  - Automated test suite `node scripts/run-tests.js --test=4.4` passed all 9/9 assertions cleanly in 13.22s.
+  - Full Phase 4 regression harness (`node scripts/run-tests.js --phase=4`) passed all 4 suites 100% green (72.27s total).
+- **Status:** Completed & Verified ✅
+
 
 
 

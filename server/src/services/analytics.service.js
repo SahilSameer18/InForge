@@ -9,6 +9,27 @@ import logger from "../utils/logger.js";
  */
 
 /**
+ * Calculates the median of an array of numeric values.
+ * Returns null if the array is empty or invalid.
+ *
+ * @param {number[]} numbers
+ * @returns {number | null}
+ */
+export function calculateMedian(numbers) {
+  if (!Array.isArray(numbers) || numbers.length === 0) return null;
+  const validNumbers = numbers.filter((n) => typeof n === "number" && !Number.isNaN(n));
+  if (validNumbers.length === 0) return null;
+
+  const sorted = [...validNumbers].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+
+  if (sorted.length % 2 === 1) {
+    return sorted[mid];
+  }
+  return (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+/**
  * Normalizes a given date to the preceding Sunday at 00:00:00.000 UTC.
  *
  * @param {Date | string | number} inputDate
@@ -78,6 +99,168 @@ export async function upsertWeeklyHealthReport(accountId, weekOf, metrics = {}) 
       replyVelocityHours,
     },
   });
+}
+
+/**
+ * Computes and aggregates weekly inbox health metrics from real database rows
+ * for a specific account and calendar week window [weekStart, weekEnd).
+ *
+ * Metrics computed:
+ * - totalReceived: Number of emails received in [weekStart, weekEnd)
+ * - newsletterCount: Number of emails classified as NEWSLETTER in [weekStart, weekEnd)
+ * - replyBacklog: Count of threads in NEEDS_REPLY state
+ * - cleanupSuggested: Action proposals generated during the week
+ * - cleanRate: Proportion of received emails flagged/cleaned [0.0, 1.0]
+ * - timeSavedSeconds: (executed proposals * 15s) + (saved drafts * 60s)
+ * - replyVelocityHours: Median duration in hours from last inbound to answeredAt
+ *
+ * @param {string} accountId
+ * @param {Date | string} weekOf
+ * @returns {Promise<import("@prisma/client").InboxHealthReport>}
+ */
+export async function aggregateInboxHealthReport(accountId, weekOf) {
+  const weekStart = normalizeWeekOf(weekOf);
+  const weekEnd = new Date(weekStart.getTime() + 7 * 24 * 60 * 60 * 1000);
+
+  // 1. Total emails received in this week window
+  const totalReceived = await prisma.emailRecord.count({
+    where: {
+      accountId,
+      receivedAt: {
+        gte: weekStart,
+        lt: weekEnd,
+      },
+    },
+  });
+
+  // 2. Newsletters received in this week window
+  const newsletterCount = await prisma.emailRecord.count({
+    where: {
+      accountId,
+      receivedAt: {
+        gte: weekStart,
+        lt: weekEnd,
+      },
+      OR: [
+        { category: "NEWSLETTER" },
+        { classification: { category: "NEWSLETTER" } },
+      ],
+    },
+  });
+
+  // 3. Reply backlog: threads requiring human reply
+  const replyBacklog = await prisma.replyThread.count({
+    where: {
+      accountId,
+      state: "NEEDS_REPLY",
+      lastInboundAt: { lt: weekEnd },
+    },
+  });
+
+  // 4. Cleanup suggested: proposals generated in this week
+  const cleanupSuggested = await prisma.actionProposal.count({
+    where: {
+      email: { accountId },
+      createdAt: {
+        gte: weekStart,
+        lt: weekEnd,
+      },
+    },
+  });
+
+  // 5. Clean rate: proportion of cleanupSuggested to totalReceived (capped [0.0, 1.0])
+  const cleanRate = totalReceived > 0
+    ? Math.min(1.0, Math.round((cleanupSuggested / totalReceived) * 1000) / 1000)
+    : 0;
+
+  // 6. Time saved: (executed proposals * 15s) + (saved drafts * 60s)
+  const executedProposals = await prisma.actionProposal.count({
+    where: {
+      email: { accountId },
+      status: "EXECUTED",
+      createdAt: {
+        gte: weekStart,
+        lt: weekEnd,
+      },
+    },
+  });
+
+  const savedDrafts = await prisma.draftProposal.count({
+    where: {
+      replyThread: { accountId },
+      status: "SAVED_TO_GMAIL",
+      updatedAt: {
+        gte: weekStart,
+        lt: weekEnd,
+      },
+    },
+  });
+
+  const timeSavedSeconds = (executedProposals * 15) + (savedDrafts * 60);
+
+  // 7. Reply velocity: median hours from inbound to answeredAt for threads answered this week
+  const answeredThreads = await prisma.replyThread.findMany({
+    where: {
+      accountId,
+      state: "ANSWERED",
+      answeredAt: {
+        gte: weekStart,
+        lt: weekEnd,
+      },
+    },
+    select: {
+      lastInboundAt: true,
+      answeredAt: true,
+    },
+  });
+
+  const durationsHours = answeredThreads
+    .map((t) => (new Date(t.answeredAt).getTime() - new Date(t.lastInboundAt).getTime()) / (1000 * 60 * 60))
+    .filter((h) => !Number.isNaN(h) && h >= 0);
+
+  const medianHours = calculateMedian(durationsHours);
+  const replyVelocityHours = medianHours !== null ? Math.round(medianHours * 10) / 10 : null;
+
+  // Persist idempotently on (accountId, weekOf)
+  return await upsertWeeklyHealthReport(accountId, weekStart, {
+    totalReceived,
+    newsletterCount,
+    replyBacklog,
+    cleanupSuggested,
+    cleanRate,
+    timeSavedSeconds,
+    replyVelocityHours,
+  });
+}
+
+/**
+ * Aggregates weekly health reports for all connected email accounts.
+ *
+ * @param {Date | string} [weekOf=new Date()]
+ * @returns {Promise<{ aggregatedCount: number, total: number, results: Array<any> }>}
+ */
+export async function aggregateAllAccountsWeeklyHealth(weekOf = new Date()) {
+  const accounts = await prisma.emailAccount.findMany({
+    where: { status: "CONNECTED" },
+    select: { id: true },
+  });
+
+  const results = [];
+  for (const account of accounts) {
+    try {
+      const report = await aggregateInboxHealthReport(account.id, weekOf);
+      results.push({ accountId: account.id, success: true, reportId: report.id });
+    } catch (err) {
+      logger.error(`Failed to aggregate health report for account ${account.id}:`, err);
+      results.push({ accountId: account.id, success: false, error: err.message });
+    }
+  }
+
+  return {
+    aggregatedCount: results.filter((r) => r.success).length,
+    total: accounts.length,
+    results,
+  };
 }
 
 /**

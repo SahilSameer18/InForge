@@ -12,6 +12,7 @@ import {
 } from "./src/workers/index.js";
 import {
   scheduleDailyMaintenanceJob,
+  scheduleWeeklyAnalyticsJob,
   enqueueMaintenanceScan,
 } from "./src/services/maintenance.service.js";
 
@@ -35,6 +36,7 @@ const server = app.listen(PORT, async () => {
       // Recurring Gmail watch-lease maintenance (03:00 UTC) plus an immediate scan: free-tier hosts
       // sleep, so a cold start must re-check leases instead of waiting for a cron that may be missed.
       await scheduleDailyMaintenanceJob();
+      await scheduleWeeklyAnalyticsJob();
       await enqueueMaintenanceScan();
     } catch (err) {
       console.error("   ❌ Failed to initialize background workers:", err.message);

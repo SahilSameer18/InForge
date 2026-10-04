@@ -238,7 +238,7 @@ Subphases 4.3, 4.4 and 4.6 do not depend on 4.2/4.5, so the analytics dashboard 
 
 ---
 
-### Subphase 4.4: Inbox Health Analytics Engine & Weekly Report Aggregator
+### Subphase 4.4: Inbox Health Analytics Engine & Weekly Report Aggregator [x]
 - **Objective**: Compute weekly metrics idempotently.
 - **Files Involved**:
   - `server/src/services/analytics.service.js`
@@ -250,7 +250,7 @@ Subphases 4.3, 4.4 and 4.6 do not depend on 4.2/4.5, so the analytics dashboard 
   - Week normalised to Sunday 00:00 UTC; idempotent upsert on `(accountId, weekOf)`.
   - Registered with `upsertJobScheduler` (`0 0 * * 0`, UTC) like the existing daily job; also aggregates the previous week on first dashboard load if missing (hosts that sleep can miss a cron).
   - Maintenance job also clears draft bodies older than 14 days (invariant 2).
-- **Verification**: `node scripts/run-tests.js --test=4.4`: fixture mailbox with known counts, exact metric assertions, re-run produces no duplicates or double counts, scheduler registered once, real worker processes the job.
+- **Verification**: `node scripts/run-tests.js --test=4.4` passed 9/9 assertions clean (13.22s).
 
 ---
 
@@ -336,7 +336,7 @@ Subphases 4.3, 4.4 and 4.6 do not depend on 4.2/4.5, so the analytics dashboard 
 - [x] **4.1**: Schema expanded (`ReplyThread`, `DraftProposal`, analytics fields) with a real migration and data-access scaffolding.
 - [x] **4.2**: Reply Radar lists genuinely unanswered threads and generates schema-validated drafts via a real worker, never sending.
 - [x] **4.3**: Sender trust is advisory only; the Safety Engine is provably no more permissive; `ALWAYS_PROTECT` restricts.
-- [ ] **4.4**: Weekly analytics aggregate idempotently and draft bodies expire.
+- [x] **4.4**: Weekly analytics aggregate idempotently and draft bodies expire.
 - [ ] **4.5**: Reply Radar UI with polling flow and accessible composer.
 - [ ] **4.6**: Analytics dashboard and sender manager (lazy-loaded charts).
 - [ ] **4.7**: Security headers, Origin check, session revocation, isolation tests, and chaos suite pass.

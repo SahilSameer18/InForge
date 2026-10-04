@@ -247,11 +247,67 @@ export async function enqueueWatchRegistration(accountId) {
   );
 }
 
+/**
+ * Registers the recurring weekly analytics job (Sunday 00:00 UTC) as a BullMQ Job Scheduler.
+ * upsertJobScheduler is idempotent across restarts and instances.
+ *
+ * @returns {Promise<import("bullmq").Job|null>}
+ */
+export async function scheduleWeeklyAnalyticsJob() {
+  const queue = getMaintenanceQueue();
+  if (!queue) {
+    console.warn("⚠️ [Maintenance] maintenanceQueue is unconfigured. Cannot schedule weekly analytics.");
+    return null;
+  }
+
+  const job = await queue.upsertJobScheduler(
+    "weekly-health-analytics",
+    { pattern: "0 0 * * 0", tz: "UTC" },
+    {
+      name: "weekly-health-analytics",
+      data: { type: "AGGREGATE_ALL_ACCOUNTS" },
+      opts: { removeOnComplete: true, attempts: 3, backoff: { ...JITTER_BACKOFF } },
+    }
+  );
+
+  console.log("⏱️ [Maintenance] Weekly inbox health analytics scheduled (Sunday 00:00 UTC).");
+  return job;
+}
+
+/**
+ * Purges draft bodies older than `olderThanDays` (default: 14 days) per Zero-Persistence Invariant 2.
+ * Metadata (status, tone, keyPoints, timestamps, gmailDraftId) remains intact.
+ *
+ * @param {number} [olderThanDays=14]
+ * @returns {Promise<{ clearedCount: number, cutoff: Date }>}
+ */
+export async function clearExpiredDraftBodies(olderThanDays = 14) {
+  const cutoff = new Date(Date.now() - olderThanDays * 24 * 60 * 60 * 1000);
+  const result = await prisma.draftProposal.updateMany({
+    where: {
+      updatedAt: { lte: cutoff },
+      body: { not: "" },
+    },
+    data: {
+      body: "",
+    },
+  });
+
+  if (result.count > 0) {
+    console.log(`🧹 [Maintenance] Cleared expired draft bodies for ${result.count} draft(s) older than ${olderThanDays} days.`);
+  }
+
+  return { clearedCount: result.count, cutoff };
+}
+
 export default {
   renewWatchLease,
   scanAndRenewExpiringWatches,
   scheduleDailyMaintenanceJob,
+  scheduleWeeklyAnalyticsJob,
+  clearExpiredDraftBodies,
   enqueueMaintenanceScan,
   enqueueWatchRegistration,
   setWatchRequesterOverride,
 };
+
