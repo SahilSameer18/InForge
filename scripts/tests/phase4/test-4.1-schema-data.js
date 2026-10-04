@@ -64,10 +64,29 @@ export async function run() {
     // =========================================================================
     // 2. REPLYTHREAD CREATION & UNIQUENESS ON (accountId, threadId)
     // =========================================================================
+    // ReplyThread.latestEmailId is a real foreign key (EmailRecord.id): the emails must exist first.
+    for (const id of ["msg-101-inbound", "msg-101-newer"]) {
+      await prisma.emailRecord.create({
+        data: {
+          id: `${id}-${account.id}`,
+          accountId: account.id,
+          threadId: "thread-101",
+          sender: "sender@example.com",
+          senderDomain: "example.com",
+          subject: "Thread 101",
+          snippet: "snippet",
+          receivedAt: new Date(),
+          labels: ["INBOX"],
+        },
+      });
+    }
+    const inboundId = `msg-101-inbound-${account.id}`;
+    const newerId = `msg-101-newer-${account.id}`;
+
     const thread1 = await upsertReplyThread({
       accountId: account.id,
       threadId: "thread-101",
-      latestEmailId: "msg-101-inbound",
+      latestEmailId: inboundId,
       urgency: "CRITICAL",
       state: "NEEDS_REPLY",
       lastInboundAt: new Date(),
@@ -83,14 +102,14 @@ export async function run() {
     const updatedThread1 = await upsertReplyThread({
       accountId: account.id,
       threadId: "thread-101",
-      latestEmailId: "msg-101-newer",
+      latestEmailId: newerId,
       urgency: "TODAY",
       state: "NEEDS_REPLY",
       lastInboundAt: new Date(),
     });
 
     assert.equal(updatedThread1.id, thread1.id, "Upsert must update existing row in-place");
-    assert.equal(updatedThread1.latestEmailId, "msg-101-newer");
+    assert.equal(updatedThread1.latestEmailId, newerId);
     assert.equal(updatedThread1.urgency, "TODAY");
 
     const totalThreadsForAccount = await prisma.replyThread.count({

@@ -143,10 +143,10 @@ model EmailAccount {
   id              String              @id @default(cuid())
   userId          String
   user            User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  accessToken     String              // AES-256-GCM Encrypted
-  refreshToken    String              // AES-256-GCM Encrypted
-  historyId       String?             // Gmail delta cursor pointer
-  watchExpiration DateTime?           // Pub/Sub lease expiration
+  accessToken     String // AES-256-GCM Encrypted
+  refreshToken    String // AES-256-GCM Encrypted
+  historyId       String? // Gmail delta cursor pointer
+  watchExpiration DateTime? // Pub/Sub lease expiration
   lastSyncedAt    DateTime?
   status          AccountStatus       @default(CONNECTED)
   emails          EmailRecord[]
@@ -154,6 +154,8 @@ model EmailAccount {
   senderProfiles  SenderProfile[]
   healthReports   InboxHealthReport[]
   replyThreads    ReplyThread[]
+
+  @@index([userId])
 }
 
 model EmailRecord {
@@ -170,14 +172,16 @@ model EmailRecord {
   hasUnsubscribe      Boolean              @default(false)
   category            EmailCategory        @default(UNCATEGORIZED)
   isProtected         Boolean              @default(false)
-  protectedCategory   ProtectedCategory?   // Directly set by Tier-1 classifier or Tier-2 AI
+  protectedCategory   ProtectedCategory? // Directly set by Tier-1 classifier or Tier-2 AI
   classification      EmailClassification?
   proposals           ActionProposal[]
   unsubscribeRequests UnsubscribeRequest[]
+  replyThreads        ReplyThread[]
 
   @@index([accountId, receivedAt(sort: Desc)])
   @@index([accountId, category])
   @@index([accountId, senderDomain])
+  @@index([accountId, threadId])
 }
 
 model SyncState {
@@ -208,7 +212,7 @@ model SafetyPolicy {
   id             String               @id @default(cuid())
   userId         String
   user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
-  category       ProtectedCategory    // Specific safety reason policy applies to
+  category       ProtectedCategory // Specific safety reason policy applies to
   isProtected    Boolean              @default(true)
   minConfidence  Float                @default(0.9)
   allowedActions ProposedActionType[] // ["LABEL", "ARCHIVE"], structurally impossible to typo
@@ -227,8 +231,10 @@ model ActionProposal {
   decision       ProposalDecision   @default(REQUIRE_APPROVAL)
   status         ProposalStatus     @default(PROPOSED)
   createdAt      DateTime           @default(now())
+  executedAt     DateTime? // Set atomically when the proposal reaches EXECUTED
 
   @@index([status, createdAt])
+  @@index([emailId])
 }
 
 model AuditLog {
@@ -236,7 +242,7 @@ model AuditLog {
   userId         String
   actionType     AuditActionType
   targetEmailIds String[]
-  previousState  Json            // Snapshot: { labels: string[], isRead: boolean }
+  previousState  Json // Snapshot: { labels: string[], isRead: boolean }
   executedAt     DateTime        @default(now())
   reverted       Boolean         @default(false)
 
@@ -255,31 +261,31 @@ model UnsubscribeRequest {
 }
 
 model SenderProfile {
-  id                    String          @id @default(cuid())
-  accountId             String
-  account               EmailAccount    @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  senderDomain          String
-  trustScore            Float           @default(0.5)
-  totalReceived         Int             @default(0)
+  id                     String          @id @default(cuid())
+  accountId              String
+  account                EmailAccount    @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  senderDomain           String
+  trustScore             Float           @default(0.5)
+  totalReceived          Int             @default(0)
   lastNewsletterSignalAt DateTime?
-  userOverride          SenderOverride?
+  userOverride           SenderOverride?
 
   @@unique([accountId, senderDomain])
 }
 
 model InboxHealthReport {
-  id                  String       @id @default(cuid())
-  accountId           String
-  account             EmailAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  weekOf              DateTime
-  totalReceived       Int
-  newsletterCount     Int
-  replyBacklog        Int
-  cleanupSuggested    Int
-  timeSavedSeconds    Int          @default(0)
-  cleanRate           Float        @default(0)
-  replyVelocityHours  Float?
-  generatedAt         DateTime     @default(now())
+  id                 String       @id @default(cuid())
+  accountId          String
+  account            EmailAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  weekOf             DateTime
+  totalReceived      Int
+  newsletterCount    Int
+  replyBacklog       Int
+  cleanupSuggested   Int
+  timeSavedSeconds   Int          @default(0)
+  cleanRate          Float        @default(0)
+  replyVelocityHours Float?
+  generatedAt        DateTime     @default(now())
 
   @@unique([accountId, weekOf])
 }
@@ -290,6 +296,7 @@ model ReplyThread {
   account       EmailAccount   @relation(fields: [accountId], references: [id], onDelete: Cascade)
   threadId      String
   latestEmailId String
+  latestEmail   EmailRecord    @relation(fields: [latestEmailId], references: [id], onDelete: Cascade)
   urgency       ReplyUrgency   @default(FLEXIBLE)
   state         ReplyState     @default(NEEDS_REPLY)
   lastInboundAt DateTime
@@ -298,20 +305,23 @@ model ReplyThread {
   draft         DraftProposal?
 
   @@unique([accountId, threadId])
+  @@index([accountId, state, lastInboundAt(sort: Desc)])
 }
 
 model DraftProposal {
-  id            String       @id @default(cuid())
-  replyThreadId String       @unique
-  replyThread   ReplyThread  @relation(fields: [replyThreadId], references: [id], onDelete: Cascade)
-  tone          DraftTone    @default(PROFESSIONAL)
-  subject       String       @default("")
-  body          String       @default("")
+  id            String      @id @default(cuid())
+  replyThreadId String      @unique
+  replyThread   ReplyThread @relation(fields: [replyThreadId], references: [id], onDelete: Cascade)
+  tone          DraftTone   @default(PROFESSIONAL)
+  subject       String      @default("")
+  body          String      @default("")
   keyPoints     String[]
-  confidence    Float        @default(0)
-  status        DraftStatus  @default(GENERATING)
+  confidence    Float       @default(0)
+  status        DraftStatus @default(GENERATING)
   failureCode   String?
   gmailDraftId  String?
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([status, updatedAt])
 }

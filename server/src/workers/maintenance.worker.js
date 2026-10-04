@@ -6,6 +6,7 @@ import {
   clearExpiredDraftBodies,
 } from "../services/maintenance.service.js";
 import { aggregateAllAccountsWeeklyHealth } from "../services/analytics.service.js";
+import { failStaleGeneratingDrafts } from "../services/replyRadar.service.js";
 
 /**
  * Maintenance Worker Job Processor.
@@ -20,7 +21,8 @@ export async function processMaintenanceJob(job) {
 
   // 1. Weekly analytics aggregation
   if (name === "weekly-health-analytics" || data?.type === "AGGREGATE_ALL_ACCOUNTS") {
-    const result = await aggregateAllAccountsWeeklyHealth(data?.weekOf);
+    // weekOf undefined -> the most recent COMPLETED week (the cron fires as a new week begins).
+    const result = await aggregateAllAccountsWeeklyHealth(data?.weekOf, { accountIds: data?.accountIds });
     await job.updateProgress(100);
     return result;
   }
@@ -43,6 +45,10 @@ export async function processMaintenanceJob(job) {
   const thresholdDays = data?.thresholdDays ?? 2;
   const result = await scanAndRenewExpiringWatches(thresholdDays);
   await clearExpiredDraftBodies(14);
+  const staleDrafts = await failStaleGeneratingDrafts();
+  if (staleDrafts.count > 0) {
+    console.log(`🧹 [MaintenanceWorker] Marked ${staleDrafts.count} stuck draft generation(s) as FAILED (TIMEOUT).`);
+  }
   await job.updateProgress(100);
 
   console.log(

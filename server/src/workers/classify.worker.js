@@ -5,6 +5,7 @@ import {
   classifyAndTriageEmail,
   persistEmailClassificationAndProposals,
 } from "../services/classifier.service.js";
+import { recordSenderInteraction } from "../services/trustScore.service.js";
 
 /**
  * Processes an asynchronous email classification job.
@@ -25,17 +26,34 @@ export async function processClassifyJob(job, injectedOptions = {}) {
 
   console.log(`[ClassifyWorker] Processing classification for ${emailIds.length} emails (Job ${job.id})...`);
 
-  // 1. Fetch email records from DB
+  // 1. Fetch email records from DB. Already-classified emails are skipped (unless the job is
+  // explicitly forced), which makes overlapping/retried jobs idempotent and saves AI quota.
   const emails = await prisma.emailRecord.findMany({
     where: {
       id: { in: emailIds },
       ...(accountId ? { accountId } : {}),
+      ...(job.data?.force === true ? {} : { classification: null }),
     },
   });
 
   if (emails.length === 0) {
-    console.warn(`[ClassifyWorker] No matching EmailRecords found for job ${job.id}.`);
+    console.log(`[ClassifyWorker] Nothing to classify for job ${job.id} (no matching or all already classified).`);
     return { success: true, processedCount: 0, emailIds };
+  }
+
+  // 1b. Load explicit sender overrides for the batch's domains in ONE query.
+  //   ALWAYS_PROTECT -> passed to the Safety Engine (restrictive only, like Rule 1).
+  //   ALWAYS_TRUST   -> advisory; the sender is excluded from cleanup suggestions (no proposals).
+  const overrideByDomain = new Map();
+  if (accountId) {
+    const domains = [...new Set(emails.map((e) => String(e.senderDomain || "").toLowerCase()).filter(Boolean))];
+    if (domains.length > 0) {
+      const profiles = await prisma.senderProfile.findMany({
+        where: { accountId, senderDomain: { in: domains }, userOverride: { not: null } },
+        select: { senderDomain: true, userOverride: true },
+      });
+      for (const profile of profiles) overrideByDomain.set(profile.senderDomain, profile.userOverride);
+    }
   }
 
   // 2. Fetch user's safety policies if userId provided
@@ -52,19 +70,30 @@ export async function processClassifyJob(job, injectedOptions = {}) {
     const email = emails[i];
 
     try {
+      const senderOverride = overrideByDomain.get(String(email.senderDomain || "").toLowerCase()) ?? null;
+
       // 3. Run two-tier classification with Safety Engine evaluation
       const triageResult = await classifyAndTriageEmail({
-        email,
+        email: { ...email, senderOverride },
         policies,
         options: injectedOptions,
       });
 
-      // 4. Persist EmailClassification and ActionProposal records
+      // 4. Persist EmailClassification and ActionProposal records. A user-trusted sender gets the
+      // classification (so Reply Radar still sees it) but no cleanup proposals.
       await persistEmailClassificationAndProposals({
         emailRecordId: email.id,
         classification: triageResult.classification,
-        evaluations: triageResult.evaluations,
+        evaluations: senderOverride === "ALWAYS_TRUST" ? [] : triageResult.evaluations,
       });
+
+      // 4b. Advisory sender memory: at most one automatic newsletter signal per sender per day
+      // (enforced atomically inside recordSenderInteraction). Never affects safety decisions.
+      if (accountId && triageResult.classification.category === "NEWSLETTER" && email.senderDomain) {
+        await recordSenderInteraction(accountId, email.senderDomain, "AUTO_NEWSLETTER").catch((err) =>
+          console.warn(`[ClassifyWorker] Sender memory update skipped for ${email.senderDomain}: ${err.message}`)
+        );
+      }
 
       // 5. Update EmailRecord with the resolved category and protection status
       await prisma.emailRecord.update({

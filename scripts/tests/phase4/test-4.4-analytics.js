@@ -147,6 +147,7 @@ export async function run() {
         decision: "REQUIRE_APPROVAL",
         status: "EXECUTED",
         createdAt: new Date("2026-09-21T10:00:00Z"),
+        executedAt: new Date("2026-09-21T10:30:00Z"),
       },
     });
 
@@ -160,6 +161,7 @@ export async function run() {
         decision: "REQUIRE_APPROVAL",
         status: "EXECUTED",
         createdAt: new Date("2026-09-21T15:00:00Z"),
+        executedAt: new Date("2026-09-21T16:00:00Z"),
       },
     });
 
@@ -244,7 +246,8 @@ export async function run() {
     assert.equal(report.newsletterCount, 3, "Newsletters must be 3 (2 by category, 1 by classification)");
     assert.equal(report.replyBacklog, 1, "Reply backlog must be 1 (Thread 1 in NEEDS_REPLY)");
     assert.equal(report.cleanupSuggested, 3, "Cleanup suggested proposals must be 3");
-    assert.equal(report.cleanRate, 0.5, "Clean rate must be 3 / 6 = 0.5");
+    // Clean rate = distinct emails actually cleaned up (2 executed proposals on 2 emails) / 6 received
+    assert.equal(report.cleanRate, 0.333, "Clean rate must be 2 / 6 = 0.333");
 
     // Time saved: (2 executed proposals * 15s) + (1 saved draft * 60s) = 30 + 60 = 90s
     assert.equal(report.timeSavedSeconds, 90, "Time saved seconds must equal 90s");
@@ -355,13 +358,15 @@ export async function run() {
     const mockBullJob = {
       id: "test-maintenance-analytics-job",
       name: "weekly-health-analytics",
-      data: { type: "AGGREGATE_ALL_ACCOUNTS", weekOf: testWeek },
+      // Scoped to this suite's own account: the database is shared, so an unscoped run would write
+      // reports for every other connected account.
+      data: { type: "AGGREGATE_ALL_ACCOUNTS", weekOf: testWeek, accountIds: [accountA.id] },
       updateProgress: async () => {},
     };
 
     const workerResult = await processMaintenanceJob(mockBullJob);
-    assert.ok(workerResult.total >= 1, "Worker must process all connected accounts");
-    assert.ok(workerResult.aggregatedCount >= 1, "At least 1 account aggregated successfully");
+    assert.equal(workerResult.total, 1, "Worker must process exactly the scoped account");
+    assert.equal(workerResult.aggregatedCount, 1, "The scoped account must aggregate successfully");
     console.log("  [7/9] BullMQ weekly analytics job scheduler & real worker processing: PASSED");
 
     // =========================================================================

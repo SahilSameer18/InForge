@@ -122,7 +122,7 @@ export async function executeAction({ accountId, emailId, actionType, proposalId
       // nothing and the whole transaction aborts — so exactly one AuditLog is ever written.
       const claimed = await tx.actionProposal.updateMany({
         where: { id: proposalId, status: proposal.status, decision: { not: "DENY" } },
-        data: { status: "EXECUTED" },
+        data: { status: "EXECUTED", executedAt: new Date() },
       });
       if (claimed.count === 0) {
         const raceError = new Error(

@@ -1308,6 +1308,29 @@
   - Full Phase 4 regression harness (`node scripts/run-tests.js --phase=4`) passed all 4 suites 100% green (72.27s total).
 - **Status:** Completed & Verified ✅
 
+---
 
-
-
+### [ADR-028] Phases 4.1-4.4: Audit Remediation, Database Baseline & Hardening
+- **Date:** 2026-10-04
+- **Target Component:** `server/prisma/schema.prisma`, `server/prisma/migrations/20261004120000_phase4_hardening`, `server/src/workers/{sync,classify,reply,maintenance}.worker.js`, `server/src/services/{classifier,sync,replyRadar,trustScore,analytics,actions,gmail}.service.js`, `server/src/controllers/{analytics,replies,senders,recommendations}.controller.js`, `server/src/utils/mime.js`, `server/src/middlewares/rateLimit.middleware.js`, `scripts/tests/phase4/test-4.4h-hardening.js`
+- **Why:** An independent audit of 4.1-4.4 (34/34 suites green) found features that were implemented but not connected, database drift, and tests that could not detect either. Earlier entries are left unedited; this one is the correction.
+- **Database (done first, each step verified):**
+  - The Phase 4 tables existed in Neon but `_prisma_migrations` did not record `20261004110000_phase4_reply_radar_schema` (applied outside Prisma migrations), so `migrate deploy` on a fresh database would have failed.
+  - Proved with a read-only `prisma migrate diff` that the live schema equalled `schema.prisma`, then baselined with `prisma migrate resolve --applied` (no data touched).
+  - New migration `phase4_hardening`: FK `ReplyThread.latestEmailId -> EmailRecord.id` (ON DELETE CASCADE, orphans removed first), `ActionProposal.executedAt`, indexes on `EmailAccount(userId)`, `ActionProposal(emailId)`, `EmailRecord(accountId, threadId)`, `ReplyThread(accountId, state, lastInboundAt DESC)`, `DraftProposal(status, updatedAt)`, and CHECK constraints (trustScore, confidence, cleanRate in [0,1]; counts non-negative). Pre-checked that no existing row violated them.
+  - Afterwards: `migrate status` = up to date and `migrate diff --exit-code` = 0. Render's build command now runs `prisma migrate deploy`.
+- **Defects fixed:**
+  - `sync.worker.js` called `prisma` without importing it (every queued sync threw `ReferenceError`; the old test only asserted that a job fails on fake credentials).
+  - Nothing queued classification after a sync, so Reply Radar and analytics had no data. Now `enqueueClassificationForUnclassified` runs after each successful sync; the classify worker skips classified mail and proposal persistence is idempotent (advisory lock + existence check).
+  - Analytics: default-account lookup used a non-existent `createdAt` column (500); the Sunday cron aggregated the empty new week instead of the completed one; metrics now use `executedAt`; bounded lazy backfill; errors go through the central handler.
+  - Drafts: regenerate was silently ignored while the old job id was retained (BullMQ ignores `add` for an existing id) and AI failures never retried (processor returned instead of throwing). Now finished jobs are removed before re-adding, in-flight requests collapse, transient failures retry via BullMQ and only the final attempt writes FAILED, stuck GENERATING drafts become FAILED (TIMEOUT), and the daily cap is reserved atomically.
+  - Reply threads refresh and reopen on new inbound mail; "answered" uses Gmail's SENT label; Message-ID headers are real RFC ids fetched from metadata at save time, Reply-To is honoured, and saving twice updates the Gmail draft (never sends).
+  - Sender memory: signals are wired (approve/reject, newsletter classification) and serialised with a row lock; `ALWAYS_PROTECT` now reaches the Safety Engine and flips open ARCHIVE/TRASH proposals to DENY; `ALWAYS_TRUST` creates no cleanup proposals.
+- **Found by the new real-path suite while building it:** Prisma `upsert` is not race-safe for concurrent first creation (replaced by INSERT ... ON CONFLICT DO NOTHING), and optimistic compare-and-swap retries starve under 20-way contention (replaced by SELECT ... FOR UPDATE).
+- **Verification:**
+  - New `test-4.4h-hardening.js` (12 sections): real HTTP server, real BullMQ workers/queues and the live database; includes DB integrity guards (every migration directory recorded as applied, FK, indexes, CHECKs enforced, cascades).
+  - Mutation check: removing the `prisma` import makes the suite fail ("prisma is not defined", job dead-lettered).
+  - Existing 4.1/4.2/4.4 fixtures updated for the foreign key, `executedAt` and scoped aggregation.
+  - Master regression: **35 passed, 0 failed (316.55s)**.
+- **Known limits:** the shared development/production database is retained by decision (tests are scoped to their own fixtures and assert zero leaked rows); the Reply Radar and analytics UI (4.5/4.6) and security items in 4.7 are not built.
+- **Status:** Completed & Verified ✅

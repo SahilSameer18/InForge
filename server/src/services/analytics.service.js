@@ -45,6 +45,18 @@ export function normalizeWeekOf(inputDate) {
 }
 
 /**
+ * Start (Sunday 00:00 UTC) of the most recent COMPLETED week. The Sunday-midnight cron fires at the
+ * very start of a new week, so "this week" is empty at that moment; the report it must produce is
+ * the week that just ended.
+ *
+ * @param {Date | string | number} [now=new Date()]
+ * @returns {Date}
+ */
+export function previousCompletedWeekStart(now = new Date()) {
+  return new Date(normalizeWeekOf(now).getTime() - 7 * 24 * 60 * 60 * 1000);
+}
+
+/**
  * Upserts a weekly InboxHealthReport row idempotently on (accountId, weekOf).
  *
  * @param {string} accountId
@@ -108,9 +120,9 @@ export async function upsertWeeklyHealthReport(accountId, weekOf, metrics = {}) 
  * Metrics computed:
  * - totalReceived: Number of emails received in [weekStart, weekEnd)
  * - newsletterCount: Number of emails classified as NEWSLETTER in [weekStart, weekEnd)
- * - replyBacklog: Count of threads in NEEDS_REPLY state
+ * - replyBacklog: Threads in NEEDS_REPLY state AS OF AGGREGATION TIME (not reconstructed historically)
  * - cleanupSuggested: Action proposals generated during the week
- * - cleanRate: Proportion of received emails flagged/cleaned [0.0, 1.0]
+ * - cleanRate: Distinct emails cleaned up this week / emails received this week [0.0, 1.0]
  * - timeSavedSeconds: (executed proposals * 15s) + (saved drafts * 60s)
  * - replyVelocityHours: Median duration in hours from last inbound to answeredAt
  *
@@ -168,22 +180,28 @@ export async function aggregateInboxHealthReport(accountId, weekOf) {
     },
   });
 
-  // 5. Clean rate: proportion of cleanupSuggested to totalReceived (capped [0.0, 1.0])
-  const cleanRate = totalReceived > 0
-    ? Math.min(1.0, Math.round((cleanupSuggested / totalReceived) * 1000) / 1000)
-    : 0;
-
-  // 6. Time saved: (executed proposals * 15s) + (saved drafts * 60s)
-  const executedProposals = await prisma.actionProposal.count({
+  // 5. Proposals EXECUTED during this week (executedAt is set atomically with the transition).
+  const executedThisWeek = await prisma.actionProposal.findMany({
     where: {
       email: { accountId },
       status: "EXECUTED",
-      createdAt: {
+      executedAt: {
         gte: weekStart,
         lt: weekEnd,
       },
     },
+    select: { emailId: true },
   });
+  const executedProposals = executedThisWeek.length;
+  const distinctCleanedEmails = new Set(executedThisWeek.map((p) => p.emailId)).size;
+
+  // Clean rate: distinct emails the user actually cleaned up this week / emails received this week,
+  // clamped to [0.0, 1.0] (also enforced by a database CHECK constraint).
+  const cleanRate = totalReceived > 0
+    ? Math.min(1.0, Math.round((distinctCleanedEmails / totalReceived) * 1000) / 1000)
+    : 0;
+
+  // 6. Time saved: (executed proposals * 15s) + (saved drafts * 60s)
 
   const savedDrafts = await prisma.draftProposal.count({
     where: {
@@ -236,12 +254,18 @@ export async function aggregateInboxHealthReport(accountId, weekOf) {
 /**
  * Aggregates weekly health reports for all connected email accounts.
  *
- * @param {Date | string} [weekOf=new Date()]
+ * @param {Date | string} [weekOf] - Week to aggregate; defaults to the most recent COMPLETED week
+ * @param {Object} [options]
+ * @param {string[]} [options.accountIds] - Restrict to these accounts (tests / targeted backfills) so a
+ *   run never writes reports for unrelated accounts in a shared database
  * @returns {Promise<{ aggregatedCount: number, total: number, results: Array<any> }>}
  */
-export async function aggregateAllAccountsWeeklyHealth(weekOf = new Date()) {
+export async function aggregateAllAccountsWeeklyHealth(weekOf = previousCompletedWeekStart(), { accountIds = null } = {}) {
   const accounts = await prisma.emailAccount.findMany({
-    where: { status: "CONNECTED" },
+    where: {
+      status: "CONNECTED",
+      ...(Array.isArray(accountIds) ? { id: { in: accountIds } } : {}),
+    },
     select: { id: true },
   });
 
@@ -326,12 +350,17 @@ export async function getAnalyticsSummary(accountId) {
 
   const latestReport = reports[0] || null;
 
+  // Lifetime clean rate = volume-weighted across weeks (not just the most recent week).
+  const lifetimeCleanRate = totalReceived > 0
+    ? Math.round((reports.reduce((acc, r) => acc + r.cleanRate * r.totalReceived, 0) / totalReceived) * 1000) / 1000
+    : 0;
+
   return {
     totalReceived,
     totalNewsletters,
     totalTimeSavedSeconds,
     avgReplyVelocityHours,
-    cleanRate: latestReport ? latestReport.cleanRate : 0,
+    cleanRate: lifetimeCleanRate,
     currentReplyBacklog: latestReport ? latestReport.replyBacklog : 0,
     weeksTracked: reports.length,
   };

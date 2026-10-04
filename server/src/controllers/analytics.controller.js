@@ -2,17 +2,23 @@ import prisma from "../lib/prisma.js";
 import {
   listWeeklyHealthReports,
   getAnalyticsSummary,
-  getWeeklyHealthReport,
   aggregateInboxHealthReport,
-  normalizeWeekOf,
+  previousCompletedWeekStart,
 } from "../services/analytics.service.js";
 import { sendSuccess, sendError } from "../utils/response.js";
 import logger from "../utils/logger.js";
+
+/** How many completed weeks the dashboard lazily backfills when the cron could not run. */
+const BACKFILL_WEEKS = 8;
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * Resolves and validates an email account for the authenticated user.
  * Guarantees strict multi-tenant isolation: querying an account belonging
  * to another user returns null (triggering HTTP 404).
+ *
+ * Without an explicit accountId the user's CONNECTED account is preferred (enum order:
+ * CONNECTED, DISCONNECTED, ERROR), with id as a stable tiebreaker. EmailAccount has no createdAt column.
  *
  * @param {string} userId
  * @param {string} [requestedAccountId]
@@ -22,7 +28,7 @@ async function resolveUserAccount(userId, requestedAccountId) {
   if (requestedAccountId) {
     return await prisma.emailAccount.findFirst({
       where: {
-        id: requestedAccountId,
+        id: String(requestedAccountId),
         userId,
       },
     });
@@ -30,29 +36,51 @@ async function resolveUserAccount(userId, requestedAccountId) {
 
   return await prisma.emailAccount.findFirst({
     where: { userId },
-    orderBy: { createdAt: "asc" },
+    orderBy: [{ status: "asc" }, { id: "asc" }],
   });
 }
 
 /**
- * Ensures the previous calendar week's health report exists.
- * Free-tier instances sleep and can miss scheduled Sunday crons;
- * this fallback aggregates missing historical data on dashboard load.
+ * Ensures recent completed weeks have a health report.
+ * Free-tier instances sleep and can miss scheduled Sunday crons; this fallback aggregates missing
+ * weeks (bounded, oldest relevant week first) when the dashboard loads. Weeks that ended before the
+ * mailbox's first email are skipped. Never throws: analytics must not break the dashboard.
  *
  * @param {string} accountId
  */
-async function ensurePreviousWeekAggregated(accountId) {
+async function ensureRecentWeeksAggregated(accountId) {
   try {
-    const now = new Date();
-    const currentWeekSunday = normalizeWeekOf(now);
-    const prevWeekSunday = new Date(currentWeekSunday.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const lastCompletedWeek = previousCompletedWeekStart();
+    const weekStarts = Array.from(
+      { length: BACKFILL_WEEKS },
+      (_, i) => new Date(lastCompletedWeek.getTime() - i * WEEK_MS)
+    );
 
-    const existing = await getWeeklyHealthReport(accountId, prevWeekSunday);
-    if (!existing) {
-      await aggregateInboxHealthReport(accountId, prevWeekSunday);
+    const [existing, oldestEmail] = await Promise.all([
+      prisma.inboxHealthReport.findMany({
+        where: { accountId, weekOf: { in: weekStarts } },
+        select: { weekOf: true },
+      }),
+      prisma.emailRecord.findFirst({
+        where: { accountId },
+        orderBy: { receivedAt: "asc" },
+        select: { receivedAt: true },
+      }),
+    ]);
+
+    if (!oldestEmail) return; // Nothing to report yet
+
+    const have = new Set(existing.map((r) => r.weekOf.getTime()));
+    const missing = weekStarts
+      .filter((weekStart) => !have.has(weekStart.getTime()))
+      .filter((weekStart) => weekStart.getTime() + WEEK_MS > oldestEmail.receivedAt.getTime())
+      .reverse(); // oldest first
+
+    for (const weekStart of missing) {
+      await aggregateInboxHealthReport(accountId, weekStart);
     }
   } catch (err) {
-    logger.warn(`Failed to auto-aggregate previous week health report: ${err.message}`);
+    logger.warn(`Failed to auto-aggregate recent weeks for account ${accountId}: ${err.message}`);
   }
 }
 
@@ -60,7 +88,7 @@ async function ensurePreviousWeekAggregated(accountId) {
  * GET /api/analytics/weekly
  * Returns timeseries of weekly inbox health reports for the authenticated account.
  */
-export async function getWeeklyReports(req, res) {
+export async function getWeeklyReports(req, res, next) {
   try {
     const userId = req.user?.id;
     const requestedAccountId = req.query.accountId;
@@ -83,8 +111,7 @@ export async function getWeeklyReports(req, res) {
       });
     }
 
-    // Lazy backfill: guarantee previous week is aggregated if missed
-    await ensurePreviousWeekAggregated(account.id);
+    await ensureRecentWeeksAggregated(account.id);
 
     const reports = await listWeeklyHealthReports(account.id, { weeks });
 
@@ -94,12 +121,7 @@ export async function getWeeklyReports(req, res) {
       data: { reports },
     });
   } catch (error) {
-    logger.error("Error in getWeeklyReports:", error);
-    return sendError(res, {
-      statusCode: 500,
-      message: "Failed to retrieve weekly health reports.",
-      errors: [{ message: error.message }],
-    });
+    return next(error);
   }
 }
 
@@ -107,7 +129,7 @@ export async function getWeeklyReports(req, res) {
  * GET /api/analytics/summary
  * Returns lifetime aggregate metrics (total received, clean rate, estimated time saved).
  */
-export async function getSummary(req, res) {
+export async function getSummary(req, res, next) {
   try {
     const userId = req.user?.id;
     const requestedAccountId = req.query.accountId;
@@ -138,8 +160,7 @@ export async function getSummary(req, res) {
       });
     }
 
-    // Lazy backfill previous week if missing
-    await ensurePreviousWeekAggregated(account.id);
+    await ensureRecentWeeksAggregated(account.id);
 
     const summary = await getAnalyticsSummary(account.id);
 
@@ -149,11 +170,6 @@ export async function getSummary(req, res) {
       data: { summary },
     });
   } catch (error) {
-    logger.error("Error in getSummary:", error);
-    return sendError(res, {
-      statusCode: 500,
-      message: "Failed to retrieve analytics summary.",
-      errors: [{ message: error.message }],
-    });
+    return next(error);
   }
 }

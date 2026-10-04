@@ -1,6 +1,6 @@
 # InForge — Phase 4: Advanced Intelligence & Launch Execution Plan
 
-**Status:** Not started (deliberately deferred). Phases 1–3 are complete and verified (30/30 suites). This plan was revised after a design review; see §7 for what changed and why.
+**Status:** Subphases 4.1–4.4 implemented, independently audited and hardened (see DEVLOG ADR-028 and §8). 4.5–4.8 not started. Phases 1–3 complete. This plan was revised after a design review (§7) and again after the 4.1–4.4 audit (§8).
 
 This document is the **authoritative technical execution specification** for **Phase 4**. It covers Reply Radar (reply detection + AI-assisted drafts that are never sent automatically), Sender Memory (advisory trust scores), weekly Inbox Health analytics with a dashboard, a final security pass, and launch verification, split into an **8-subphase execution plan**.
 
@@ -360,3 +360,20 @@ Subphases 4.3, 4.4 and 4.6 do not depend on 4.2/4.5, so the analytics dashboard 
 | 10 | Shared injection-safe `utils/mime.js`; every new worker started in `server.js` and tested through a real queue. | Direct lessons from the 3.8 audit (CRLF injection; workers never started). |
 | 11 | Security items moved into 4.7: `helmet`, smaller body limit, `Origin` check, session revocation. | Found in the security review of the current app. |
 | 12 | Real Prisma migration instead of `db push`; lazy-loaded Recharts page; browser verification added to the UI subphases. | `db push` is unsafe for a production database; avoids bundle bloat; UI tests alone only check source text. |
+
+---
+
+## 8. Audit Remediation Notes (4.1–4.4)
+
+An audit of the first implementation found features that were built but not connected, plus database drift. Fixed behaviour that the spec above now relies on:
+
+| # | Area | Resolution |
+| :-- | :-- | :-- |
+| 1 | Sync → classify | After every successful sync the account's unclassified emails are queued for classification (`enqueueClassificationForUnclassified`). Without this, Reply Radar and analytics had no data. |
+| 2 | Migrations | Phase 4 tables had been applied without migration history; baselined with `migrate resolve`, then one hardening migration added: FK `ReplyThread.latestEmailId → EmailRecord` (cascade), `ActionProposal.executedAt`, 5 indexes, 5 CHECK constraints. |
+| 3 | Analytics | The cron aggregates the previous COMPLETED week; `cleanRate` = distinct emails cleaned up (via `executedAt`) ÷ emails received; `replyBacklog` is "as of aggregation time"; lazy backfill of up to 8 missing weeks; default-account lookup no longer references a non-existent column. |
+| 4 | Draft jobs | A finished job with the same deterministic id is removed before re-adding (BullMQ ignores adds for retained ids); in-flight requests collapse into the running job; transient AI failures are retried via BullMQ and only the final attempt writes `FAILED`; drafts stuck in `GENERATING` > 10 min become `FAILED (TIMEOUT)`. The daily cap is reserved atomically (`INCR`) at enqueue. |
+| 5 | Reply threads | Existing threads refresh when a newer inbound email arrives (`latestEmailId`, urgency) and ANSWERED/DISMISSED threads reopen. "Answered" uses Gmail's `SENT` label (covers aliases). |
+| 6 | Draft headers | `In-Reply-To`/`References` use the real RFC Message-ID fetched from Gmail metadata at save time (invalid ids are omitted); recipient prefers a single valid `Reply-To`; saving twice updates the existing Gmail draft (`drafts.update`) instead of creating another. Still never sends. |
+| 7 | Sender memory | Signals are wired (approve/reject, classify → `AUTO_NEWSLETTER`) and serialised with a row lock (`FOR UPDATE`), after concurrent first-time upserts and optimistic retries both failed under a 20-way race. |
+| 8 | Overrides | `ALWAYS_PROTECT` is loaded per batch and passed to the Safety Engine; it behaves exactly like Rule 1 (ARCHIVE/TRASH → DENY; LABEL/MARK_READ follow normal policy) and flips already-open ARCHIVE/TRASH proposals to DENY. `ALWAYS_TRUST` creates no cleanup proposals and rejects open ones. The engine never becomes more permissive. |

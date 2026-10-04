@@ -90,10 +90,28 @@ export function formatMessageIdHeader(messageId) {
   const cleaned = cleanHeaderValue(messageId, "", 300).trim();
   if (!cleaned) return null;
 
-  if (cleaned.startsWith("<") && cleaned.endsWith(">")) {
-    return cleaned;
-  }
-  return `<${cleaned}>`;
+  const bracketed = cleaned.startsWith("<") && cleaned.endsWith(">") ? cleaned : `<${cleaned}>`;
+
+  // A real RFC 5322 Message-ID looks like <local@domain>. Anything else (e.g. Gmail's internal
+  // message id, which has no "@") would produce a bogus threading header, so it is dropped instead.
+  return MESSAGE_ID_PATTERN.test(bracketed) ? bracketed : null;
+}
+
+/**
+ * Validates a whitespace-separated list of Message-IDs (the References header) and returns only the
+ * well-formed ones joined by a single space, or null if none are valid. Bounded to the last 20 ids.
+ *
+ * @param {string|null|undefined} value
+ * @returns {string|null}
+ */
+export function formatMessageIdList(value) {
+  if (!value) return null;
+  const ids = String(value)
+    .replace(ALL_CONTROL_CHARS, " ")
+    .split(/\s+/)
+    .map((id) => formatMessageIdHeader(id))
+    .filter(Boolean);
+  return ids.length > 0 ? ids.slice(-20).join(" ") : null;
 }
 
 /**
@@ -162,7 +180,7 @@ export function buildReplyMime({ to, subject, body, inReplyTo = null, references
     headers.push(`In-Reply-To: ${safeInReplyTo}`);
   }
 
-  const safeReferences = formatMessageIdHeader(references || inReplyTo);
+  const safeReferences = formatMessageIdList(references) || safeInReplyTo;
   if (safeReferences) {
     headers.push(`References: ${safeReferences}`);
   }
@@ -202,6 +220,7 @@ export default {
   parseSingleEmailAddress,
   encodeRfc2047,
   formatMessageIdHeader,
+  formatMessageIdList,
   buildUnsubscribeMime,
   buildReplyMime,
   buildGmailDraftRaw,

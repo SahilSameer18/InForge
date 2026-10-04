@@ -11,6 +11,18 @@ import logger from "../utils/logger.js";
 
 export const TRUST_WEIGHT = 0.1;
 
+const SENDER_DOMAIN_PATTERN = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+
+/**
+ * Strict hostname check for user-supplied sender domains (rejects spaces, paths, wildcards, IPs-as-names).
+ *
+ * @param {string} domain - Already lower-cased/trimmed
+ * @returns {boolean}
+ */
+export function isValidSenderDomain(domain) {
+  return typeof domain === "string" && SENDER_DOMAIN_PATTERN.test(domain);
+}
+
 export const TRUST_SIGNALS = {
   USER_APPROVED: 1.0,      // User approved an AI action on this sender
   USER_MARKED_SAFE: 1.0,   // User explicitly confirmed the sender as safe
@@ -62,20 +74,28 @@ export function isSameUtcDay(date1, date2) {
  */
 export async function getOrCreateSenderProfile(accountId, senderDomain) {
   const normalizedDomain = senderDomain.toLowerCase().trim();
-  return await prisma.senderProfile.upsert({
+
+  // INSERT ... ON CONFLICT DO NOTHING (createMany + skipDuplicates) is atomic. Prisma's upsert is NOT:
+  // many concurrent first-time signals for a new sender raced and failed with a unique-constraint error.
+  await prisma.senderProfile.createMany({
+    data: [
+      {
+        accountId,
+        senderDomain: normalizedDomain,
+        trustScore: TRUST_SIGNALS.NEUTRAL_DEFAULT,
+        totalReceived: 0,
+      },
+    ],
+    skipDuplicates: true,
+  });
+
+  return await prisma.senderProfile.findUniqueOrThrow({
     where: {
       accountId_senderDomain: {
         accountId,
         senderDomain: normalizedDomain,
       },
     },
-    create: {
-      accountId,
-      senderDomain: normalizedDomain,
-      trustScore: TRUST_SIGNALS.NEUTRAL_DEFAULT,
-      totalReceived: 0,
-    },
-    update: {},
   });
 }
 
@@ -99,31 +119,41 @@ export async function recordSenderInteraction(accountId, senderDomain, signalTyp
     throw new Error(`Invalid trust signal type: "${signalType}"`);
   }
 
-  const profile = await getOrCreateSenderProfile(accountId, normalizedDomain);
+  const isNewsletterSignal = signalType === "AUTO_NEWSLETTER";
 
-  // Enforce once-per-calendar-day cap on automated newsletter signals
-  if (signalType === "AUTO_NEWSLETTER") {
-    if (profile.lastNewsletterSignalAt && isSameUtcDay(profile.lastNewsletterSignalAt, timestamp)) {
-      // Already applied a newsletter signal today; only increment totalReceived
-      return await prisma.senderProfile.update({
+  // Make sure the row exists (atomic INSERT ... ON CONFLICT DO NOTHING), then serialise the
+  // read-modify-write with a row lock. Concurrent signals for the same sender queue on the lock, so
+  // each one reads the previous result: no lost updates, no double newsletter signal on one day, and
+  // (unlike optimistic retries) no starvation however many arrive at once.
+  await getOrCreateSenderProfile(accountId, normalizedDomain);
+
+  return await prisma.$transaction(
+    async (tx) => {
+      await tx.$queryRaw`SELECT "id"::text AS id FROM "SenderProfile" WHERE "accountId" = ${accountId} AND "senderDomain" = ${normalizedDomain} FOR UPDATE`;
+
+      const profile = await tx.senderProfile.findUniqueOrThrow({
+        where: { accountId_senderDomain: { accountId, senderDomain: normalizedDomain } },
+      });
+
+      const cappedToday =
+        isNewsletterSignal &&
+        profile.lastNewsletterSignalAt &&
+        isSameUtcDay(profile.lastNewsletterSignalAt, timestamp);
+
+      // A capped newsletter signal only counts the email; the score does not move.
+      const nextScore = cappedToday ? profile.trustScore : computeNextTrustScore(profile.trustScore, signalValue);
+
+      return await tx.senderProfile.update({
         where: { id: profile.id },
         data: {
+          trustScore: nextScore,
           totalReceived: { increment: 1 },
+          ...(isNewsletterSignal && !cappedToday ? { lastNewsletterSignalAt: new Date(timestamp) } : {}),
         },
       });
-    }
-  }
-
-  const nextScore = computeNextTrustScore(profile.trustScore, signalValue);
-
-  return await prisma.senderProfile.update({
-    where: { id: profile.id },
-    data: {
-      trustScore: nextScore,
-      totalReceived: { increment: 1 },
-      ...(signalType === "AUTO_NEWSLETTER" ? { lastNewsletterSignalAt: new Date(timestamp) } : {}),
     },
-  });
+    { maxWait: 15000, timeout: 20000 }
+  );
 }
 
 /**
@@ -139,19 +169,57 @@ export async function setSenderOverride(accountId, senderDomain, override) {
     throw new Error(`Invalid sender override: "${override}". Must be ALWAYS_TRUST, ALWAYS_PROTECT, or null.`);
   }
 
-  const normalizedDomain = senderDomain.toLowerCase().trim();
-  await getOrCreateSenderProfile(accountId, normalizedDomain);
+  const normalizedDomain = String(senderDomain || "").toLowerCase().trim();
+  if (!isValidSenderDomain(normalizedDomain)) {
+    const error = new Error("Invalid sender domain.");
+    error.statusCode = 400;
+    throw error;
+  }
 
-  return await prisma.senderProfile.update({
-    where: {
-      accountId_senderDomain: {
-        accountId,
-        senderDomain: normalizedDomain,
-      },
-    },
-    data: {
-      userOverride: override,
-    },
+  // Profile change and its effect on already-open proposals commit together or not at all.
+  return await prisma.$transaction(async (tx) => {
+    // Race-safe create-if-missing (see getOrCreateSenderProfile), then set the override.
+    await tx.senderProfile.createMany({
+      data: [
+        {
+          accountId,
+          senderDomain: normalizedDomain,
+          trustScore: TRUST_SIGNALS.NEUTRAL_DEFAULT,
+          totalReceived: 0,
+        },
+      ],
+      skipDuplicates: true,
+    });
+    const profile = await tx.senderProfile.update({
+      where: { accountId_senderDomain: { accountId, senderDomain: normalizedDomain } },
+      data: { userOverride: override },
+    });
+
+    const openProposals = {
+      status: "PROPOSED",
+      email: { accountId, senderDomain: normalizedDomain },
+    };
+
+    if (override === "ALWAYS_PROTECT") {
+      // Restrictive only (same scope as Rule 1): archive/trash proposals that are already open for this
+      // sender become DENY, so a pre-existing proposal cannot be approved after the user protected it.
+      await tx.actionProposal.updateMany({
+        where: { ...openProposals, proposedAction: { in: ["ARCHIVE", "TRASH"] }, decision: { not: "DENY" } },
+        data: {
+          decision: "DENY",
+          reason: "Rule 1 Invariant (ALWAYS_PROTECT): sender is protected by explicit user override.",
+        },
+      });
+    } else if (override === "ALWAYS_TRUST") {
+      // Advisory only: trusted senders are excluded from cleanup suggestions, so their open
+      // suggestions are withdrawn. This never makes the Safety Engine more permissive.
+      await tx.actionProposal.updateMany({
+        where: openProposals,
+        data: { status: "REJECTED" },
+      });
+    }
+
+    return profile;
   });
 }
 

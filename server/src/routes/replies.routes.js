@@ -6,6 +6,7 @@ import {
   saveDraft,
   dismissThread,
 } from "../controllers/replies.controller.js";
+import { draftGenerateLimiter } from "../middlewares/rateLimit.middleware.js";
 
 const router = express.Router();
 
@@ -21,7 +22,7 @@ router.get("/", getReplyThreads);
 router.get("/:threadId", getReplyThreadDetail);
 
 // POST /api/replies/:threadId/generate — Enqueue asynchronous draft generation
-router.post("/:threadId/generate", generateReplyDraft);
+router.post("/:threadId/generate", draftGenerateLimiter, generateReplyDraft);
 
 // POST /api/replies/:threadId/save-draft — Push to native Gmail Drafts via drafts.create (Rule 7)
 router.post("/:threadId/save-draft", saveDraft);

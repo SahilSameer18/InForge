@@ -28,6 +28,7 @@ import {
   setMockBodyFetcherOverride,
 } from "../../../server/src/workers/reply.worker.js";
 import { getRedisClient } from "../../../server/src/config/redis.js";
+import { getReplyQueue } from "../../../server/src/services/queue.service.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -387,6 +388,11 @@ export async function run() {
 
       try {
         await redis.set(capKey, "2"); // Simulate cap reached
+
+        // A job still waiting from the previous section would (correctly) collapse the request into
+        // the in-flight job BEFORE the cap is consulted, so clear it to exercise the cap itself.
+        const pendingJob = await getReplyQueue().getJob(`draft-${account.id}-${testThreadId}`);
+        if (pendingJob) await pendingJob.remove().catch(() => {});
 
         await assert.rejects(
           async () => {

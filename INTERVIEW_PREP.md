@@ -1193,6 +1193,16 @@ Google Cloud Pub/Sub guarantees **at-least-once delivery**, which means duplicat
   4. **Zero-Persistence Invariant 2 Expiration:** Implemented `clearExpiredDraftBodies(olderThanDays = 14)`. Periodically clears `DraftProposal.body` to empty string `""` for untouched drafts older than 14 days, permanently scrubbing sensitive quoted text while leaving non-sensitive metadata (`urgency`, `tone`, `keyPoints`, `status`, `gmailDraftId`) intact for analytics.
 - **Result:** Automated test suite `test-4.4-analytics.js` verified all 9/9 assertions cleanly in 13.22s, and the complete Phase 4 suite (`test-4.1` through `test-4.4`) executed 100% green in 72.27s with zero discrepancies.
 
+### Story 18: Finding What Green Tests Couldn't See: Wiring, Migrations and Concurrency in Phase 4 (Subphase 4.4h)
+- **Situation:** Phases 4.1–4.4 passed every test, yet an independent audit found the system was only partly connected: classification never ran after a sync, the analytics endpoint 500'd on its normal path, the weekly cron aggregated the wrong week, and the database migration history had drifted from the live schema (tables created without a recorded migration). While planning the fix I also found that the sync worker had called `prisma` without importing it for several commits; the only test touching it asserted "the job fails on fake credentials", so a `ReferenceError` satisfied it.
+- **Task:** Fix the defects, repair the database safely, and add tests that exercise the real integration points instead of helper functions.
+- **Action:**
+  1. **Database first, provably safe:** proved the live schema equalled `schema.prisma` with a read-only `migrate diff`, baselined the unrecorded migration with `migrate resolve`, then shipped one hardening migration (foreign key with cascade, `executedAt`, missing indexes, CHECK constraints) and confirmed zero drift afterwards. Render now runs `prisma migrate deploy` on every build.
+  2. **Real-path suite:** a queued job through a real worker, real HTTP, real Redis/BullMQ and the live DB. It immediately found two more bugs: Prisma's `upsert` is not race-safe for concurrent first creation (fixed with `INSERT … ON CONFLICT DO NOTHING`), and optimistic compare-and-swap retries starve under 20-way contention (fixed with a `SELECT … FOR UPDATE` row lock).
+  3. **Mutation check:** deleting the missing import made the new suite fail within seconds ("prisma is not defined", job dead-lettered), proving the test now guards the wiring.
+  4. **Semantics fixed, not just code:** BullMQ ignores `add()` for a retained job id, so "regenerate" silently did nothing; a finished job is now removed before re-adding, transient AI failures throw so BullMQ retries them, and the daily quota is reserved atomically.
+- **Result:** Both the original and the real-path suites are green; I can state precisely which classes of bug each kind of test catches and why wiring needs a test that goes through the real queue.
+
 ---
 
 ## Module 8: Living Document Maintenance Protocol

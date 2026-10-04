@@ -7,7 +7,6 @@ import { generateReplyDraftWithAI } from "../services/gemini.service.js";
 import {
   getReplyThread,
   upsertDraftProposal,
-  incrementDailyDraftCap,
 } from "../services/replyRadar.service.js";
 
 /**
@@ -21,6 +20,12 @@ import {
  *    trimmed (<= 4,000 chars), passed to Gemini in memory, and DISCARDED. Never written to
  *    PostgreSQL, queue payloads, or logs.
  */
+
+/**
+ * AI failure codes that are worth retrying (provider overloaded / network). Everything else
+ * (invalid output, missing configuration) is permanent: retrying cannot change the outcome.
+ */
+const TRANSIENT_AI_FAILURE_CODES = new Set(["MODELS_EXHAUSTED", "AI_GENERATION_EXCEPTION"]);
 
 let mockDraftGeneratorOverride = null;
 let mockBodyFetcherOverride = null;
@@ -66,7 +71,13 @@ export async function processReplyJob(job) {
     throw new Error("[ReplyWorker] Missing required accountId or threadId in job data.");
   }
 
-  logger.info(`[ReplyWorker] Processing draft generation for thread ${threadId} (Account: ${accountId}, Tone: ${tone})...`);
+  // BullMQ only retries when the processor THROWS. A transient AI failure therefore throws until the
+  // last allowed attempt, and only then is the draft recorded as FAILED (a permanent failure is
+  // recorded immediately). Without this, a single Gemini hiccup was final.
+  const maxAttempts = job.opts?.attempts || 1;
+  const isFinalAttempt = (job.attemptsMade || 0) + 1 >= maxAttempts;
+
+  logger.info(`[ReplyWorker] Processing draft generation for thread ${threadId} (Account: ${accountId}, Tone: ${tone}, attempt ${(job.attemptsMade || 0) + 1}/${maxAttempts})...`);
 
   // 1. Locate ReplyThread record
   const thread = await getReplyThread(accountId, threadId);
@@ -88,8 +99,7 @@ export async function processReplyJob(job) {
     return { status: "FAILED", reason: "Reference email record not found." };
   }
 
-  // 3. Increment Redis daily draft counter
-  await incrementDailyDraftCap(accountId);
+  // 3. (The daily draft budget is reserved atomically at enqueue time, not here.)
 
   // 4. Transient In-Memory Email Body Fetch
   // ZERO-PERSISTENCE RULE: Inbound body is fetched on demand, held in a local variable,
@@ -132,6 +142,10 @@ export async function processReplyJob(job) {
     }
   } catch (aiErr) {
     logger.error(`[ReplyWorker] Unhandled exception during draft generation: ${aiErr.message}`);
+    if (!isFinalAttempt) {
+      aiErr.isTransient = true;
+      throw aiErr; // let BullMQ retry with jitter; the draft stays GENERATING
+    }
     await upsertDraftProposal(thread.id, {
       tone,
       status: "FAILED",
@@ -144,6 +158,12 @@ export async function processReplyJob(job) {
   if (!aiResult || !aiResult.success || !aiResult.data) {
     const failureCode = aiResult?.failureCode || "INVALID_AI_OUTPUT";
     logger.warn(`[ReplyWorker] Draft generation failed for thread ${threadId}: ${failureCode}`);
+
+    if (TRANSIENT_AI_FAILURE_CODES.has(failureCode) && !isFinalAttempt) {
+      const retryable = new Error(`[ReplyWorker] Transient AI failure (${failureCode}); retrying.`);
+      retryable.isTransient = true;
+      throw retryable;
+    }
 
     await upsertDraftProposal(thread.id, {
       tone,

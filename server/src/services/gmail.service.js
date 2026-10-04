@@ -643,12 +643,15 @@ export async function getOrCreateLabel(client, name, accountId = null) {
  * @param {import("google-auth-library").OAuth2Client} client
  * @param {string} threadId - Gmail thread ID
  * @param {string} [accountId]
- * @returns {Promise<{ id: string, historyId: string, messages: Array<{ id: string, from: string, date: Date, messageIdHeader: string | null, subject: string }> }>}
+ * @returns {Promise<{ id: string, historyId: string, messages: Array<{ id: string, from: string, labelIds: string[], replyTo: string | null, references: string | null, date: Date, messageIdHeader: string | null, subject: string }> }>}
  */
 export async function fetchThreadMetadata(client, threadId, accountId = null) {
   return executeWithRetry(async () => {
+    const headerParams = ["From", "Date", "Message-ID", "Subject", "Reply-To", "References"]
+      .map((name) => `metadataHeaders=${name}`)
+      .join("&");
     const response = await client.request({
-      url: `${GMAIL_BASE_URL}/threads/${threadId}?format=METADATA&metadataHeaders=From&metadataHeaders=Date&metadataHeaders=Message-ID&metadataHeaders=Subject`,
+      url: `${GMAIL_BASE_URL}/threads/${encodeURIComponent(threadId)}?format=METADATA&${headerParams}`,
     });
 
     const data = response.data;
@@ -663,6 +666,9 @@ export async function fetchThreadMetadata(client, threadId, accountId = null) {
 
       return {
         id: m.id,
+        labelIds: Array.isArray(m.labelIds) ? m.labelIds : [],
+        replyTo: findHeader(headers, "Reply-To") || null,
+        references: findHeader(headers, "References") || null,
         from: fromHeader,
         senderDetails: parseSenderDetails(fromHeader),
         date: dateHeader ? new Date(dateHeader) : new Date(Number(m.internalDate) || Date.now()),
@@ -712,6 +718,44 @@ export async function createGmailDraft(client, { threadId, rawMime }, accountId 
 
     return {
       id: response.data.id,
+      message: response.data.message || {},
+    };
+  }, { accountId });
+}
+
+/**
+ * Replaces the content of an existing Gmail draft via users.drafts.update.
+ *
+ * CRITICAL RULE 7 INVARIANT: this edits a DRAFT only. It never sends anything.
+ *
+ * @param {import("google-auth-library").OAuth2Client} client
+ * @param {Object} draftPayload
+ * @param {string} draftPayload.draftId - Existing Gmail draft id
+ * @param {string} [draftPayload.threadId]
+ * @param {string} draftPayload.rawMime - URL-safe base64 encoded RFC 5322 MIME string
+ * @param {string} [accountId]
+ * @returns {Promise<{ id: string, message: { id: string, threadId: string } }>}
+ */
+export async function updateGmailDraft(client, { draftId, threadId, rawMime }, accountId = null) {
+  if (!draftId || !rawMime || typeof rawMime !== "string") {
+    throw new Error("updateGmailDraft: draftId and a base64url rawMime are required.");
+  }
+
+  return executeWithRetry(async () => {
+    const response = await client.request({
+      url: `${GMAIL_BASE_URL}/drafts/${encodeURIComponent(draftId)}`,
+      method: "PUT",
+      data: {
+        id: draftId,
+        message: {
+          threadId: threadId || undefined,
+          raw: rawMime,
+        },
+      },
+    });
+
+    return {
+      id: response.data.id || draftId,
       message: response.data.message || {},
     };
   }, { accountId });

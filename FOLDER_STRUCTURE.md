@@ -277,7 +277,7 @@ scripts/
     │
 ├── phase2/                        # Phase 2: Gemini AI Triage, Safety Engine, Audit Logs
     ├── phase3/                        # Phase 3: BullMQ Workers, Real-Time Pub/Sub, Unsubscribe
-    └── phase4/                        # Phase 4: Reply Radar, Trust Score & Health Analytics
+    └── phase4/                        # Phase 4: Reply Radar, Trust Score & Health Analytics (4.1-4.4 + 4.4h real-queue/DB hardening)
 ```
 
 ---

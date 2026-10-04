@@ -415,6 +415,11 @@ export async function persistEmailClassificationAndProposals({
   evaluations,
 }) {
   return await prisma.$transaction(async (tx) => {
+    // Serialise concurrent classification of the SAME email (e.g. overlapping jobs after back-to-back
+    // syncs). A transaction-scoped advisory lock is released automatically on commit/rollback, so the
+    // existence check below cannot race with a second writer and create duplicate proposals.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${emailRecordId}))`;
+
     // 1. Upsert EmailClassification
     const classificationRecord = await tx.emailClassification.upsert({
       where: { emailId: emailRecordId },
@@ -441,9 +446,20 @@ export async function persistEmailClassificationAndProposals({
       },
     });
 
-    // 2. Create ActionProposal records for each evaluated action
+    // 2. Create ActionProposal records for each evaluated action. Idempotent: an action that already
+    // has a proposal for this email (in any state) is never proposed again, so reruns and retries
+    // cannot spam the user or resurrect a proposal they already rejected.
+    const existingProposals = await tx.actionProposal.findMany({
+      where: { emailId: emailRecordId },
+      select: { proposedAction: true },
+    });
+    const alreadyProposed = new Set(existingProposals.map((p) => p.proposedAction));
+
     const proposals = [];
     for (const evaluation of evaluations) {
+      if (alreadyProposed.has(evaluation.action)) continue;
+      alreadyProposed.add(evaluation.action);
+
       const proposal = await tx.actionProposal.create({
         data: {
           emailId: emailRecordId,
@@ -463,12 +479,64 @@ export async function persistEmailClassificationAndProposals({
 }
 
 /**
+ * Finds the account's emails that have no EmailClassification yet and enqueues them for
+ * classification in small batches. Called after every successful sync (queue worker and the
+ * no-queue fallback) so the sync -> classify -> recommend pipeline is actually connected.
+ *
+ * No deterministic job id is used on purpose: BullMQ silently ignores an add() whose id still exists
+ * (completed jobs are retained for 24h), which would drop a legitimate re-enqueue. Idempotency is
+ * enforced where it matters instead: the worker skips already-classified emails and
+ * persistEmailClassificationAndProposals never duplicates a proposal.
+ *
+ * @param {string} accountId
+ * @param {string|null} [userId] - Owner of the account (loads the user's safety policies in the worker)
+ * @param {Object} [options]
+ * @param {number} [options.batchSize=25]
+ * @param {number} [options.maxEmails=250] - Upper bound per call to protect AI quota
+ * @returns {Promise<{ status: string, batches: number, count: number }>}
+ */
+export async function enqueueClassificationForUnclassified(
+  accountId,
+  userId = null,
+  { batchSize = 25, maxEmails = 250 } = {}
+) {
+  if (!accountId) return { status: "SKIPPED", batches: 0, count: 0 };
+
+  const pending = await prisma.emailRecord.findMany({
+    where: { accountId, classification: null },
+    select: { id: true },
+    orderBy: { receivedAt: "desc" },
+    take: maxEmails,
+  });
+
+  if (pending.length === 0) return { status: "SKIPPED", batches: 0, count: 0 };
+
+  let resolvedUserId = userId;
+  if (!resolvedUserId) {
+    const account = await prisma.emailAccount.findUnique({ where: { id: accountId }, select: { userId: true } });
+    resolvedUserId = account?.userId ?? null;
+  }
+
+  let batches = 0;
+  for (let i = 0; i < pending.length; i += batchSize) {
+    const emailIds = pending.slice(i, i + batchSize).map((e) => e.id);
+    const result = await enqueueClassifyJob({ emailIds, accountId, userId: resolvedUserId });
+    if (result.status !== "ENQUEUED") {
+      return { status: result.status, batches, count: pending.length };
+    }
+    batches++;
+  }
+
+  return { status: "ENQUEUED", batches, count: pending.length };
+}
+
+/**
  * Enqueues a batch of email IDs for background Tier-2 AI classification.
  *
  * @param {Object} params
  * @param {string[]} params.emailIds - List of EmailRecord IDs
- * @param {string} [params.accountId] - Target EmailAccount UUID
- * @param {string} [params.userId] - Authenticated User UUID
+ * @param {string} [params.accountId] - Target EmailAccount id
+ * @param {string} [params.userId] - Authenticated User id
  * @returns {Promise<{ jobId?: string, status: string, count: number }>}
  */
 export async function enqueueClassifyJob({ emailIds = [], accountId = null, userId = null }) {

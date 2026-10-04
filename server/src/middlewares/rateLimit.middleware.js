@@ -55,6 +55,20 @@ export const syncLimiter = rateLimit({
 });
 
 /**
+ * AI Draft Generation Limiter: 10 requests per 1-minute window per IP.
+ * Draft generation spends Gemini quota, so it is bounded far more tightly than the general limiter
+ * (a per-account daily cap additionally applies inside the service).
+ */
+export const draftGenerateLimiter = rateLimit({
+  windowMs: 1 * 60 * 1000,
+  max: 10,
+  skip: () => isTest,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: standardHandler("Draft generation rate limit exceeded. Please wait a moment before generating again."),
+});
+
+/**
  * Webhook Limiter: 600 requests per 15-minute window per IP.
  * Accommodates real-time Google Pub/Sub push notification traffic spikes.
  */

@@ -11,7 +11,7 @@
 [![Google Gemini](https://img.shields.io/badge/Google_Gemini-Flash__Lite_Cascade-4285F4?style=flat&logo=googlegemini&logoColor=white)](https://ai.google.dev/)
 [![Redis](https://img.shields.io/badge/Redis-Upstash-DC382D?style=flat&logo=redis&logoColor=white)](https://upstash.com/)
 [![Security](https://img.shields.io/badge/Security-AES--256--GCM-4C5FA0?style=flat&logo=shield&logoColor=white)](https://en.wikipedia.org/wiki/Galois/Counter_Mode)
-[![Tests](https://img.shields.io/badge/Tests-34%2F34_Suites_Passing-success?style=flat)](scripts/run-tests.js)
+[![Tests](https://img.shields.io/badge/Tests-35%2F35_Suites_Passing-success?style=flat)](scripts/run-tests.js)
 [![Vercel](https://img.shields.io/badge/Frontend-Vercel-black?style=flat&logo=vercel&logoColor=white)](https://inforge-s.vercel.app/)
 [![Render](https://img.shields.io/badge/Backend-Render-46E3B7?style=flat&logo=render&logoColor=white)](https://inforge-fgdb.onrender.com)
 
@@ -341,7 +341,26 @@ npx prisma db push
 cd ..
 ```
 
-### 4. Running the Development Servers
+### 4. Database migrations (important)
+
+The schema is managed ONLY through Prisma migrations in `server/prisma/migrations`:
+
+```bash
+cd server
+npx prisma migrate deploy     # apply pending migrations (safe, non-interactive; what production runs)
+npx prisma migrate status     # must say "Database schema is up to date!"
+```
+
+- **Never use `prisma db push` against a shared or production database.** It changes the schema without
+  recording a migration, which makes `migrate deploy` fail later with "already exists". (This happened once
+  and was repaired by baselining with `prisma migrate resolve --applied <name>`; see DEVLOG ADR-028.)
+- To change the schema: edit `schema.prisma`, write a new migration, run `migrate deploy`, then verify with
+  `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code` (exit 0 = no drift).
+- **Render build command:** `npm install && npx prisma generate && npx prisma migrate deploy`, so every deploy
+  applies migrations before the new code starts.
+- Use a different `BULLMQ_PREFIX` locally (e.g. `bull-dev`) than in production when both share one Redis.
+
+### 5. Running the Development Servers
 
 **Start the Backend Server:**
 ```bash
@@ -378,6 +397,7 @@ node scripts/run-tests.js --phase=3
 node scripts/run-tests.js
 
 # Run a specific subphase test
+node scripts/run-tests.js --test=4.4h   # Phase 4.1-4.4 real-queue/real-DB hardening suite
 node scripts/run-tests.js --test=3.9
 ```
 

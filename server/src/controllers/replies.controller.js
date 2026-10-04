@@ -6,7 +6,25 @@ import {
   enqueueReplyDraftGeneration,
   saveDraftToGmail,
   dismissReplyThread,
+  failStaleGeneratingDrafts,
+  REPLY_URGENCIES,
 } from "../services/replyRadar.service.js";
+
+/** Gmail thread ids are short hex strings; reject anything else before it reaches a query or URL. */
+const THREAD_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+
+/**
+ * Sends a 400 and returns true when the threadId path parameter is malformed.
+ *
+ * @param {import("express").Response} res
+ * @param {string} threadId
+ * @returns {boolean}
+ */
+function rejectInvalidThreadId(res, threadId) {
+  if (THREAD_ID_PATTERN.test(String(threadId || ""))) return false;
+  sendError(res, { statusCode: 400, message: "Invalid thread id." });
+  return true;
+}
 
 /**
  * Resolves and authorizes an EmailAccount for the current authenticated user.
@@ -48,11 +66,18 @@ export async function getReplyThreads(req, res, next) {
       });
     }
 
+    if (urgency && !REPLY_URGENCIES.includes(String(urgency))) {
+      return sendError(res, {
+        statusCode: 400,
+        message: `Invalid urgency. Allowed values: ${REPLY_URGENCIES.join(", ")}.`,
+      });
+    }
+
     const parsedLimit = Math.min(Math.max(parseInt(limit, 10) || 50, 1), 100);
     const parsedOffset = Math.max(parseInt(offset, 10) || 0, 0);
 
     const result = await listReplyCandidates(accountId, {
-      urgency: urgency || null,
+      urgency: urgency ? String(urgency) : null,
       limit: parsedLimit,
       offset: parsedOffset,
     });
@@ -81,6 +106,7 @@ export async function getReplyThreadDetail(req, res, next) {
   try {
     const { threadId } = req.params;
     const { accountId: queryAccountId } = req.query;
+    if (rejectInvalidThreadId(res, threadId)) return;
 
     const accountId = await resolveUserAccountId(req.user.id, queryAccountId);
     if (!accountId) {
@@ -90,10 +116,13 @@ export async function getReplyThreadDetail(req, res, next) {
       });
     }
 
+    // A draft stuck in GENERATING (crashed worker, lost job) becomes FAILED so the UI stops polling.
+    await failStaleGeneratingDrafts({ accountId });
+
     const thread = await prisma.replyThread.findFirst({
       where: {
         threadId,
-        account: { userId: req.user.id },
+        accountId,
       },
       include: {
         draft: true,
@@ -126,6 +155,7 @@ export async function generateReplyDraft(req, res, next) {
   try {
     const { threadId } = req.params;
     const { accountId: bodyAccountId, tone = "PROFESSIONAL" } = req.body || {};
+    if (rejectInvalidThreadId(res, threadId)) return;
 
     const accountId = await resolveUserAccountId(req.user.id, bodyAccountId);
     if (!accountId) {
@@ -176,6 +206,14 @@ export async function saveDraft(req, res, next) {
   try {
     const { threadId } = req.params;
     const { accountId: bodyAccountId, subject, body } = req.body || {};
+    if (rejectInvalidThreadId(res, threadId)) return;
+
+    if (
+      (subject !== undefined && subject !== null && typeof subject !== "string") ||
+      (body !== undefined && body !== null && typeof body !== "string")
+    ) {
+      return sendError(res, { statusCode: 400, message: "subject and body must be strings." });
+    }
 
     const accountId = await resolveUserAccountId(req.user.id, bodyAccountId);
     if (!accountId) {
@@ -218,6 +256,7 @@ export async function dismissThread(req, res, next) {
   try {
     const { threadId } = req.params;
     const { accountId: queryAccountId } = req.query;
+    if (rejectInvalidThreadId(res, threadId)) return;
 
     const accountId = await resolveUserAccountId(req.user.id, queryAccountId);
     if (!accountId) {

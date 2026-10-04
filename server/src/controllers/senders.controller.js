@@ -3,7 +3,7 @@ import { sendSuccess, sendError } from "../utils/response.js";
 import {
   listSenderProfiles,
   setSenderOverride,
-  getOrCreateSenderProfile,
+  isValidSenderDomain,
 } from "../services/trustScore.service.js";
 
 /**
@@ -51,7 +51,7 @@ export async function getSenderProfiles(req, res, next) {
     const { profiles, total } = await listSenderProfiles(accountId, {
       limit: parsedLimit,
       offset: parsedOffset,
-      search: search || null,
+      search: typeof search === "string" && search.trim() ? search.trim().slice(0, 100) : null,
     });
 
     return sendSuccess(res, {
@@ -87,7 +87,7 @@ export async function updateSenderOverride(req, res, next) {
     }
 
     const cleanDomain = String(domain || "").toLowerCase().trim();
-    if (!cleanDomain || !cleanDomain.includes(".")) {
+    if (!isValidSenderDomain(cleanDomain)) {
       return sendError(res, {
         statusCode: 400,
         message: "Invalid domain parameter format.",
@@ -112,6 +112,9 @@ export async function updateSenderOverride(req, res, next) {
       data: updatedProfile,
     });
   } catch (error) {
+    if (error?.statusCode === 400) {
+      return sendError(res, { statusCode: 400, message: error.message });
+    }
     next(error);
   }
 }

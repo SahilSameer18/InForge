@@ -1,7 +1,9 @@
 import crypto from "node:crypto";
+import prisma from "../lib/prisma.js";
 import { QUEUE_NAMES } from "../config/queue.config.js";
 import { createWorker } from "./index.js";
 import { syncMailbox } from "../services/sync.service.js";
+import { enqueueClassificationForUnclassified } from "../services/classifier.service.js";
 import { getRedisClient } from "../config/redis.js";
 
 /**
@@ -123,6 +125,21 @@ export async function processSyncJob(job, injectedRedisClient = null) {
 
     console.log(`[SyncWorker] Processing ${syncType} sync for account ${accountId} (Job ID: ${job.id})...`);
     const result = await syncMailbox(accountId);
+
+    // Connect sync -> classify: anything stored without a classification is queued for
+    // classification. Non-fatal: if enqueueing fails the next sync selects the same emails again.
+    if (result?.success && !result.skipped) {
+      try {
+        const classifyResult = await enqueueClassificationForUnclassified(accountId);
+        if (classifyResult.count > 0) {
+          console.log(
+            `[SyncWorker] Queued ${classifyResult.count} email(s) for classification in ${classifyResult.batches} batch(es) (${classifyResult.status}).`
+          );
+        }
+      } catch (classifyErr) {
+        console.error(`[SyncWorker] Could not enqueue classification for account ${accountId}:`, classifyErr.message);
+      }
+    }
 
     await job.updateProgress?.(100);
     return result;

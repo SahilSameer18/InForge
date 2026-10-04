@@ -1,6 +1,21 @@
 import prisma from "../lib/prisma.js";
 import { executeAction, enqueueActionJob } from "../services/actions.service.js";
 import { sendSuccess, sendError } from "../utils/response.js";
+import { recordSenderInteraction } from "../services/trustScore.service.js";
+
+/**
+ * Records an advisory trust signal without ever affecting the caller (fire-and-forget).
+ *
+ * @param {string} accountId
+ * @param {string|null|undefined} senderDomain
+ * @param {"USER_APPROVED"|"USER_REJECTED"} signal
+ */
+function recordUserSignal(accountId, senderDomain, signal) {
+  if (!accountId || !senderDomain) return;
+  recordSenderInteraction(accountId, senderDomain, signal).catch((err) =>
+    console.warn(`[Recommendations] Sender memory update skipped (${signal}): ${err.message}`)
+  );
+}
 
 /**
  * InForge Recommendations Controller
@@ -109,6 +124,7 @@ export async function approveRecommendation(req, res, next) {
           select: {
             id: true,
             accountId: true,
+            senderDomain: true,
           },
         },
       },
@@ -153,6 +169,10 @@ export async function approveRecommendation(req, res, next) {
         message: "Proposal has already been processed or is not in an approvable state.",
       });
     }
+
+    // Advisory sender memory: a human approval is a trust signal. Fire-and-forget by design — it can
+    // never block or fail the approval, and the score never influences Safety Engine decisions.
+    recordUserSignal(proposal.email.accountId, proposal.email.senderDomain, "USER_APPROVED");
 
     const isAsync =
       req.query.async === "true" ||
@@ -242,6 +262,11 @@ export async function rejectRecommendation(req, res, next) {
           },
         },
       },
+      include: {
+        email: {
+          select: { accountId: true, senderDomain: true },
+        },
+      },
     });
 
     if (!proposal) {
@@ -273,6 +298,8 @@ export async function rejectRecommendation(req, res, next) {
         message: "Proposal has already been processed or is not in PROPOSED state.",
       });
     }
+
+    recordUserSignal(proposal.email.accountId, proposal.email.senderDomain, "USER_REJECTED");
 
     const updatedProposal = await prisma.actionProposal.findUnique({ where: { id } });
 

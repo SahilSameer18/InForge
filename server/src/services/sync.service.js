@@ -5,7 +5,7 @@ import {
   listMessages,
   listHistory,
 } from "./gmail.service.js";
-import { classifyEmail } from "./classifier.service.js";
+import { classifyEmail, enqueueClassificationForUnclassified } from "./classifier.service.js";
 import { getSyncQueue } from "./queue.service.js";
 import { JITTER_BACKOFF } from "../config/queue.config.js";
 
@@ -430,6 +430,15 @@ export async function enqueueSyncJob({
   if (!syncQueue) {
     console.warn(`⚠️ [SyncService] syncQueue unavailable. Falling back to synchronous execution.`);
     const result = await syncMailbox(accountId);
+
+    // Without a queue there is no classify worker either, so classification is skipped (enqueue
+    // reports UNAVAILABLE); it is queued automatically on the first sync once Redis is back.
+    if (result?.success && !result.skipped) {
+      await enqueueClassificationForUnclassified(accountId).catch((err) =>
+        console.error(`[SyncService] Could not enqueue classification for account ${accountId}:`, err.message)
+      );
+    }
+
     return {
       accountId,
       status: "COMPLETED",
