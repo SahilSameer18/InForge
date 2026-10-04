@@ -35,6 +35,7 @@
 - [ADR-025: Subphase 3.7: Google Cloud Pub/Sub Push Webhook, Deduplication & Fast ACK](#adr-025-subphase-37-google-cloud-pubsub-push-webhook-deduplication--fast-ack)
 - [Subphase 4.1: Database Schema Expansion, Models & Data Access Layer](#subphase-41-database-schema-expansion-models--data-access-layer)
 - [Subphase 4.2: Reply Radar Detection Engine & AI Draft Generator](#subphase-42-reply-radar-detection-engine--ai-draft-generator)
+- [Subphase 4.3: Bounded EMA Sender Trust (Advisory) & Restrictive Overrides](#subphase-43-bounded-ema-sender-trust-advisory--restrictive-overrides)
 
 ---
 
@@ -1273,5 +1274,22 @@
   - Static code scan across `server/src/` verified zero calls to `messages.send` or `drafts.send` (Rule 7).
   - Automated test suite `node scripts/run-tests.js --test=4.2` passed all 9/9 assertions cleanly in 12.85s.
 - **Status:** Completed & Verified ✅
+
+---
+
+### [Subphase 4.3] Bounded EMA Sender Trust (Advisory) & Restrictive Overrides
+- **Date:** 2026-10-04
+- **Target Component:** `server/src/services/trustScore.service.js`, `server/src/services/safetyEngine.service.js`, `server/src/controllers/senders.controller.js`, `server/src/routes/senders.routes.js`, `server/src/app.js`, `scripts/tests/phase4/test-4.3-trust-scoring.js`
+- **What Was Built:**
+  - Implemented Bounded Exponential Moving Average (EMA) sender trust engine with smoothing weight $w=0.1$, clamping scores to $[0.0, 1.0]$.
+  - Enforced anti-farming invariant: inbound volume alone never moves trust scores; at most one `AUTO_NEWSLETTER` signal is credited per sender per UTC calendar day.
+  - Implemented human-gated feedback signals (`USER_APPROVED`, `USER_REJECTED`, `USER_MARKED_SAFE`, `USER_MARKED_SPAM`) driving score progression.
+  - Enforced Hard Safety Invariant: sender trust scores and `ALWAYS_TRUST` overrides are strictly advisory (UI badge + Clean Center suggestion exclusion) and **never alter Safety Engine decisions** nor make them more permissive.
+  - Implemented Restrictive Override Invariant: `ALWAYS_PROTECT` enforces Rule 1 mechanical immunity, vetoing destructive actions (`ARCHIVE`, `TRASH`) with `DENY`.
+  - Built multi-tenant sender profile endpoints (`GET /api/senders` with search/pagination and `PUT /api/senders/:domain/override` with enum validation and isolation).
+- **Verification & Test Results:**
+  - Automated test suite `node scripts/run-tests.js --test=4.3` passed all 9/9 assertions cleanly in 40.30s (EMA convergence/precision, anti-farming volume resistance, daily calendar advancement, authenticated signal updates, override persistence, property test proving trust scores never alter safety decisions, restrictive `ALWAYS_PROTECT` `DENY`, and multi-tenant isolation).
+- **Status:** Completed & Verified ✅
+
 
 

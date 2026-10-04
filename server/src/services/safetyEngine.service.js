@@ -95,7 +95,13 @@ export function normalizePolicies(policies) {
  *   riskLevel: string
  * }}
  */
-export function evaluateSafetyDecision({ email = {}, classification = {}, policies = null, proposedAction }) {
+export function evaluateSafetyDecision({
+  email = {},
+  classification = {},
+  policies = null,
+  proposedAction,
+  senderOverride = null,
+}) {
   try {
     const action = String(proposedAction || "").toUpperCase().trim();
 
@@ -113,7 +119,13 @@ export function evaluateSafetyDecision({ email = {}, classification = {}, polici
       };
     }
 
+    // Invariant: ALWAYS_PROTECT is strictly restrictive, acting as an override to Rule 1.
+    // ALWAYS_TRUST has zero effect on engine decisions (advisory badge only).
+    const effectiveOverride = senderOverride || email.senderOverride || null;
+    const isAlwaysProtected = effectiveOverride === "ALWAYS_PROTECT";
+
     const isProtectedSignal = Boolean(
+      isAlwaysProtected ||
       email.isProtected ||
       email.protectedCategory ||
       classification.protectedCategory ||
@@ -121,24 +133,27 @@ export function evaluateSafetyDecision({ email = {}, classification = {}, polici
     );
 
     const protectedCategory =
+      (isAlwaysProtected ? "ALWAYS_PROTECT" : null) ||
       email.protectedCategory ||
       classification.protectedCategory ||
       (classification.category === "PROTECTED" ? "SECURITY_ALERT" : null);
 
     const confidence =
       typeof classification.confidence === "number" ? classification.confidence : 0;
-    const riskLevel = String(classification.riskLevel || "MEDIUM").toUpperCase();
+    const riskLevel = isAlwaysProtected ? "CRITICAL" : String(classification.riskLevel || "MEDIUM").toUpperCase();
 
     // ------------------------------------------------------------------------
     // RULE 1: PROTECTED CATEGORY MECHANICAL IMMUNITY
-    // Protected communications (financial, security, legal, employment, gov)
+    // Protected communications (financial, security, legal, employment, gov, ALWAYS_PROTECT)
     // are mechanically immune to auto-archive or any destructive mutation.
     // ------------------------------------------------------------------------
     if (isProtectedSignal && (action === "ARCHIVE" || action === "TRASH")) {
       return {
         decision: DECISIONS.DENY,
         action,
-        reason: `Rule 1 Invariant: Protected email (${protectedCategory || "PROTECTED"}) is mechanically immune to automated archive or trash.`,
+        reason: isAlwaysProtected
+          ? "Rule 1 Invariant (ALWAYS_PROTECT): Sender domain is protected by explicit user override. All automated archive/trash actions are denied."
+          : `Rule 1 Invariant: Protected email (${protectedCategory || "PROTECTED"}) is mechanically immune to automated archive or trash.`,
         ruleTriggered: RULES.RULE_1_PROTECTED_IMMUNITY,
         confidence,
         riskLevel: "CRITICAL",

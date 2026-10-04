@@ -1161,6 +1161,19 @@ Google Cloud Pub/Sub guarantees **at-least-once delivery**, which means duplicat
   5. **Test hygiene on a shared database.** Found that two suites leaked fixture rows (a wrong-argument cleanup call hidden by `.catch(() => {})`) and that an unscoped maintenance test would have rewritten real users' sync cursors; scoped it and added teardown assertions.
 - **Result:** New suite `test-3.9-hardening.js` (10 sections) drives real workers and queues; the full regression harness passes with the new suite included. The lessons I now state in interviews: a passing test proves only what it exercises; wiring bugs need tests that go through the real integration point; and I report measured numbers (ACK ~480 ms cross-internet) separately from design targets (under 200 ms in-region).
 
+### Story 16: Bounded EMA Sender Trust Scoring & The Non-Permissive Advisory Override Invariant (Subphase 4.3)
+- **Situation:** Users wanted InForge to remember sender reputation so frequent newsletters or reputable contacts could be highlighted. However, introducing sender reputation into an automated email triage system creates a severe attack vector: if high sender trust can unlock automatic actions (e.g., turning `REQUIRE_APPROVAL` into `ALLOW_AUTO`), attackers can game trust scores (by sending harmless newsletters to farm reputation) or compromise a trusted sender domain to bypass human review and execute malicious destructive actions (`ARCHIVE` or `TRASH`).
+- **Task:** Design a mathematically sound sender reputation scoring system that resists volume-farming attacks, while enforcing a non-negotiable architectural invariant: sender trust must remain purely advisory and can never make the deterministic Safety Engine more permissive.
+- **Action:**
+  1. **Bounded Exponential Moving Average (EMA):** Implemented an EMA scoring formula with smoothing weight $w = 0.1$:
+     $$T_{\text{new}} = \text{clamp}\left(T_{\text{old}} \times (1 - w) + S \times w, 0.0, 1.0\right)$$
+     Initialized at neutral $0.5$, each feedback signal nudges the score with bounded convergence, rounded cleanly to 3 decimal places to prevent floating-point drift.
+  2. **Anti-Farming Calendar Day Invariant:** Defended against inbox flooding attacks where an inbound sender sends 500 emails in one afternoon to inflate reputation. Enforced an atomic calendar-day rate limit (`lastNewsletterSignalAt`): inbound volume alone never moves the score; at most one `AUTO_NEWSLETTER` signal ($S = 0.6$) is recorded per sender per UTC calendar day.
+  3. **Human-Gated Explicit Signals:** Real score progression is driven primarily by authenticated user actions: explicit approval ($S = 0.8$), rejection ($S = 0.3$), marking safe ($S = 1.0$), or marking spam ($S = 0.0$).
+  4. **The Hard Invariant Property:** Proved mathematically and via property tests across combinatorial scenarios (confidences $0.50$ to $0.99$, categories, actions) that evaluating an email with trust $0.0$ versus $1.0$ (or with `ALWAYS_TRUST`) yields identical Safety Engine decisions. `ALWAYS_TRUST` is restricted to visual UI badges and exclusion from Clean Center bulk-sweep suggestions.
+  5. **Restrictive Override Mechanical Immunity:** The only override permitted to influence the Safety Engine is restrictive: `ALWAYS_PROTECT` enforces Rule 1 mechanical immunity, vetoing destructive actions (`ARCHIVE`, `TRASH`) with `DENY`.
+- **Result:** Automated test suite `test-4.3-trust-scoring.js` verified all 9/9 assertions cleanly in 40.30s, proving mathematical convergence, volume-farming resistance, property invariance across all safety rules, and strict multi-tenant isolation.
+
 ---
 
 ## Module 8: Living Document Maintenance Protocol

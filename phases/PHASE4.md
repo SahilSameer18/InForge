@@ -223,7 +223,7 @@ Subphases 4.3, 4.4 and 4.6 do not depend on 4.2/4.5, so the analytics dashboard 
 
 ---
 
-### Subphase 4.3: Bounded EMA Sender Trust (Advisory) & Restrictive Overrides
+### Subphase 4.3: Bounded EMA Sender Trust (Advisory) & Restrictive Overrides [x]
 - **Objective**: Persist sender memory as an advisory score and support the override semantics in §3.2 without making the Safety Engine more permissive.
 - **Files Involved**:
   - `server/src/services/trustScore.service.js`
@@ -234,7 +234,7 @@ Subphases 4.3, 4.4 and 4.6 do not depend on 4.2/4.5, so the analytics dashboard 
   - `computeNextTrustScore`, `recordSenderInteraction` (atomic upsert; signals only from user actions; newsletter signal at most once per day per sender).
   - `ALWAYS_PROTECT` → engine `DENY`; `ALWAYS_TRUST` → badge + exclusion from Clean Center suggestions only.
   - **No trust-based auto-action of any kind.**
-- **Verification**: `node scripts/run-tests.js --test=4.3`: EMA convergence/bounds; **property test: engine decisions are identical for trust 0.0 vs 1.0 and with/without `ALWAYS_TRUST`**; `ALWAYS_PROTECT` yields `DENY`; farming attempt (100 inbound emails) leaves the score unchanged.
+- **Verification**: `node scripts/run-tests.js --test=4.3` passed 9/9 assertions clean (40.30s).
 
 ---
 
@@ -333,9 +333,9 @@ Subphases 4.3, 4.4 and 4.6 do not depend on 4.2/4.5, so the analytics dashboard 
 
 ## 6. Phase 4 Acceptance Checklist
 
-- [ ] **4.1**: Schema expanded (`ReplyThread`, `DraftProposal`, analytics fields) with a real migration and data-access scaffolding.
-- [ ] **4.2**: Reply Radar lists genuinely unanswered threads and generates schema-validated drafts via a real worker, never sending.
-- [ ] **4.3**: Sender trust is advisory only; the Safety Engine is provably no more permissive; `ALWAYS_PROTECT` restricts.
+- [x] **4.1**: Schema expanded (`ReplyThread`, `DraftProposal`, analytics fields) with a real migration and data-access scaffolding.
+- [x] **4.2**: Reply Radar lists genuinely unanswered threads and generates schema-validated drafts via a real worker, never sending.
+- [x] **4.3**: Sender trust is advisory only; the Safety Engine is provably no more permissive; `ALWAYS_PROTECT` restricts.
 - [ ] **4.4**: Weekly analytics aggregate idempotently and draft bodies expire.
 - [ ] **4.5**: Reply Radar UI with polling flow and accessible composer.
 - [ ] **4.6**: Analytics dashboard and sender manager (lazy-loaded charts).
