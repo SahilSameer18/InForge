@@ -30,6 +30,10 @@ export default function DraftEditorModal({
 }) {
   const modalRef = useRef(null);
   const previouslyFocusedRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
 
   const initialDraft = thread?.draft;
   const [tone, setTone] = useState(() => initialDraft?.tone || "PROFESSIONAL");
@@ -63,7 +67,7 @@ export default function DraftEditorModal({
     const handleKeyDown = (e) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        onClose();
+        onCloseRef.current?.();
         return;
       }
 
@@ -95,66 +99,83 @@ export default function DraftEditorModal({
         previouslyFocusedRef.current.focus();
       }
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
-  // Polling loop for draft generation
-  const pollDraftStatus = useCallback(
-    async (threadId, isMountedRef) => {
-      const startTime = Date.now();
-      const MAX_TIMEOUT_MS = 35000;
-      let delay = 2000;
+  // Polling for draft generation. Each poll run has an id; closing the modal, unmounting, or starting a
+  // new run bumps the id so an old run stops instead of updating state after it is no longer wanted.
+  const pollIdRef = useRef(0);
+  const onThreadUpdatedRef = useRef(onThreadUpdated);
+  useEffect(() => {
+    onThreadUpdatedRef.current = onThreadUpdated;
+  });
 
-      while (isMountedRef.current && Date.now() - startTime < MAX_TIMEOUT_MS) {
-        await new Promise((r) => setTimeout(r, delay));
-        if (!isMountedRef.current) break;
+  const startPolling = useCallback(async (threadId) => {
+    const runId = ++pollIdRef.current;
+    const isCurrent = () => pollIdRef.current === runId;
+    const startTime = Date.now();
+    const MAX_TIMEOUT_MS = 35000;
+    let delay = 2000;
 
-        try {
-          const updatedThread = await getReplyThreadDetail(threadId);
-          if (!isMountedRef.current) break;
+    while (isCurrent() && Date.now() - startTime < MAX_TIMEOUT_MS) {
+      await new Promise((r) => setTimeout(r, delay));
+      if (!isCurrent()) return;
 
-          const d = updatedThread?.draft;
-          if (!d) continue;
+      try {
+        const updatedThread = await getReplyThreadDetail(threadId);
+        if (!isCurrent()) return;
 
-          if (d.status === "GENERATED") {
-            setStatus("GENERATED");
-            setSubject(d.subject || "");
-            setBody(d.body || "");
-            setKeyPoints(Array.isArray(d.keyPoints) ? d.keyPoints : []);
-            setConfidence(d.confidence || 0);
-            if (typeof onThreadUpdated === "function") {
-              onThreadUpdated(updatedThread);
-            }
-            return;
-          }
-
-          if (d.status === "FAILED") {
-            setStatus("FAILED");
-            setErrorMessage(
-              d.failureCode === "DAILY_CAP_EXCEEDED"
-                ? "Daily draft limit reached. You can still write and save your reply manually."
-                : "AI draft generation failed. Please retry or adjust tone."
-            );
-            if (typeof onThreadUpdated === "function") {
-              onThreadUpdated(updatedThread);
-            }
-            return;
-          }
-
-          // Back off polling slightly up to 4s max
-          delay = Math.min(delay + 500, 4000);
-        } catch (err) {
-          // Transient poll errors don't stop the loop unless timed out
-          console.warn("[DraftEditorModal] Polling error:", err.message);
+        const d = updatedThread?.draft;
+        if (d?.status === "GENERATED") {
+          setStatus("GENERATED");
+          setSubject(d.subject || "");
+          setBody(d.body || "");
+          setKeyPoints(Array.isArray(d.keyPoints) ? d.keyPoints : []);
+          setConfidence(d.confidence || 0);
+          onThreadUpdatedRef.current?.(updatedThread);
+          return;
         }
-      }
 
-      if (isMountedRef.current) {
-        setStatus("FAILED");
-        setErrorMessage("Generation timed out. The worker might be busy. Please retry.");
+        if (d?.status === "FAILED") {
+          setStatus("FAILED");
+          setErrorMessage(
+            d.failureCode === "DAILY_CAP_EXCEEDED"
+              ? "Daily draft limit reached. You can still write and save your reply manually."
+              : "AI draft generation failed. Please retry or adjust tone."
+          );
+          onThreadUpdatedRef.current?.(updatedThread);
+          return;
+        }
+
+        // Back off polling slightly up to 4s max
+        delay = Math.min(delay + 500, 4000);
+      } catch (err) {
+        // Transient poll errors don't stop the loop unless timed out
+        console.warn("[DraftEditorModal] Polling error:", err.message);
       }
-    },
-    [onThreadUpdated]
-  );
+    }
+
+    if (isCurrent()) {
+      setStatus("FAILED");
+      setErrorMessage("Generation timed out. The worker might be busy. Please retry.");
+    }
+  }, []);
+
+  // Stop any running poll when the modal goes away
+  useEffect(() => {
+    const pollId = pollIdRef;
+    return () => {
+      pollId.current += 1;
+    };
+  }, []);
+
+  // Opened on a draft that is still generating (e.g. the modal was closed mid-generation): resume polling
+  useEffect(() => {
+    if (initialDraft?.status !== "GENERATING" || !thread?.threadId) return undefined;
+    const timer = setTimeout(() => startPolling(thread.threadId), 0);
+    return () => clearTimeout(timer);
+    // Runs once per modal instance (the page keys the modal by thread)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Trigger generation or regeneration
   const handleGenerate = async (selectedTone = tone) => {
@@ -166,10 +187,9 @@ export default function DraftEditorModal({
       await generateReplyDraft(thread.threadId, {
         tone: selectedTone,
       });
-
-      const isMountedRef = { current: true };
-      pollDraftStatus(thread.threadId, isMountedRef);
+      startPolling(thread.threadId);
     } catch (err) {
+      pollIdRef.current += 1;
       setStatus("FAILED");
       const msg = err.response?.data?.message || err.message || "Failed to start draft generation.";
       setErrorMessage(msg);
@@ -268,7 +288,7 @@ export default function DraftEditorModal({
                 id="draft-modal-title"
                 className="font-display font-medium text-lg text-[var(--text-primary)]"
               >
-                AI Reply Composer
+                Reply draft
               </h2>
               <p id="draft-modal-desc" className="text-xs text-[var(--text-secondary)]">
                 Review and refine your draft. Save directly to your Gmail Drafts.
@@ -342,9 +362,9 @@ export default function DraftEditorModal({
             <div className="p-4 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 flex items-center gap-3 animate-pulse">
               <RefreshCw className="w-5 h-5 animate-spin shrink-0" />
               <div className="text-xs">
-                <p className="font-semibold">Synthesizing response draft with Gemini...</p>
+                <p className="font-semibold">Writing a draft with Gemini...</p>
                 <p className="text-amber-600 dark:text-amber-300">
-                  Inspecting inbound email context and drafting key points.
+                  This usually takes a few seconds.
                 </p>
               </div>
             </div>

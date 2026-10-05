@@ -47,32 +47,23 @@ export default function CategoryBreakdown({
     }
 
     const total = summary.totalReceived;
-    const newsletters = summary.totalNewsletters || 0;
-    const cleanRate = summary.cleanRate || 0;
-    const cleaned = Math.min(total, Math.round(cleanRate * total));
-    const coreMail = Math.max(0, total - newsletters - cleaned);
-
+    const newsletters = Math.min(total, summary.totalNewsletters || 0);
+    // Disjoint slices that add up to the total. (Cleaned mail is not its own slice: those emails are
+    // already counted as newsletters or other mail, and the centre label shows the cleaned share.)
     const items = [
       {
-        name: "Actionable Core Mail",
-        value: coreMail,
-        color: "#4C5FA0", // Accent primary
-        description: "Direct communications & protected threads",
+        name: "Other mail",
+        value: total - newsletters,
+        color: "#4C5FA0",
+        description: "Personal mail, receipts, alerts and everything else",
       },
       {
-        name: "Newsletters & Feeds",
+        name: "Newsletters & feeds",
         value: newsletters,
-        color: "#6B7280", // Brass / muted slate
-        description: "Subscriptions & marketing digests",
-      },
-      {
-        name: "Cleaned / Archived",
-        value: cleaned,
-        color: "#9E3024", // Rust / cleanup
-        description: "Noise reduced by approved triage",
+        color: "#6B7280",
+        description: "Subscriptions and marketing mail",
       },
     ].filter((item) => item.value > 0);
-
     const sumValues = items.reduce((acc, i) => acc + i.value, 0) || total;
 
     return items.map((item) => ({
@@ -96,11 +87,11 @@ export default function CategoryBreakdown({
         <div className="flex items-center gap-2">
           <PieIcon className="w-4 h-4 text-[var(--accent-primary)]" />
           <h2 className="font-display font-semibold text-sm sm:text-base text-[var(--text-primary)]">
-            Signal vs. Noise Ratio
+            Newsletters vs. other mail
           </h2>
         </div>
         <p className="font-body text-xs text-[var(--text-secondary)]">
-          Lifetime proportion of actionable mail versus subscriptions and noise.
+          Share of your synced mail that is newsletters.
         </p>
       </div>
 
@@ -147,7 +138,7 @@ export default function CategoryBreakdown({
                 {cleanPercentage}%
               </span>
               <span className="font-mono text-xs uppercase tracking-wider text-[var(--text-muted)]">
-                Clean Rate
+                Handled
               </span>
             </div>
           </>

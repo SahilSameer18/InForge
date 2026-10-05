@@ -18,6 +18,7 @@ export const NAV_ITEMS = [
   {
     id: "replies",
     label: "Reply Radar",
+    shortLabel: "Replies",
     path: "/replies",
     iconName: "Reply",
   },
@@ -36,6 +37,7 @@ export const NAV_ITEMS = [
   {
     id: "safety",
     label: "Safety rules",
+    shortLabel: "Safety",
     path: "/safety",
     iconName: "Sliders",
   },

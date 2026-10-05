@@ -145,7 +145,7 @@ export async function run() {
   // --------------------------------------------------------------------------
   assert.ok(fs.existsSync(distAssetsDir), "client/dist/assets must exist");
   const distFiles = fs.readdirSync(distAssetsDir);
-  const jsBundle = distFiles.find((f) => f.endsWith(".js"));
+  const jsBundle = distFiles.find((f) => /^index-.*.js$/.test(f));
   const cssBundle = distFiles.find((f) => f.endsWith(".css"));
 
   assert.ok(jsBundle, "Vite production build must produce a JS bundle");

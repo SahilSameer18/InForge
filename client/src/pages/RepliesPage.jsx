@@ -146,7 +146,7 @@ export default function RepliesPage() {
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6 pb-20 md:pb-8">
+    <div className="max-w-6xl mx-auto space-y-6">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--border-subtle)]">
         <div>
@@ -248,11 +248,11 @@ export default function RepliesPage() {
             <CheckCircle2 className="w-6 h-6" />
           </div>
           <h2 className="font-display font-medium text-lg text-[var(--text-primary)] mb-1">
-            All caught up!
+            You are all caught up
           </h2>
           <p className="text-xs text-[var(--text-secondary)] leading-relaxed max-w-md mb-6">
             {selectedUrgency === "ALL"
-              ? "No threads currently require a reply. InForge continuously monitors your inbox for actionable inbound emails."
+              ? "No threads need a reply right now. New ones appear here as mail arrives."
               : `No threads found matching the "${selectedUrgency.toLowerCase()}" urgency filter.`}
           </p>
           {selectedUrgency !== "ALL" && (

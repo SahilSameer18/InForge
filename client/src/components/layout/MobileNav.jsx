@@ -36,7 +36,7 @@ export default function MobileNav() {
               }
             >
               <Icon className="w-5 h-5 mb-0.5" />
-              <span className="truncate max-w-[56px] text-center">{item.label}</span>
+              <span className="truncate max-w-[56px] text-center">{item.shortLabel || item.label}</span>
             </NavLink>
           );
         })}

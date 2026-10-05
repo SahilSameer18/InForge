@@ -1389,3 +1389,12 @@
 - **Status:** Completed & Verified ✅
 
 
+
+---
+
+### [ADR-030] Review of 4.5/4.6 UI: Fixes
+- **Date:** 2026-10-05
+- **Found by reading the code and running it in a browser (the 4.5/4.6 suites were green):** `toast.*` was called but no `<Toaster />` was mounted (dismiss gave no feedback); opening a thread whose draft was still generating showed a dead modal (nothing polled, every button disabled); polling kept running after the modal closed; an unstable `onClose` re-ran the focus effect and could steal focus; the donut double-counted cleaned mail (newsletters and cleaned overlapped); labels over-claimed ("Noise Reduction", "subscriptions parsed"); the 7-item mobile nav truncated labels; the sender search input was under 44px.
+- **Fixed:** toaster mounted and theme-aware; modal resumes polling on open and cancels it on close/unmount; refs for stable callbacks; donut uses two disjoint slices; analytics labels and sender-list wording made plain and accurate; short mobile nav labels; page width/padding aligned with other pages.
+- **Tests:** stale assertions updated (1.10 nav list, 1.12/1.13/1.14 bundle lookup now targets `index-*.js` because of the lazy Analytics chunk, 4.6 wording).
+- **Status:** Completed & Verified ✅

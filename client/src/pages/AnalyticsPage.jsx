@@ -6,7 +6,6 @@ import {
   Zap,
   TrendingUp,
   RefreshCw,
-  ShieldCheck,
   AlertCircle,
   HelpCircle,
 } from "lucide-react";
@@ -186,11 +185,11 @@ export default function AnalyticsPage() {
           <div className="flex items-center gap-2">
             <BarChart3 className="w-5 h-5 text-[var(--accent-primary)]" />
             <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[var(--text-primary)] tracking-tight">
-              Inbox Health & Analytics
+              Inbox health
             </h1>
           </div>
           <p className="font-body text-xs sm:text-sm text-[var(--text-secondary)]">
-            Volume trends, noise reduction efficiency, and response velocity across your mailbox.
+            Weekly mail volume, how much you have handled with InForge, and how fast you reply.
           </p>
         </div>
 
@@ -251,18 +250,18 @@ export default function AnalyticsPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Metric 1: Emails Triaged */}
         <MetricStatCard
-          label="Emails Triaged"
+          label="Emails synced"
           value={summary?.totalReceived?.toLocaleString() || "0"}
-          subvalue={`${summary?.weeksTracked || 0} completed weeks tracked`}
+          subvalue={`${summary?.weeksTracked || 0} weekly reports`}
           icon={MailCheck}
           variant="accent"
         />
 
         {/* Metric 2: Noise Reduction Clean Rate */}
         <MetricStatCard
-          label="Noise Reduction"
+          label="Mail handled"
           value={cleanRateDisplay}
-          subvalue={`${summary?.totalNewsletters || 0} subscriptions parsed`}
+          subvalue={`${summary?.totalNewsletters || 0} newsletters detected`}
           icon={TrendingUp}
           variant="steel"
         />
@@ -307,12 +306,11 @@ export default function AnalyticsPage() {
         <HelpCircle className="w-4 h-4 text-[var(--steel)] shrink-0 mt-0.5" />
         <div className="space-y-1 text-[var(--text-secondary)] leading-relaxed">
           <p className="font-medium text-[var(--text-primary)]">
-            Aggregation Schedule & Estimation Methodology
+            How these numbers are calculated
           </p>
           <p>
-            Weekly health reports aggregate every Sunday at 00:00 UTC using idempotent constraints on{" "}
-            <code className="font-mono text-xs text-[var(--text-primary)]">(accountId, weekOf)</code>.
-            Time saved is an estimate calculated as:{" "}
+            Weekly reports are built every Sunday at 00:00 UTC. "Mail handled" is the share of synced emails that
+            have had at least one approved action. Time saved is an estimate:{" "}
             <span className="font-mono text-xs text-[var(--text-primary)]">
               (executed_actions × 15s) + (saved_drafts × 60s)
             </span>.
@@ -321,14 +319,6 @@ export default function AnalyticsPage() {
         </div>
       </div>
 
-      {/* System Invariant Footnote */}
-      <div className="pt-2 flex items-center justify-between text-xs text-[var(--text-muted)] font-mono">
-        <div className="flex items-center gap-1.5">
-          <ShieldCheck className="w-3.5 h-3.5 text-[var(--steel)]" />
-          <span>Idempotent Analytics Aggregation Invariant</span>
-        </div>
-        <span>InForge Core v1.0</span>
-      </div>
     </div>
   );
 }

@@ -61,9 +61,9 @@ export async function run() {
   assert.ok(fs.existsSync(constantsPath), "client/src/utils/constants.js must exist");
   const constantsModule = await import(pathToFileURL(constantsPath).href);
   assert.ok(Array.isArray(constantsModule.NAV_ITEMS), "NAV_ITEMS must be an array");
-  assert.strictEqual(constantsModule.NAV_ITEMS.length, 5, "NAV_ITEMS must have exactly 5 items");
+  assert.strictEqual(constantsModule.NAV_ITEMS.length, 7, "NAV_ITEMS must have exactly 7 items");
 
-  const expectedPaths = ["/inbox", "/triage", "/history", "/safety", "/settings"];
+  const expectedPaths = ["/inbox", "/triage", "/replies", "/analytics", "/history", "/safety", "/settings"];
   const actualPaths = constantsModule.NAV_ITEMS.map((item) => item.path);
   assert.deepStrictEqual(
     actualPaths,

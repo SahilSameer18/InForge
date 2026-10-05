@@ -110,9 +110,9 @@ export default function SenderTrustList({ accountId = null }) {
 
       const label =
         newOverride === "ALWAYS_PROTECT"
-          ? "marked as Always Protected (Rule 1)"
+          ? "set to always protect"
           : newOverride === "ALWAYS_TRUST"
-          ? "marked as Always Trusted (excluded from suggestions)"
+          ? "set to always trust (no cleanup suggestions)"
           : "override cleared";
 
       setFeedbackMessage({
@@ -154,11 +154,11 @@ export default function SenderTrustList({ accountId = null }) {
           <div className="flex items-center gap-2">
             <ShieldAlert className="w-4 h-4 text-[var(--accent-primary)]" />
             <h2 className="font-display font-semibold text-base text-[var(--text-primary)]">
-              Sender Memory & Reputation
+              Sender memory
             </h2>
           </div>
           <p className="font-body text-xs text-[var(--text-secondary)]">
-            Advisory trust scores and explicit safety override rules per sender domain.
+            How much InForge has seen of each sender, with controls to always protect or always trust a domain.
           </p>
         </div>
 
@@ -171,7 +171,7 @@ export default function SenderTrustList({ accountId = null }) {
             onChange={handleSearchChange}
             placeholder="Search domain..."
             aria-label="Search sender domain"
-            className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary)]"
+            className="w-full pl-9 pr-3 py-2 min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary)]"
           />
         </div>
       </div>
@@ -184,18 +184,18 @@ export default function SenderTrustList({ accountId = null }) {
         <Info className="w-4 h-4 text-[var(--accent-primary)] shrink-0 mt-0.5" />
         <div className="space-y-1 text-[var(--text-secondary)] leading-relaxed">
           <p className="font-medium text-[var(--text-primary)]">
-            Advisory Sender Memory & Safety Invariant
+            Trust is only a hint
           </p>
           <p>
-            Trust scores are calculated via bounded Exponential Moving Average (EMA) and are strictly advisory.
-            <strong className="text-[var(--text-primary)]"> Trust scores NEVER make the Safety Engine more permissive.</strong>
+            The trust score reflects what you approve and reject for a sender. It is advisory only.
+            <strong className="text-[var(--text-primary)]"> Trust never makes the Safety Engine more permissive.</strong>
           </p>
           <ul className="list-disc list-inside space-y-0.5 pt-1 text-[var(--text-muted)]">
             <li>
-              <strong className="text-[var(--text-secondary)]">Always Protect:</strong> Enforces Rule 1 protection; archive/trash proposals are permanently denied.
+              <strong className="text-[var(--text-secondary)]">Always Protect:</strong> Archive and trash suggestions for this sender are always blocked.
             </li>
             <li>
-              <strong className="text-[var(--text-secondary)]">Always Trust:</strong> Advisory badge; excludes the sender from automated cleanup suggestions.
+              <strong className="text-[var(--text-secondary)]">Always Trust:</strong> Stops InForge from suggesting cleanup actions for this sender.
             </li>
           </ul>
         </div>
@@ -229,9 +229,9 @@ export default function SenderTrustList({ accountId = null }) {
             <thead>
               <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-secondary)] font-mono text-[var(--text-muted)] uppercase tracking-wider">
                 <th scope="col" className="py-3 px-4 font-medium">Sender Domain</th>
-                <th scope="col" className="py-3 px-4 font-medium">Advisory Trust</th>
+                <th scope="col" className="py-3 px-4 font-medium">Trust score</th>
                 <th scope="col" className="py-3 px-4 font-medium">Volume</th>
-                <th scope="col" className="py-3 px-4 font-medium">Status & Override</th>
+                <th scope="col" className="py-3 px-4 font-medium">Setting</th>
                 <th scope="col" className="py-3 px-4 font-medium text-right">Actions</th>
               </tr>
             </thead>
@@ -312,16 +312,16 @@ export default function SenderTrustList({ accountId = null }) {
                         {profile.userOverride === "ALWAYS_PROTECT" ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-mono font-medium bg-[var(--rust-subtle)] text-[var(--rust)] border border-[var(--rust)]/30">
                             <Ban className="w-3 h-3" />
-                            <span>ALWAYS_PROTECT</span>
+                            <span>Always protect</span>
                           </span>
                         ) : profile.userOverride === "ALWAYS_TRUST" ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-mono font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
                             <Check className="w-3 h-3" />
-                            <span>ALWAYS_TRUST</span>
+                            <span>Always trust</span>
                           </span>
                         ) : (
                           <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono text-[var(--text-muted)] bg-[var(--bg-secondary)] border border-[var(--border-subtle)]">
-                            Advisory
+                            Default
                           </span>
                         )}
                       </td>
@@ -347,7 +347,7 @@ export default function SenderTrustList({ accountId = null }) {
                                 type="button"
                                 disabled={isOperating}
                                 onClick={() => handleOverrideChange(profile.senderDomain, "ALWAYS_PROTECT")}
-                                title="Protect: forces Rule 1 deny on trash/archive"
+                                title="Always protect: block archive and trash suggestions"
                                 className="touch-target px-2.5 py-1 rounded text-xs font-medium text-[var(--rust)] hover:bg-[var(--rust-subtle)] border border-[var(--rust)]/30 transition-colors cursor-pointer disabled:opacity-50 min-h-[44px] flex items-center"
                               >
                                 Protect
@@ -356,7 +356,7 @@ export default function SenderTrustList({ accountId = null }) {
                                 type="button"
                                 disabled={isOperating}
                                 onClick={() => handleOverrideChange(profile.senderDomain, "ALWAYS_TRUST")}
-                                title="Trust: excludes from cleanup suggestions"
+                                title="Always trust: no cleanup suggestions"
                                 className="touch-target px-2.5 py-1 rounded text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 border border-emerald-500/30 transition-colors cursor-pointer disabled:opacity-50 min-h-[44px] flex items-center"
                               >
                                 Trust

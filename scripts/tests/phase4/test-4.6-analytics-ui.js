@@ -82,7 +82,7 @@ export async function run() {
     // =========================================================================
     const trustList = readClient("src/components/settings/SenderTrustList.jsx");
     assert.ok(
-      /strictly advisory/i.test(trustList) && /NEVER make the Safety Engine more permissive/i.test(trustList),
+      /advisory only/i.test(trustList) && /never makes the Safety Engine more permissive/i.test(trustList),
       "SenderTrustList must prominently disclose Rule 3: trust is strictly advisory and NEVER makes engine more permissive"
     );
     assert.ok(trustList.includes("ALWAYS_PROTECT"), "SenderTrustList must support ALWAYS_PROTECT override");
