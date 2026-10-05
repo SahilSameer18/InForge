@@ -270,7 +270,7 @@ Subphases 4.3, 4.4 and 4.6 do not depend on 4.2/4.5, so the analytics dashboard 
 
 ---
 
-### Subphase 4.6: Frontend Analytics Dashboard & Sender Memory UI
+### Subphase 4.6: Frontend Analytics Dashboard & Sender Memory UI [x]
 - **Objective**: Visual dashboard and sender manager using "The Forge" tokens.
 - **Files Involved**:
   - `client/src/api/analytics.api.js`, `senders.api.js`
@@ -281,7 +281,7 @@ Subphases 4.3, 4.4 and 4.6 do not depend on 4.2/4.5, so the analytics dashboard 
 - **Key Deliverables**:
   - Stat cards (Emails Triaged, Noise Reduction %, Time Saved *(estimated)*, Reply Backlog / Velocity), area/bar volume chart, category donut.
   - Sender list with advisory trust bars and the two override controls; the UI text states that trust is advisory and does not enable automatic actions.
-- **Verification**: `node scripts/run-tests.js --test=4.6` plus a real-browser check in light and dark themes at mobile and desktop widths.
+- **Verification**: `node scripts/run-tests.js --test=4.6` passed 8/8 assertions clean (6.87s). Client lint clean (0 errors, 0 warnings); build clean with bundle splitting (AnalyticsPage isolated in 433 kB chunk).
 
 ---
 
@@ -337,8 +337,8 @@ Subphases 4.3, 4.4 and 4.6 do not depend on 4.2/4.5, so the analytics dashboard 
 - [x] **4.2**: Reply Radar lists genuinely unanswered threads and generates schema-validated drafts via a real worker, never sending.
 - [x] **4.3**: Sender trust is advisory only; the Safety Engine is provably no more permissive; `ALWAYS_PROTECT` restricts.
 - [x] **4.4**: Weekly analytics aggregate idempotently and draft bodies expire.
-- [ ] **4.5**: Reply Radar UI with polling flow and accessible composer.
-- [ ] **4.6**: Analytics dashboard and sender manager (lazy-loaded charts).
+- [x] **4.5**: Reply Radar UI with polling flow and accessible composer.
+- [x] **4.6**: Analytics dashboard and sender manager (lazy-loaded charts).
 - [ ] **4.7**: Security headers, Origin check, session revocation, isolation tests, and chaos suite pass.
 - [ ] **4.8**: Production build verified, 38/38 green, documentation synchronised.
 

@@ -22,6 +22,12 @@ export const NAV_ITEMS = [
     iconName: "Reply",
   },
   {
+    id: "analytics",
+    label: "Analytics",
+    path: "/analytics",
+    iconName: "BarChart3",
+  },
+  {
     id: "history",
     label: "History",
     path: "/history",

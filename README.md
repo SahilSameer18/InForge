@@ -11,7 +11,7 @@
 [![Google Gemini](https://img.shields.io/badge/Google_Gemini-Flash__Lite_Cascade-4285F4?style=flat&logo=googlegemini&logoColor=white)](https://ai.google.dev/)
 [![Redis](https://img.shields.io/badge/Redis-Upstash-DC382D?style=flat&logo=redis&logoColor=white)](https://upstash.com/)
 [![Security](https://img.shields.io/badge/Security-AES--256--GCM-4C5FA0?style=flat&logo=shield&logoColor=white)](https://en.wikipedia.org/wiki/Galois/Counter_Mode)
-[![Tests](https://img.shields.io/badge/Tests-38%2F38_Suites_Passing-success?style=flat)](scripts/run-tests.js)
+[![Tests](https://img.shields.io/badge/Tests-39%2F39_Suites_Passing-success?style=flat)](scripts/run-tests.js)
 [![Vercel](https://img.shields.io/badge/Frontend-Vercel-black?style=flat&logo=vercel&logoColor=white)](https://inforge-s.vercel.app/)
 [![Render](https://img.shields.io/badge/Backend-Render-46E3B7?style=flat&logo=render&logoColor=white)](https://inforge-fgdb.onrender.com)
 
@@ -393,10 +393,11 @@ node scripts/run-tests.js --phase=2
 # Run Phase 3 async queue, reliability & hardening suites (9 suites, 100+ assertions)
 node scripts/run-tests.js --phase=3
 
-# Run full regression test suite (38 suites, 300+ assertions)
+# Run full regression test suite (39 suites, 300+ assertions)
 node scripts/run-tests.js
 
 # Run a specific subphase test
+node scripts/run-tests.js --test=4.6   # Phase 4.6 Analytics dashboard and sender memory UI
 node scripts/run-tests.js --test=4.5   # Phase 4.5 Reply Radar studio and AI composer UI
 node scripts/run-tests.js --test=4.4h   # Phase 4.1-4.4 real-queue/real-DB hardening suite
 node scripts/run-tests.js --test=4.4v   # Live-audit fixes (labels, ingest filter, approve, API hardening)
@@ -441,6 +442,7 @@ node scripts/run-tests.js --test=3.9
 | **Bounded EMA Sender Trust & Overrides (4.3)** | Bounded exponential moving average ($w=0.1$, clamped to $[0.0, 1.0]$), anti-farming calendar day rate limit (at most 1 `AUTO_NEWSLETTER` signal per sender per UTC day), user interaction signals (`SAFE`, `SPAM`, `APPROVE`, `REJECT`), hard invariant property verification (trust scores and `ALWAYS_TRUST` NEVER loosen Safety Engine decisions), restrictive override immunity (`ALWAYS_PROTECT` forces Rule 1 `DENY`), paginated domain search, and strict multi-tenant isolation. |
 | **Inbox Health Analytics Engine & Aggregator (4.4)** | Idempotent weekly report aggregation on `(accountId, weekOf)` across Sunday 00:00 UTC calendar windows, exact statistical median calculation for reply velocity hours, automated computation of clean rate, reply backlog, and estimated time saved ($15\text{s}/\text{action} + 60\text{s}/\text{draft}$), BullMQ weekly job scheduler (`0 0 * * 0`, UTC), Zero-Persistence Invariant 2 (automatic 14-day draft body purging), REST APIs with on-demand fallback backfill, and strict multi-tenant 404 isolation. |
 | **Reply Radar Studio & AI Draft Composer (4.5)** | Full WAI-ARIA accessible modal (`role="dialog"`, `aria-modal="true"`, focus trap, Escape dismiss), tone chips (`PROFESSIONAL`, `DIRECT`, `CASUAL`, `FORMAL`), asynchronous draft status polling with backoff, editable draft subject and body, prominent Rule 7 guarantee ("InForge never sends — you send it from Gmail."), zero layout shift skeletons, urgency filter tabs, $\ge 44\text{px}$ touch targets, and zero sparkle icons. |
+| **Analytics Dashboard & Sender Memory (4.6)** | Recharts-driven Area & Bar weekly volume timeseries, Donut category breakdown with Clean Rate KPI, Forge metric stat cards with estimation disclaimers ($15\text{s}/\text{action} + 60\text{s}/\text{draft}$), paginated sender reputation table with advisory EMA trust bars and Rule 3 invariant copy, and bundle splitting via `React.lazy` (Recharts isolated to 433 kB chunk). |
 
 ---
 

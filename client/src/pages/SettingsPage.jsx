@@ -15,6 +15,7 @@ import { useAuth } from "../hooks/useAuth.js";
 import { accountsApi } from "../api/accounts.api.js";
 import { logout } from "../api/auth.api.js";
 import Button from "../components/ui/Button.jsx";
+import SenderTrustList from "../components/settings/SenderTrustList.jsx";
 
 export default function SettingsPage() {
   const { user, account, accounts } = useAuth();
@@ -213,6 +214,9 @@ export default function SettingsPage() {
           )}
         </div>
       </section>
+
+      {/* Sender Memory & Advisory Trust Section */}
+      <SenderTrustList accountId={activeAccount?.id} />
 
       {/* Session & Security Section */}
       <section className="panel p-6 rounded-2xl border border-[var(--border-subtle)] space-y-4">

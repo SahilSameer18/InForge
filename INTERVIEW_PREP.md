@@ -619,6 +619,29 @@ Google Cloud categorizes `mail.google.com` as a **Restricted Scope**, which mand
 
 ---
 
+### 5.6 Frontend Performance, Bundle Splitting & Advisory Trust Architecture
+
+*Question: "How did you manage bundle size with heavy visualization libraries like Recharts in React 19, and how did you prevent UI assumptions from compromising your core backend safety invariants?"*
+
+#### 1. Bundle Splitting & Dynamic Imports with `React.lazy` and `Suspense`:
+- **The Problem:** Including charting libraries (like Recharts and its SVG/D3 math dependencies) in the main entry point adds hundreds of kilobytes to the initial JavaScript bundle, significantly degrading First Contentful Paint (FCP) and Time to Interactive (TTI) for primary inbox users who rarely visit analytics.
+- **The Solution:** InForge splits `AnalyticsPage.jsx` into an asynchronous dynamic chunk via `React.lazy(() => import("./pages/AnalyticsPage.jsx"))` mounted inside `<Suspense fallback={<AnalyticsRouteFallback />}>` in `AppRoutes.jsx`.
+- **Measured Result:** Production Vite/Rolldown build cleanly isolates the entire Recharts dependency graph into a separate 433 kB chunk (`dist/assets/AnalyticsPage-*.js`), leaving the primary index bundle completely unbloated.
+
+#### 2. Full-Stack Zero Cumulative Layout Shift (CLS):
+- When metrics or charts are fetching, the dashboard renders an `AnalyticsSkeleton` whose grid dimensions, card heights (h-32), and chart boxes (h-72 / h-96) match the populated DOM layout down to the pixel.
+- Prevents jarring visual jumps and layout shifts (CLS $\approx 0$), satisfying modern Core Web Vitals criteria.
+
+#### 3. Preserving Backend Invariants Across the UI Surface (Rule 3 Disclosure):
+- **The Pitfall:** In many AI products, frontend designers create "Trust Scores" or "Auto-Pilot" meters that give users a false sense of automatic safety or, worse, feed into backend parameters that bypass human review.
+- **The InForge Defense (Rule 3):**
+  - Sender trust scores are bounded Exponential Moving Averages ($w=0.1$) displayed as visual progress bars in `SenderTrustList.jsx`.
+  - Prominent UI disclosure copy explicitly states: *"Trust scores are strictly advisory and NEVER make the Safety Engine more permissive."*
+  - The UI controls only expose two deterministic actions: `ALWAYS_PROTECT` (which enforces Rule 1 protection, permanently vetoing archive/trash actions) and `ALWAYS_TRUST` (which only excludes senders from triage clean suggestions, never granting automatic mailbox execution).
+  - Time saved metrics are transparently labelled as `(estimated)` ($15\text{s}/\text{executed action} + 60\text{s}/\text{saved draft}$) rather than marketed as exact telemetry.
+
+---
+
 ## Module 6: MAANG-Style Technical Question & Answer Bank
 
 ### Level 1: Foundation Track — Junior Developer & SDE-1 Mastery (0–2 YOE)

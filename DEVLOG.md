@@ -1365,3 +1365,27 @@
   - Phase 4 regression test suite (`node scripts/run-tests.js --phase=4`) passed all 8 suites 100% green (195.23s total).
 - **Status:** Completed & Verified ✅
 
+---
+
+### [ADR-030] Subphase 4.6: Frontend Analytics Dashboard & Sender Memory Management UI
+- **Date:** 2026-10-05
+- **Target Component:** `client/src/api/{analytics,senders}.api.js`, `client/src/components/analytics/{MetricStatCard,VolumeChart,CategoryBreakdown}.jsx`, `client/src/components/settings/SenderTrustList.jsx`, `client/src/pages/{AnalyticsPage,SettingsPage}.jsx`, `client/src/AppRoutes.jsx`, `client/src/hooks/useDocumentTitle.js`, `client/src/utils/constants.js`, `client/src/components/layout/{Sidebar,MobileNav}.jsx`, `scripts/tests/phase4/test-4.6-analytics-ui.js`
+- **What Was Built:**
+  - **API Service Layer (`analytics.api.js` & `senders.api.js`)**: Pure async REST methods mapping to `/api/analytics/summary`, `/api/analytics/weekly`, `/api/senders`, and `/api/senders/:domain/override`.
+  - **MetricStatCard (`MetricStatCard.jsx`)**: Forge-styled KPI indicator cards for Emails Triaged, Noise Reduction %, Estimated Time Saved, and Reply Velocity. Implemented explicit `(estimated)` badge and disclosed calculation formula ($15\text{s}/\text{triage action} + 60\text{s}/\text{saved draft}$).
+  - **VolumeChart (`VolumeChart.jsx`)**: Recharts Area & Bar toggle timeseries tracking weekly traffic, newsletter volume, and cleanup suggestions. Uses "The Forge" token gradients, custom theme-responsive tooltip, and accessible summary fallback.
+  - **CategoryBreakdown (`CategoryBreakdown.jsx`)**: Recharts donut chart visualizing lifetime Signal vs. Noise distribution (Actionable Core Mail, Newsletters & Feeds, Cleaned / Archived Noise). Center KPI shows Clean Rate %.
+  - **Sender Reputation Manager (`SenderTrustList.jsx`)**: Embedded in `SettingsPage.jsx`. Renders paginated sender table with domain search, volume count, advisory EMA trust bars, and override action buttons (`ALWAYS_PROTECT`, `ALWAYS_TRUST`, Clear). Prominently discloses the Rule 3 Invariant: trust is strictly advisory and NEVER makes the Safety Engine more permissive.
+  - **Analytics Dashboard Page & Bundle Splitting (`AnalyticsPage.jsx`)**: Lazy loaded with `React.lazy` and `Suspense` in `AppRoutes.jsx` so Recharts does not bloat the initial application bundle (isolated in a 433 kB chunk). Built full Zero-CLS skeleton matching exact grid layout.
+  - **Navigation & Route Registry**: Registered `/analytics` route with document title `"Inbox Health & Analytics"`, `BarChart3` icon in `Sidebar.jsx`, and 7-item navigation in `MobileNav.jsx`.
+- **Architectural Decisions & Invariants:**
+  - *Decision (Bundle Isolation for Heavy Charting Library):* `AnalyticsPage.jsx` dynamically imported via `React.lazy` in `AppRoutes.jsx`. Recharts is only loaded when users navigate to `/analytics`, preventing bloat on primary inbox and triage routes.
+  - *Decision (Advisory Trust UI Disclosure):* Rule 3 invariant copy explicitly displayed above the sender table. Overrides clearly explain that `ALWAYS_PROTECT` enforces Rule 1 protection (denying archive/trash), while `ALWAYS_TRUST` only excludes senders from cleanup suggestions.
+- **Verification & Test Results:**
+  - Client lint (`npm run lint`): 0 errors, 0 warnings (clean React 19 / Compiler compliance, zero synchronous setState in effects).
+  - Client build (`npm run build`): Compiled successfully in 18.89s with `AnalyticsPage` chunk code-split.
+  - New test suite `scripts/tests/phase4/test-4.6-analytics-ui.js`: 8/8 assertions passed clean (6.87s).
+  - Phase 4 master regression suite (`node scripts/run-tests.js --phase=4`): All 9 suites passed 100% green (201.29s).
+- **Status:** Completed & Verified ✅
+
+

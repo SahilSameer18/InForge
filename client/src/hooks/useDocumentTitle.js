@@ -14,6 +14,7 @@ export const ROUTE_TITLES = {
   "/clean": "Clean Center",
   "/clean-center": "Clean Center",
   "/replies": "Reply Radar",
+  "/analytics": "Inbox Health & Analytics",
   "/history": "Action history",
   "/safety": "Safety rules",
   "/settings": "Settings",

@@ -646,7 +646,7 @@ function updateTrustScore(sender, action) {
 - [x] **Subphase 4.3: Bounded EMA Sender Trust Scoring Engine (Advisory)**: Persistent sender memory with bounded exponential moving average ($w=0.1$) shown in the UI; trust never changes Safety Engine decisions (no trust-driven auto-actions), `ALWAYS_PROTECT` can only restrict, and `ALWAYS_TRUST` is a badge plus exclusion from Clean Center suggestions.
 - [x] **Subphase 4.4: Inbox Health Analytics Engine & Weekly Report Aggregator**: Scheduled aggregation engine computing volume, noise reduction, and reply velocity metrics with idempotent weekly crons.
 - [x] **Subphase 4.5: Frontend Reply Radar Studio & AI Draft Composer UI**: Urgent thread grid, interactive Draft Composer modal (WAI-ARIA accessible, tone selection, save to Gmail), and live sidebar notification badge.
-- [ ] **Subphase 4.6: Frontend Analytics Dashboard & Sender Memory Management UI**: Recharts-driven visual dashboard (VolumeChart, CategoryBreakdown, TimeSavedCounter) and sender reputation manager.
+- [x] **Subphase 4.6: Frontend Analytics Dashboard & Sender Memory Management UI**: Recharts-driven visual dashboard (VolumeChart, CategoryBreakdown, TimeSavedCounter) and sender reputation manager.
 - [ ] **Subphase 4.7: Full Security Hardening, Zero-Persistence Audit & Chaos Regression**: Comprehensive rate-limiting audit, zero-body persistence check, and multi-scenario chaos test suite across all 4 phases.
 - [ ] **Subphase 4.8: Production Deployment Verification, Documentation & Portfolio Launch**: Vercel + Render production build validation, master regression suite reaching 38/38 passing, and final portfolio documentation polish.
 
