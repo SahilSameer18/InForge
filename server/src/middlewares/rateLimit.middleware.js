@@ -69,6 +69,19 @@ export const draftGenerateLimiter = rateLimit({
 });
 
 /**
+ * Draft Save Limiter: 20 requests per 1-minute window per IP.
+ * Every save makes a Gmail API call (create or update a draft), so it is bounded tighter than the general limiter.
+ */
+export const draftSaveLimiter = rateLimit({
+  windowMs: 1 * 60 * 1000,
+  max: 20,
+  skip: () => isTest,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: standardHandler("Draft save rate limit exceeded. Please wait a moment before saving again."),
+});
+
+/**
  * Webhook Limiter: 600 requests per 15-minute window per IP.
  * Accommodates real-time Google Pub/Sub push notification traffic spikes.
  */
@@ -80,6 +93,5 @@ export const webhookLimiter = rateLimit({
   legacyHeaders: false,
   handler: standardHandler("Webhook rate limit exceeded."),
 });
-
 
 

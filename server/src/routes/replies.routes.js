@@ -6,7 +6,7 @@ import {
   saveDraft,
   dismissThread,
 } from "../controllers/replies.controller.js";
-import { draftGenerateLimiter } from "../middlewares/rateLimit.middleware.js";
+import { draftGenerateLimiter, draftSaveLimiter } from "../middlewares/rateLimit.middleware.js";
 
 const router = express.Router();
 
@@ -25,7 +25,7 @@ router.get("/:threadId", getReplyThreadDetail);
 router.post("/:threadId/generate", draftGenerateLimiter, generateReplyDraft);
 
 // POST /api/replies/:threadId/save-draft — Push to native Gmail Drafts via drafts.create (Rule 7)
-router.post("/:threadId/save-draft", saveDraft);
+router.post("/:threadId/save-draft", draftSaveLimiter, saveDraft);
 
 // DELETE /api/replies/:threadId/dismiss — Dismiss thread and purge stored draft body
 router.delete("/:threadId/dismiss", dismissThread);

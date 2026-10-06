@@ -21,7 +21,8 @@ import analyticsRoutes from "./routes/analytics.routes.js";
 import { getCurrentUser } from "./controllers/auth.controller.js";
 import { authMiddleware } from "./middlewares/auth.middleware.js";
 import { requireAdmin } from "./middlewares/admin.middleware.js";
-import { authLimiter, syncLimiter, generalLimiter, webhookLimiter } from "./middlewares/rateLimit.middleware.js";
+import { requireTrustedOrigin } from "./middlewares/originCheck.middleware.js";
+import { authLimiter,syncLimiter, generalLimiter, webhookLimiter } from "./middlewares/rateLimit.middleware.js";
 import { getRedisClient, getRedisState } from "./config/redis.js";
 import { withRedisFallback, redisCircuitBreaker } from "./utils/circuitBreaker.js";
 
@@ -63,6 +64,8 @@ app.use(
   })
 );
 app.use(cookieParser());
+// Writes must come from our own site (the session cookie is SameSite=None in production).
+app.use(requireTrustedOrigin(allowedOrigins));
 // Every JSON route takes small payloads (the largest is a 5,000 character draft), so 100kb is generous.
 app.use(express.json({ limit: "100kb" }));
 app.use(express.urlencoded({ extended: true, limit: "100kb" }));

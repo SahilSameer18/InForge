@@ -228,7 +228,7 @@ export async function upsertReplyThread({
   answeredAt,
   checkedAt,
 }) {
-  return await prisma.replyThread.upsert({
+  const args = {
     where: {
       accountId_threadId: {
         accountId,
@@ -256,7 +256,16 @@ export async function upsertReplyThread({
     include: {
       draft: true,
     },
-  });
+  };
+
+  try {
+    return await prisma.replyThread.upsert(args);
+  } catch (err) {
+    // Two concurrent first-time requests (e.g. a double-click on Generate) both try to create the row;
+    // the loser gets a unique-constraint error. The row exists now, so the retry takes the update path.
+    if (err?.code !== "P2002") throw err;
+    return await prisma.replyThread.upsert(args);
+  }
 }
 
 /**
