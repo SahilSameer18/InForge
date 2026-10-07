@@ -126,6 +126,9 @@ client/
 │   │   ├── formatDate.js              # Relative date & timestamp formatter
 │   │   └── constants.js               # Enums, navigation routes, risk colors
 │   │
+│   ├── constants/
+│   │   └── permissions.js             # Single source for what InForge asks Google for and what it does
+│   │
 │   ├── App.jsx                        # Root Provider wrapper (Context Providers, Toast notifications)
 │   ├── AppLayout.jsx                  # Authenticated Dashboard Shell (Sidebar + Header + <Outlet />)
 │   ├── AppRoutes.jsx                  # Declarative client-side routing (Public & Protected zones)
@@ -222,7 +225,8 @@ server/
 │   ├── middlewares/                   # Request Interceptors
 │   │   ├── auth.middleware.js         # JWT session verification & req.user attachment
 │   │   ├── validate.middleware.js     # Zod payload & query param validation
-│   │   ├── rateLimit.middleware.js    # Tiered route rate limiters (authLimiter, syncLimiter)
+│   │   ├── rateLimit.middleware.js    # Tiered route rate limiters (auth, sync, draft generate/save, webhook, general)
+│   │   ├── originCheck.middleware.js  # Rejects cross-site writes (foreign/null Origin, Sec-Fetch-Site: cross-site); webhooks exempt
 │   │   └── errorHandler.middleware.js # Centralized error handler { success: false, errors: [] }
 │   │
 │   ├── validators/                    # Zod Request Schemas
@@ -237,7 +241,12 @@ server/
 │       ├── logger.js                  # Sanitized logger (masks tokens, credentials & PII)
 │       ├── circuitBreaker.js          # 3-state Redis circuit breaker & fail-fast fallback (Part 3)
 │       ├── mime.js                    # RFC 5322 MIME builder for drafts & mailto (Parts 3 & 4)
+│       ├── text.js                    # decodeHtmlEntities: single-pass decoder for Gmail's HTML-escaped snippets
 │       └── constants.js               # Category enums, risk levels, action types
+│
+├── scripts/                           # One-off operational scripts (not part of the running server)
+│   ├── repair-live-data.mjs           # Dry-run-first repair of stored mail (labels, entities, protected re-check); never deletes on a failed fetch
+│   └── reingest-missing.mjs           # Re-imports recent Gmail messages missing locally and classifies them
 │
 ├── .env                               # Server environment variables (GITIGNORED)
 ├── .env.example                       # Environment template for reference
@@ -277,7 +286,15 @@ scripts/
     │
 ├── phase2/                        # Phase 2: Gemini AI Triage, Safety Engine, Audit Logs
     ├── phase3/                        # Phase 3: BullMQ Workers, Real-Time Pub/Sub, Unsubscribe
-    └── phase4/                        # Phase 4: Reply Radar, Trust Score & Health Analytics (4.1-4.4 + 4.4h real-queue/DB hardening)
+    └── phase4/                        # Phase 4: Reply Radar, Trust Score & Health Analytics
+        ├── test-4.1 ... 4.4           # Schema, Reply Radar engine, trust scoring, analytics
+        ├── test-4.4h-hardening.js     # Real queues, real workers, live DB integrity
+        ├── test-4.4v-audit-fixes.js   # Live-audit fixes (labels, ingest filter, approve, API hardening)
+        ├── test-4.4c-client-audit.js  # Client guarantees (no sparkles, 12px text, honest copy, CSP hash)
+        ├── test-4.5-reply-ui.js       # Reply Radar studio and draft composer UI
+        ├── test-4.6-analytics-ui.js   # Analytics dashboard and sender memory UI
+        ├── test-4.7-hardening-chaos.js# Origin check, rate limits, zero-persistence audit, chaos
+        └── test-4.8-launch-verify.js  # Registry integrity, docs match reality, workers, health probe
 ```
 
 ---

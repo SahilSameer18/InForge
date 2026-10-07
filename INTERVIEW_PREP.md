@@ -1245,6 +1245,15 @@ Google Cloud Pub/Sub guarantees **at-least-once delivery**, which means duplicat
 - **Lesson I own:** my one-off repair script treated a failed fetch (Gmail quota) as "message deleted" and removed 50 cached rows. I caught it from the before/after counts, made failures never delete, and restored the rows. Rule: a data-repair tool must treat "could not verify" as "do nothing", and dry-run output should be read before `--apply`.
 - **Interview angle:** green tests prove the paths you modelled; live traffic proves the rest. Idempotent, dry-run-first repair scripts and a restore point are not optional.
 
+### Story 20: Origin Defense in Cross-Origin Cookie Architectures, Burst Coalescing & Zero-Persistence Table Audits (Subphase 4.7)
+- **Situation:** Deploying decoupled architectures across edge hosts (Vercel frontend) and API runtimes (Render backend) requires session cookies configured with `SameSite=None; Secure`. While CORS headers prevent untrusted origins from *reading* responses, the browser automatically attaches cookies to mutating cross-site requests (`POST`, `PUT`, `DELETE`). An attacker's site could trigger state-changing mutations (e.g. dismissing threads or modifying sender overrides). Furthermore, rapid user clicks could trigger LLM draft stampedes and exhaust Gemini quota.
+- **Task:** Implement defense-in-depth against cross-site state mutations without external package bloat, ensure burst requests coalesce into a single job, make draft saves resilient against upstream Gmail outages, and verify the Zero-Persistence guarantee by scanning every database table, queue and log.
+- **Action:**
+  1. **Native Origin Verification (`originCheck.middleware.js`):** Checked every mutating request (`POST`, `PUT`, `DELETE`, `PATCH`). Refused foreign origins, opaque `'null'` origins, and browser-marked `Sec-Fetch-Site: cross-site` requests with HTTP 403, while exempting server-to-server Pub/Sub webhooks.
+  2. **Concurrent Request Coalescing:** Under an 8-request concurrent stampede to generate a draft for the same thread, requests that arrive while a draft is in flight collapse into the one BullMQ job (deterministic job id), so one Gemini call and one daily slot are used. A request after the job has finished is, by design, a regenerate.
+  3. **Upstream 503 Outage Resilience:** When Gmail's API fails during `saveDraftToGmail`, the system does not mark the draft as saved or corrupt the user's edits. The draft remains in `GENERATED` status with an actionable error, allowing clean human retries that create exactly one Gmail draft once connectivity recovers.
+  4. **Table-Wide Zero-Persistence Audit:** Wrote a test scanner inspecting all 13 PostgreSQL tables (`pg_tables`), all BullMQ queue payloads/DLQ, and process logs. Proved that inbound bodies, AI drafts, and user edits leave zero trace in storage, verified against positive controls.
+- **Result:** Automated test suite `test-4.7-hardening-chaos.js` verified all 6/6 sections cleanly in 31.31s, proving multi-layered security, quota preservation under concurrency, and complete zero-persistence compliance.
 
 ---
 

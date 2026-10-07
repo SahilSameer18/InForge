@@ -647,8 +647,8 @@ function updateTrustScore(sender, action) {
 - [x] **Subphase 4.4: Inbox Health Analytics Engine & Weekly Report Aggregator**: Scheduled aggregation engine computing volume, noise reduction, and reply velocity metrics with idempotent weekly crons.
 - [x] **Subphase 4.5: Frontend Reply Radar Studio & AI Draft Composer UI**: Urgent thread grid, interactive Draft Composer modal (WAI-ARIA accessible, tone selection, save to Gmail), and live sidebar notification badge.
 - [x] **Subphase 4.6: Frontend Analytics Dashboard & Sender Memory Management UI**: Recharts-driven visual dashboard (VolumeChart, CategoryBreakdown, TimeSavedCounter) and sender reputation manager.
-- [ ] **Subphase 4.7: Full Security Hardening, Zero-Persistence Audit & Chaos Regression**: Comprehensive rate-limiting audit, zero-body persistence check, and multi-scenario chaos test suite across all 4 phases.
-- [ ] **Subphase 4.8: Production Deployment Verification, Documentation & Portfolio Launch**: Vercel + Render production build validation, master regression suite reaching 38/38 passing, and final portfolio documentation polish.
+- [x] **Subphase 4.7: Full Security Hardening, Zero-Persistence Audit & Chaos Regression**: Comprehensive rate-limiting audit, zero-body persistence check, and multi-scenario chaos test suite across all 4 phases.
+- [x] **Subphase 4.8: Production Deployment Verification, Documentation & Portfolio Launch**: Vercel + Render production build validation, master regression suite reaching 38/38 passing, and final portfolio documentation polish.
 
 ## 4.5 — Edge Cases This Part Must Handle
 

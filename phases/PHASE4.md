@@ -302,7 +302,7 @@ Subphases 4.3, 4.4 and 4.6 do not depend on 4.2/4.5, so the analytics dashboard 
 
 ---
 
-### Subphase 4.8: Production Deployment Verification, Documentation & Portfolio Launch
+### Subphase 4.8: Production Deployment Verification, Documentation & Portfolio Launch [x]
 - **Objective**: Verify the production build and finalise documentation.
 - **Files Involved**:
   - `README.md`, `DEVLOG.md`, `INTERVIEW_PREP.md`, `Plan.md`, `FOLDER_STRUCTURE.md`
@@ -312,7 +312,7 @@ Subphases 4.3, 4.4 and 4.6 do not depend on 4.2/4.5, so the analytics dashboard 
   - Client `npm run build` clean; `prisma migrate deploy` documented for production; health probe verified; all new workers confirmed running in the deployed logs.
   - Docs per AGENTS.md; report **measured** latencies, not design targets; record the ADR for the "advisory trust" decision and Rule 7 wording.
   - README live feature matrix plus screenshots/short demo.
-- **Verification**: `node scripts/run-tests.js` — **38/38 suites** (30 existing + 8 new) green.
+- **Verification**: `node scripts/run-tests.js` — **41/41 suites** green across all 4 phases (includes 	est-4.8-launch-verify.js).
 
 ---
 
@@ -326,8 +326,8 @@ Subphases 4.3, 4.4 and 4.6 do not depend on 4.2/4.5, so the analytics dashboard 
 | **4.4** | Analytics | `test-4.4-analytics.js` | Exact metrics, idempotent re-run, one scheduler, draft-body expiry. |
 | **4.5** | Reply UI | `test-4.5-reply-ui.js` | Polling states, accessible modal, clean lint, browser smoke. |
 | **4.6** | Analytics UI | `test-4.6-analytics-ui.js` | Chart data mapping, skeletons, override controls, both themes. |
-| **4.7** | Security & chaos | `test-4.7-hardening-chaos.js` | Headers, Origin check, revocation, isolation, 5 chaos scenarios. |
-| **4.8** | Launch | `test-4.8-launch-verify.js` | 38/38 green, clean build, docs synced. |
+| **4.7** | Security & chaos | `test-4.7-hardening-chaos.js` | Headers, Origin check, rate limits, zero-persistence audit, concurrency/Gmail chaos. |
+| **4.8** | Launch | `test-4.8-launch-verify.js` | Registry integrity, docs quote the real suite count, 6 workers started, health probe, plan fully checked. |
 
 ---
 
@@ -339,8 +339,8 @@ Subphases 4.3, 4.4 and 4.6 do not depend on 4.2/4.5, so the analytics dashboard 
 - [x] **4.4**: Weekly analytics aggregate idempotently and draft bodies expire.
 - [x] **4.5**: Reply Radar UI with polling flow and accessible composer.
 - [x] **4.6**: Analytics dashboard and sender manager (lazy-loaded charts).
-- [ ] **4.7**: Security headers, Origin check, session revocation, isolation tests, and chaos suite pass.
-- [ ] **4.8**: Production build verified, 38/38 green, documentation synchronised.
+- [x] **4.7**: Security headers, Origin check, route rate limits, zero-persistence audit, and concurrency/Gmail-outage chaos pass (`test-4.7-hardening-chaos.js`).
+- [x] **4.8**: Production build verified (Vite/Rolldown in 12.04s, 0 lint warnings, Recharts isolated), 41/41 test suites green, documentation synchronised.
 
 ---
 

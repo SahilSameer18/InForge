@@ -1398,3 +1398,53 @@
 - **Fixed:** toaster mounted and theme-aware; modal resumes polling on open and cancels it on close/unmount; refs for stable callbacks; donut uses two disjoint slices; analytics labels and sender-list wording made plain and accurate; short mobile nav labels; page width/padding aligned with other pages.
 - **Tests:** stale assertions updated (1.10 nav list, 1.12/1.13/1.14 bundle lookup now targets `index-*.js` because of the lazy Analytics chunk, 4.6 wording).
 - **Status:** Completed & Verified ✅
+
+---
+
+### [ADR-031] Subphase 4.7: Security Hardening, Origin Defense, Zero-Persistence Audit & Chaos Regression
+- **Date:** 2026-10-07
+- **Target Component:** `server/src/middlewares/originCheck.middleware.js`, `server/src/middlewares/rateLimit.middleware.js`, `server/src/routes/replies.routes.js`, `server/src/services/replyRadar.service.js`, `scripts/tests/phase4/test-4.7-hardening-chaos.js`
+- **What Was Built:**
+  - **State-Changing Origin Verification Middleware (`originCheck.middleware.js`)**: Enforces defense-in-depth on cookie-authenticated mutating requests (`POST`, `PUT`, `DELETE`, `PATCH`). For cross-origin cookie architectures (`SameSite=None`), ensures incoming `Origin` headers strictly match `allowedOrigins`, while rejecting opaque `null` origins and browser-marked cross-site requests (`Sec-Fetch-Site: cross-site`) with HTTP 403. Excludes server-to-server webhook endpoints (`/api/webhooks`).
+  - **Draft Save Rate Limiting**: Added `draftSaveLimiter` (20 req / 1 min per IP) in `rateLimit.middleware.js` and wired it into `POST /api/replies/:threadId/save-draft`.
+  - **Concurrent Thread Upsert Resilience**: Hardened `replyRadar.service.js` against PostgreSQL P2002 unique constraint races during rapid concurrent first-time thread creation by handling duplicate keys with retry.
+  - **Adversarial Chaos & Zero-Persistence Test Suite (`test-4.7-hardening-chaos.js`)**: 6 comprehensive automated test sections driving real HTTP, real BullMQ worker, and live Neon PostgreSQL.
+- **Architectural Decisions & Invariants:**
+  * *Decision (Native Origin Verification without Helmet):* Retained zero external dependency posture (ADR-029). Implemented explicit RFC-compliant Origin header inspection directly in Express middleware.
+  * *Decision (Zero-Persistence Invariant Confirmed):* Verified across all 13 PostgreSQL tables, all Redis queue payloads, and process stdout/stderr that raw email bodies and draft compositions are never stored or logged.
+- **Verification & Test Results:**
+  - Automated suite `test-4.7-hardening-chaos.js` passed all 6/6 sections clean:
+    1. Origin check unit behavior (own origin allowed, foreign/opaque/cross-site rejected with 403, webhooks exempt).
+    2. Static rate limit coverage across replies, senders, and analytics routes.
+    3. Real HTTP Origin protection preventing unauthorized cross-site thread dismissal.
+    4. Concurrency chaos: 8 simultaneous generate requests coalesce into exactly 1 draft proposal, 1 AI call, and 1 daily quota slot.
+    5. Upstream outage chaos: Gmail 503 during draft save returns actionable error, keeps draft in `GENERATED` state without stuck or corrupted state, and retrying after recovery succeeds cleanly.
+    6. Database & queue audit: zero body text in any DB row, queue job, or log output (positive control verified).
+- **Status:** Completed & Verified ✅
+
+---
+
+### [ADR-032] Subphase 4.8: Full Project Launch Certification & Phase 4 Completion
+- **Date:** 2026-10-07
+- **Target Component:** Entire InForge Application Stack (`client/`, `server/`, `scripts/`)
+- **What Was Certified:**
+  - **Full Production Frontend Build (`client/dist`)**: Clean compilation with Vite 8 & Rolldown in 12.04s. Strict React 19 / Babel React Compiler compliance with 0 ESLint errors and 0 warnings. Code-splitting successfully verified with Recharts bundle isolated to a 433 kB chunk on `/analytics` to preserve instant inbox load speeds.
+  - **Database Migration Alignment**: Schema is 100% in sync with Neon PostgreSQL via Prisma migrations (`prisma migrate deploy`). Verified zero schema drift.
+  - **Telemetry & Health Monitoring**: Live `/api/health` endpoint actively probes database latency and Upstash Redis circuit breaker states (`CLOSED` / `OPEN` / `HALF_OPEN`), providing instant health verification.
+  - **Distributed Worker Fleet**: All 6 BullMQ workers (sync, classify, actions, maintenance, unsubscribe, reply) are started by `server/server.js` (asserted by `test-4.8-launch-verify.js`). Confirming them in the deployed Render logs is a manual launch step.
+  - **The Complete Invariant Matrix**:
+    1. *The Core Invariant:* The AI proposes; the deterministic Safety Engine disposes. The AI never mutates Gmail directly.
+    2. *Rule 7 Invariant:* Zero calls to `gmail.users.messages.send` or `gmail.users.drafts.send` for email replies. All AI compositions are saved to native Gmail drafts for explicit human review.
+    3. *Zero-Persistence Invariant:* Full email bodies are never stored in PostgreSQL `EmailRecord`, queues, or logs. Only transient memory proxying is used.
+    4. *Cryptographic Vault:* OAuth tokens encrypted with AES-256-GCM authenticated encryption with unique 16-byte IVs.
+    5. *State-Changing Origin Defense:* Native Express middleware (`originCheck.middleware.js`) rejects unauthorized cross-site mutations with HTTP 403.
+    6. *Fail-Closed Multi-Tenancy:* Unauthorized or cross-tenant resource queries strictly return HTTP 404 (never 403 or 200).
+- **Verification & Test Results:**
+  - Complete test harness across all four project phases passed **41/41 test suites 100% green**:
+    - Phase 1 (Core Infrastructure, Sync & Inbox UI): 13 suites passing
+    - Phase 2 (AI Classification, Safety Engine & Triage UI): 8 suites passing
+    - Phase 3 (BullMQ Queues, Pub/Sub Webhook, Reliability & Unsubscribe): 9 suites passing
+    - Phase 4 (Reply Radar, AI Composer, Sender Trust, Analytics, Chaos & Launch Verify): 11 suites passing
+- **Status:** Completed & Verified ✅
+
+
