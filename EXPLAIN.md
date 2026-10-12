@@ -58,4 +58,100 @@ Here is the complete, plain-English breakdown of all 4 phases, rewritten so that
 - **Phase 3** made it real-time and lightning-fast using background worker queues.
 - **Phase 4** adds Reply Radar drafts, the analytics dashboard, and launches the live web app!
 
+---
 
+## 🗣️ How to Explain InForge to a Non-Technical Person
+
+If you are talking to friends, family, or colleagues who don't know technical terms like *queues*, *Pub/Sub*, or *databases*, here is how to explain InForge simply:
+
+### 1. The 15-Second Pitch
+> *"You know how everyone has thousands of unread emails, misses important messages, and gets buried under endless promotional junk?*
+>
+> *I built **InForge** — it's like having a **private executive assistant for your Gmail**. It organizes your inbox, highlights urgent emails waiting for your response, drafts replies for you, and cancels junk subscriptions in one click — all while keeping your emails 100% private."*
+
+### 2. The "Executive Assistant" Analogy
+Imagine you hired a smart, trustworthy assistant sitting right at your desk:
+1. **Sorts your mail into neat piles**: Important letters from real people go on top of your desk. Bills and receipts go into a finance folder. Promotional flyers are separated so they don't distract you.
+2. **Puts urgent messages on a "Radar"**: If someone writes *"Need this by 3 PM"*, the assistant flags it as **Urgent Today** so you never miss an important deadline.
+3. **Drafts replies for you (The AI Ghostwriter)**: The assistant drafts a polite reply and slides it into your Gmail Drafts folder. **The assistant never sends mail for you** — you review it, tweak it if you like, and press Send yourself.
+4. **Protects your sensitive mail (The Safety Shield)**: The assistant has an unbreakable rule: never touch or trash bank statements, tax documents, or security password codes.
+5. **Cancels junk subscriptions for you**: Instead of you hunting down tiny, hidden "unsubscribe" links, the assistant shows you who clutters your inbox the most and cancels subscriptions in one click.
+6. **Has an "Undo" Time Machine**: If you ever change your mind about an action, 1 click restores everything in Gmail exactly as it was.
+
+### 3. How to Explain Privacy (The #1 Question)
+> *"Most email apps copy your entire inbox and store all your private messages on their servers. **InForge does the opposite.**
+>
+> It **never saves your email messages in a database**. When you open an email, it looks at it for a few seconds to help you organize it or write a draft, and then immediately forgets it. Your emails stay in your Gmail and nowhere else."*
+
+### 4. Tech-to-Human Translation Cheat-Sheet
+| Technical Term | What to Say Instead |
+| :--- | :--- |
+| **Pub/Sub / Webhooks** | *"Instant alerts — the second an email lands in Gmail, the app updates in real time without clicking refresh."* |
+| **BullMQ / Queues** | *"A kitchen staff behind the scenes handling heavy chores so the app is always fast and never freezes."* |
+| **Reply Radar** | *"An urgency scanner that spots who is waiting for your reply."* |
+| **Zero-Persistence** | *"We never save your email messages on our servers — your data stays strictly in your Gmail."* |
+| **Safety Engine** | *"Strict rules that stop the AI from ever making mistakes with sensitive banking or security emails."* |
+| **1-Click Undo / CAS** | *"A built-in safety net that lets you reverse any action with 1 click."* |
+
+---
+
+## 🚀 Complete Features Breakdown (What Features Are in InForge)
+
+Here is the complete list of features built into **InForge as an AI Gmail Organizer**:
+
+### 1. 🎯 Reply Radar (Urgency Detection & Tracking)
+- **Automatic Urgency Sorting**: Scans your inbox for emails waiting on your reply and categorizes them into 4 priority tiers:
+  - 🔴 **Critical**: Explicit deadlines or urgent requests (*"Need this by 2 PM"*).
+  - 🟠 **Today**: Important threads requiring same-day turnaround.
+  - 🟡 **This Week**: Standard follow-ups.
+  - 🟢 **Flexible**: Casual or low-priority conversations.
+- **Smart Reply Tracking**: Checks whether you already responded from your phone or official Gmail app so it never nags you about answered threads.
+
+### 2. ✍️ AI Reply Co-Pilot (Native Gmail Drafts)
+- **1-Click AI Draft Generation**: Google Gemini reads the email context and writes a polite, professional reply tailored to the conversation.
+- **Direct Gmail Sync**: The generated draft is automatically saved into your **real Gmail "Drafts" folder**.
+- **Draft-Only Safety Guarantee**: InForge **never sends emails automatically**. You always review the draft and click "Send" yourself in Gmail.
+
+### 3. 🧠 Smart AI Email Classifier & Triage Engine
+- **Two-Tier Intelligent Sorting**:
+  - *Tier 1 (Instant Local Rules)*: Instantly categorizes receipts, 2FA codes, and calendar invites in zero milliseconds.
+  - *Tier 2 (Gemini AI)*: Reads nuanced emails and categorizes them into *Primary, Newsletters, Receipts, Updates, Security Alerts,* or *Spam*.
+- **Action Recommendations**: For every email, AI suggests the ideal action (*Archive*, *Mark Read*, or *Apply Label*) with a confidence score and plain-English explanation.
+- **Dry-Run Preview Simulator**: Run a simulation of bulk triage actions to preview what will change in your mailbox before applying it.
+
+### 4. 🛡️ Deterministic Safety Engine ("AI Proposes, Code Decides")
+- **Mechanical Immunity**: Banking alerts, tax documents, payroll emails, and 2FA codes are **permanently immune** to automated cleanup or archiving.
+- **Zero Permanent Deletion**: InForge strictly blocks permanently deleting emails — it only applies Gmail's native `TRASH` label so you always have a 30-day recovery safety net.
+- **Fail-Closed Fallback**: If the AI makes an ambiguous recommendation, the Safety Engine automatically rejects it and leaves the email untouched.
+
+### 5. 🧹 Clean Center & 1-Click Unsubscriber
+- **Sender Clutter Leaderboard**: Groups emails by sender and domain, showing exactly who sends the most noise into your inbox (e.g., *Brand X — 150 emails*).
+- **1-Click Safe Unsubscribe**: Automatically extracts RFC 2369 / RFC 8058 unsubscribe links and safely unsubscribes you without triggering spam traps or tracking pixels.
+- **Bulk Sender Clean-Up**: Select high-volume promotional senders and clear all their past emails in one batch.
+
+### 6. 🎖️ Sender Trust & Memory Engine
+- **Dynamic Trust Scores (0.0 – 1.0)**: Tracks your interactions with each sender over time. Senders you frequently approve or read gain trust badges (High Trust, Neutral, Low Trust).
+- **Anti-Spam Farming Protection**: Prevents promotional senders from artificially inflating their reputation.
+- **Advisory Badges**: Trust badges help you quickly spot genuine contacts vs unfamiliar senders.
+
+### 7. ⏪ 1-Click Instant Undo (Audit Log)
+- **Immutable Action History**: Every single label change, archive, or action made by InForge is recorded with a before-and-after snapshot.
+- **1-Click Reversibility**: Changed your mind about an archived email? Click "Undo" to instantly restore its exact original Gmail labels and inbox state.
+
+### 8. 📊 Inbox Health & Analytics Dashboard
+- **Weekly Health Scorecard**: Automatically calculates your inbox metrics every Sunday at midnight:
+  - ⏱️ **Time Saved**: Estimated hours and minutes saved through automated organization.
+  - 🔇 **Noise Reduced**: Percentage of promotional and low-priority emails cleared out.
+  - 🎯 **Clean Rate**: Ratio of processed emails vs total incoming volume.
+- **Interactive Visual Charts**:
+  - Email volume distribution across categories.
+  - Response velocity (how quickly you respond across urgency levels).
+  - Multi-week trends on your path to Inbox Zero.
+
+### 9. 🔒 Zero-Persistence Privacy Architecture
+- **No Email Bodies in Database**: Unlike typical email tools that store your entire inbox history on their servers, InForge **never stores email bodies in PostgreSQL**.
+- **Ephemeral Streaming**: Email text is streamed directly into temporary memory only when you are reading it or generating a draft, and is wiped immediately after.
+
+### 10. ⚡ Real-Time Push Sync (Google Cloud Pub/Sub)
+- **Instant Webhook Sync**: The instant an email arrives in Gmail, Google notifies InForge through real-time webhooks — no need to manually refresh.
+- **Background Worker Engine**: All heavy tasks (fetching, classifying, generating drafts) run in background queues, keeping the app lightning-fast and responsive.
